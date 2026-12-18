@@ -1,0 +1,23 @@
+{
+  "dependencies": {
+    "@react-three/fiber": "8.17.10",
+    "@remotion/cli": "4.0.240",
+    "@remotion/three": "4.0.240",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.240",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/three": "0.170.0",
+    "typescript": "5.6.3"
+  },
+  "name": "roblox-story-generator",
+  "private": true,
+  "scripts": {
+    "generate": "python3 scripts/generate_scene.py",
+    "render": "remotion render src/index.ts RobloxStory out/raw_video.mp4 --gl=swangle --concurrency=2",
+    "start": "remotion studio src/index.ts"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "fps": 30,
+  "durationInFrames": 920,
+  "durationSeconds": 30.684,
+  "topic": "",
+  "beats": [
+    {
+      "id": "hook",
+      "text": "In this town, nobody stays at school after six P.M.",
+      "start": 0.0,
+      "end": 4.167,
+      "lightsOn": true,
+      "camera": "wide",
+      "samAction": "idle",
+      "benAction": "idle",
+      "monsterVisible": false,
+      "lockerOpen": false
+    },
+    {
+      "id": "setup",
+      "text": "Sam and Ben were the last two kids left in the hallway.",
+      "start": 4.517,
+      "end": 9.517,
+      "lightsOn": true,
+      "camera": "push",
+      "samAction": "walk",
+      "benAction": "walk",
+      "monsterVisible": false,
+      "lockerOpen": false
+    },
+    {
+      "id": "blackout",
+      "text": "Then every light in the school went out at once.",
+      "start": 9.867,
+      "end": 14.034,
+      "lightsOn": false,
+      "camera": "close",
+      "samAction": "scared",
+      "benAction": "missing",
+      "monsterVisible": false,
+      "lockerOpen": false
+    },
+    {
+      "id": "one_spot",
+      "text": "But one locker was glowing... and something inside it was breathing.",
+      "start": 14.384,
+      "end": 18.967,
+      "lightsOn": false,
+      "camera": "locker",
+      "samAction": "flashlight",
+      "benAction": "missing",
+      "monsterVisible": true,
+      "lockerOpen": false
+    },
+    {
+      "id": "loophole",
+      "text": "Sam ran. But the footsteps behind him were not Ben's.",
+      "start": 19.317,
+      "end": 23.484,
+      "lightsOn": false,
+      "camera": "chase",
+      "samAction": "run",
+      "benAction": "missing",
+      "monsterVisible": true,
+      "lockerOpen": false
+    },
+    {
+      "id": "twist",
+      "text": "Ben had been asleep in his locker the whole time. So who was chasing Sam?",
+      "start": 23.834,
+      "end": 30.084,
+      "lightsOn": true,
+      "camera": "twist",
+      "samAction": "point",
+      "benAction": "sleeping",
+      "monsterVisible": false,
+      "lockerOpen": true
+    }
+  ]
+}
