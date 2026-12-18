@@ -64,5 +64,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: roblox-short
-          path: out/final_roblox_short.mp4
+          path:  |
+            out/final_roblox_short.mp4
+            public/metadata.json
           if-no-files-found: error
