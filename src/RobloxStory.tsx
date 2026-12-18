@@ -236,45 +236,45 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
       {/* Floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -6]}>
         <planeGeometry args={[6, 24]} />
-        <meshStandardMaterial map={floorTexture} roughness={0.85} />
+        <meshLambertMaterial map={floorTexture} />
       </mesh>
       {/* Ceiling */}
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 4.2, -6]}>
         <planeGeometry args={[6, 24]} />
-        <meshStandardMaterial color="#e8e4da" roughness={0.95} />
+        <meshLambertMaterial color="#e8e4da" />
       </mesh>
       {/* Left wall */}
       <mesh rotation={[0, Math.PI / 2, 0]} position={[-3, 2.1, -6]}>
         <planeGeometry args={[24, 4.2]} />
-        <meshStandardMaterial color="#dfe6d8" roughness={0.95} />
+        <meshLambertMaterial color="#dfe6d8" />
       </mesh>
       {/* Right wall */}
       <mesh rotation={[0, -Math.PI / 2, 0]} position={[3, 2.1, -6]}>
         <planeGeometry args={[24, 4.2]} />
-        <meshStandardMaterial color="#d8e2ea" roughness={0.95} />
+        <meshLambertMaterial color="#d8e2ea" />
       </mesh>
       {/* Back wall */}
       <mesh position={[0, 2.1, -18]}>
         <planeGeometry args={[6, 4.2]} />
-        <meshStandardMaterial color="#cfd8cf" roughness={0.95} />
+        <meshLambertMaterial color="#cfd8cf" />
       </mesh>
       {/* Baseboards */}
       <mesh position={[-2.96, 0.14, -6]}>
         <boxGeometry args={[0.08, 0.28, 24]} />
-        <meshStandardMaterial color="#3c4a57" roughness={0.8} />
+        <meshLambertMaterial color="#3c4a57" />
       </mesh>
       <mesh position={[2.96, 0.14, -6]}>
         <boxGeometry args={[0.08, 0.28, 24]} />
-        <meshStandardMaterial color="#3c4a57" roughness={0.8} />
+        <meshLambertMaterial color="#3c4a57" />
       </mesh>
       {/* Wall stripe */}
       <mesh rotation={[0, Math.PI / 2, 0]} position={[-2.99, 3.35, -6]}>
         <planeGeometry args={[24, 0.35]} />
-        <meshStandardMaterial color="#2e6fb7" roughness={0.9} />
+        <meshLambertMaterial color="#2e6fb7" />
       </mesh>
       <mesh rotation={[0, -Math.PI / 2, 0]} position={[2.99, 3.35, -6]}>
         <planeGeometry args={[24, 0.35]} />
-        <meshStandardMaterial color="#2e6fb7" roughness={0.9} />
+        <meshLambertMaterial color="#2e6fb7" />
       </mesh>
 
       {/* Ceiling light panels */}
@@ -282,15 +282,14 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
         <group key={`light-${z}`} position={[0, 4.14, z]}>
           <mesh>
             <boxGeometry args={[2.4, 0.1, 1.05]} />
-            <meshStandardMaterial color="#39424d" roughness={0.7} />
+            <meshLambertMaterial color="#39424d" />
           </mesh>
           <mesh position={[0, -0.06, 0]}>
             <boxGeometry args={[2.2, 0.05, 0.88]} />
-            <meshStandardMaterial
+            <meshLambertMaterial
               color="#f5f7fa"
               emissive="#ffffff"
               emissiveIntensity={2.4 * lightLevel}
-              roughness={0.4}
             />
           </mesh>
         </group>
@@ -301,20 +300,19 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
         <group key={`door-${z}`} position={[0, 0, z]}>
           <mesh position={[-2.95, 1.32, 0]}>
             <boxGeometry args={[0.1, 2.64, 1.16]} />
-            <meshStandardMaterial color="#8a5a33" roughness={0.8} />
+            <meshLambertMaterial color="#8a5a33" />
           </mesh>
           <mesh position={[-2.88, 1.82, 0]}>
             <boxGeometry args={[0.05, 0.78, 0.46]} />
-            <meshStandardMaterial
+            <meshLambertMaterial
               color="#9fd4e8"
               emissive="#6fb6d8"
               emissiveIntensity={0.25 + 0.55 * lightLevel}
-              roughness={0.25}
             />
           </mesh>
           <mesh position={[-2.86, 1.28, 0.42]}>
             <boxGeometry args={[0.09, 0.07, 0.2]} />
-            <meshStandardMaterial color="#c9ced6" metalness={0.7} roughness={0.35} />
+            <meshLambertMaterial color="#c9ced6" />
           </mesh>
         </group>
       ))}
@@ -322,7 +320,7 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
       {/* Red poster on the left wall */}
       <mesh rotation={[0, Math.PI / 2, 0]} position={[-2.97, 2.05, -3.4]}>
         <planeGeometry args={[1.15, 1.58]} />
-        <meshStandardMaterial map={posterTexture} roughness={0.9} />
+        <meshLambertMaterial map={posterTexture} />
       </mesh>
 
       {/* Back double doors with glowing windows + exit sign */}
@@ -331,26 +329,24 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
           <group key={`back-door-${x}`} position={[x, 0, 0]}>
             <mesh position={[0, 1.35, 0]}>
               <boxGeometry args={[1.16, 2.7, 0.1]} />
-              <meshStandardMaterial color="#4a5a68" roughness={0.8} />
+              <meshLambertMaterial color="#4a5a68" />
             </mesh>
             <mesh position={[0, 1.9, 0.07]}>
               <boxGeometry args={[0.5, 0.85, 0.04]} />
-              <meshStandardMaterial
+              <meshLambertMaterial
                 color="#bfe6ff"
                 emissive="#8fc9ee"
                 emissiveIntensity={0.5}
-                roughness={0.25}
               />
             </mesh>
           </group>
         ))}
         <mesh position={[0, 3.05, 0.08]}>
           <boxGeometry args={[0.95, 0.34, 0.08]} />
-          <meshStandardMaterial
+          <meshLambertMaterial
             color="#7a0d0d"
             emissive="#ff2222"
             emissiveIntensity={1.4}
-            roughness={0.5}
           />
         </mesh>
       </group>
@@ -386,7 +382,7 @@ const Lockers: React.FC<LockersProps> = ({fps, beat, framesSinceBeatStart, light
     [0, 1, 2].map((i) => (
       <mesh key={`${keyPrefix}-vent-${i}`} position={[0, 0.78 - i * 0.14, 0]}>
         <boxGeometry args={[0.03, 0.055, width - 0.28]} />
-        <meshStandardMaterial color="#173a5e" roughness={0.7} />
+        <meshLambertMaterial color="#173a5e" />
       </mesh>
     ));
 
@@ -396,17 +392,17 @@ const Lockers: React.FC<LockersProps> = ({fps, beat, framesSinceBeatStart, light
         <group key={`locker-${z}`} position={[2.72, 1.22, z]}>
           <mesh>
             <boxGeometry args={[0.52, 2.44, 0.62]} />
-            <meshStandardMaterial color="#1f5fa8" roughness={0.55} metalness={0.25} />
+            <meshLambertMaterial color="#1f5fa8" />
           </mesh>
           <group position={[-0.28, 0, 0]}>
             <mesh>
               <boxGeometry args={[0.05, 2.32, 0.54]} />
-              <meshStandardMaterial color="#2a72c4" roughness={0.5} metalness={0.25} />
+              <meshLambertMaterial color="#2a72c4" />
             </mesh>
             {vents(0.62, `locker-${z}`)}
             <mesh position={[-0.05, -0.05, 0.19]}>
               <boxGeometry args={[0.05, 0.22, 0.06]} />
-              <meshStandardMaterial color="#d5dbe3" metalness={0.75} roughness={0.3} />
+              <meshLambertMaterial color="#d5dbe3" />
             </mesh>
           </group>
         </group>
@@ -417,41 +413,39 @@ const Lockers: React.FC<LockersProps> = ({fps, beat, framesSinceBeatStart, light
         {/* Shell: top, bottom, sides, back */}
         <mesh position={[0, 1.22, 0]}>
           <boxGeometry args={[0.52, 0.07, HERO_LOCKER_WIDTH]} />
-          <meshStandardMaterial color="#1f5fa8" roughness={0.55} metalness={0.25} />
+          <meshLambertMaterial color="#1f5fa8" />
         </mesh>
         <mesh position={[0, -1.22, 0]}>
           <boxGeometry args={[0.52, 0.07, HERO_LOCKER_WIDTH]} />
-          <meshStandardMaterial color="#1f5fa8" roughness={0.55} metalness={0.25} />
+          <meshLambertMaterial color="#1f5fa8" />
         </mesh>
         {[-HERO_LOCKER_WIDTH / 2, HERO_LOCKER_WIDTH / 2].map((z) => (
           <mesh key={`hero-side-${z}`} position={[0, 0, z]}>
             <boxGeometry args={[0.52, 2.44, 0.07]} />
-            <meshStandardMaterial color="#1f5fa8" roughness={0.55} metalness={0.25} />
+            <meshLambertMaterial color="#1f5fa8" />
           </mesh>
         ))}
         <mesh position={[0.24, 0, 0]}>
           <boxGeometry args={[0.06, 2.44, HERO_LOCKER_WIDTH]} />
-          <meshStandardMaterial color="#0b1522" roughness={0.95} />
+          <meshLambertMaterial color="#0b1522" />
         </mesh>
         {/* Dark interior volume */}
         <mesh position={[0.05, 0, 0]}>
           <boxGeometry args={[0.34, 2.3, HERO_LOCKER_WIDTH - 0.14]} />
-          <meshStandardMaterial
+          <meshLambertMaterial
             color="#060b12"
             emissive="#1d5c2e"
             emissiveIntensity={beat.id === 'one_spot' ? 0.55 * (1 - lightLevel) : 0}
-            roughness={1}
           />
         </mesh>
         {/* Glowing seam while closed during one_spot */}
         {beat.id === 'one_spot' ? (
           <mesh position={[-0.29, 0, 0]}>
             <boxGeometry args={[0.02, 2.3, 0.045]} />
-            <meshStandardMaterial
+            <meshLambertMaterial
               color="#0c2b16"
               emissive="#39ff7a"
               emissiveIntensity={2.2 * (1 - lightLevel)}
-              roughness={0.5}
             />
           </mesh>
         ) : null}
@@ -462,13 +456,13 @@ const Lockers: React.FC<LockersProps> = ({fps, beat, framesSinceBeatStart, light
         >
           <mesh position={[0, 0, HERO_LOCKER_WIDTH / 2]}>
             <boxGeometry args={[0.05, 2.32, HERO_LOCKER_WIDTH - 0.08]} />
-            <meshStandardMaterial color="#2a72c4" roughness={0.5} metalness={0.25} />
+            <meshLambertMaterial color="#2a72c4" />
           </mesh>
           <group position={[-0.04, 0, HERO_LOCKER_WIDTH / 2]}>
             {vents(HERO_LOCKER_WIDTH, 'hero')}
             <mesh position={[-0.02, -0.05, HERO_LOCKER_WIDTH / 2 - 0.16]}>
               <boxGeometry args={[0.05, 0.22, 0.06]} />
-              <meshStandardMaterial color="#d5dbe3" metalness={0.75} roughness={0.3} />
+              <meshLambertMaterial color="#d5dbe3" />
             </mesh>
           </group>
         </group>
@@ -664,33 +658,33 @@ const Avatar: React.FC<AvatarProps> = ({
         <group position={[-0.24, 0.82, 0]} rotation={[pose.legLX, 0, 0]}>
           <mesh position={[0, -0.4, 0]}>
             <boxGeometry args={[0.42, 0.8, 0.45]} />
-            <meshStandardMaterial color={legColor} roughness={0.75} />
+            <meshLambertMaterial color={legColor} />
           </mesh>
         </group>
         <group position={[0.24, 0.82, 0]} rotation={[pose.legRX, 0, 0]}>
           <mesh position={[0, -0.4, 0]}>
             <boxGeometry args={[0.42, 0.8, 0.45]} />
-            <meshStandardMaterial color={legColor} roughness={0.75} />
+            <meshLambertMaterial color={legColor} />
           </mesh>
         </group>
 
         {/* Torso */}
         <mesh position={[0, 1.27, 0]}>
           <boxGeometry args={[1.0, 0.9, 0.5]} />
-          <meshStandardMaterial color={torsoColor} roughness={0.75} />
+          <meshLambertMaterial color={torsoColor} />
         </mesh>
 
         {/* Arms, pivoted at the shoulders */}
         <group position={[-0.68, 1.64, 0]} rotation={[pose.armLX, 0, pose.armLZ]}>
           <mesh position={[0, -0.42, 0]}>
             <boxGeometry args={[0.34, 0.88, 0.4]} />
-            <meshStandardMaterial color={skinColor} roughness={0.75} />
+            <meshLambertMaterial color={skinColor} />
           </mesh>
         </group>
         <group position={[0.68, 1.64, 0]} rotation={[pose.armRX, 0, pose.armRZ]}>
           <mesh position={[0, -0.42, 0]}>
             <boxGeometry args={[0.34, 0.88, 0.4]} />
-            <meshStandardMaterial color={skinColor} roughness={0.75} />
+            <meshLambertMaterial color={skinColor} />
           </mesh>
         </group>
 
@@ -698,32 +692,31 @@ const Avatar: React.FC<AvatarProps> = ({
         <group position={[0, 1.74, 0]} rotation={[0, 0, pose.headTiltZ]}>
           <mesh position={[0, 0.31, 0]}>
             <boxGeometry args={[0.62, 0.62, 0.58]} />
-            <meshStandardMaterial color={skinColor} roughness={0.7} />
+            <meshLambertMaterial color={skinColor} />
           </mesh>
           <mesh position={[0, 0.31, 0.296]}>
             <planeGeometry args={[0.58, 0.58]} />
-            <meshStandardMaterial
+            <meshLambertMaterial
               map={faceTexture}
               transparent={!isMonster}
               emissive={isMonster ? '#ff2222' : '#000000'}
               emissiveMap={isMonster ? faceTexture : undefined}
               emissiveIntensity={isMonster ? 0.9 : 0}
-              roughness={0.7}
             />
           </mesh>
           {hairColor ? (
             <group>
               <mesh position={[0, 0.68, -0.02]}>
                 <boxGeometry args={[0.7, 0.2, 0.68]} />
-                <meshStandardMaterial color={hairColor} roughness={0.9} />
+                <meshLambertMaterial color={hairColor} />
               </mesh>
               <mesh position={[0, 0.55, 0.3]}>
                 <boxGeometry args={[0.7, 0.24, 0.1]} />
-                <meshStandardMaterial color={hairColor} roughness={0.9} />
+                <meshLambertMaterial color={hairColor} />
               </mesh>
               <mesh position={[0, 0.42, -0.31]}>
                 <boxGeometry args={[0.7, 0.5, 0.09]} />
-                <meshStandardMaterial color={hairColor} roughness={0.9} />
+                <meshLambertMaterial color={hairColor} />
               </mesh>
             </group>
           ) : null}
@@ -734,15 +727,14 @@ const Avatar: React.FC<AvatarProps> = ({
           <group position={[0.68, 1.64, 0.85]}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.07, 0.09, 0.34, 16]} />
-              <meshStandardMaterial color="#22262c" metalness={0.6} roughness={0.4} />
+              <meshLambertMaterial color="#22262c" />
             </mesh>
             <mesh position={[0, 0, 0.19]}>
               <circleGeometry args={[0.075, 20]} />
-              <meshStandardMaterial
+              <meshLambertMaterial
                 color="#fff3c4"
                 emissive="#ffe9a3"
                 emissiveIntensity={3}
-                roughness={0.3}
               />
             </mesh>
             <pointLight
@@ -1188,6 +1180,8 @@ export const RobloxStory: React.FC = () => {
       <ThreeCanvas
         width={1080}
         height={1920}
+        dpr={1}
+        gl={{antialias: true, stencil: false, powerPreference: 'high-performance'}}
         camera={{fov: 55, position: [0, 2.2, 9], near: 0.1, far: 60}}
       >
         <Scene
