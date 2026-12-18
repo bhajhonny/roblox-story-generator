@@ -10,11 +10,13 @@ name: Render Roblox Video
       narration_style:
         description: "Narration style"
         required: false
-        default: "oggy_cartoon"
+        default: "oggy_dialogue"
         type: choice
         options:
         - oggy_cartoon
         - hindi_kids
+        - oggy_dialogue
+        - oggy_sounds
       video_style:
         description: "Video style"
         required: false
@@ -56,7 +58,7 @@ jobs:
       - name: Generate voiceover, SFX, and scene timing
         env:
           TOPIC: ${{ inputs.topic }}
-          NARRATION_STYLE: ${{ inputs.narration_style || 'oggy_cartoon' }}
+          NARRATION_STYLE: ${{ inputs.narration_style || 'oggy_dialogue' }}
           VIDEO_STYLE: ${{ inputs.video_style || 'oggy_cartoon' }}
         run: |
           mkdir -p out public
