@@ -1,80 +1,1463 @@
 {
-  "fps": 30,
-  "durationInFrames": 920,
-  "durationSeconds": 30.684,
+  "fps": 24,
+  "durationInFrames": 1937,
+  "durationSeconds": 80.729,
+  "title": "In This Town, Every Time I Blink, I Teleport \ud83d\udc40",
+  "description": "I'm Huss, and every blink teleports me one step forward. Can I learn to control it before I blink somewhere dangerous?",
+  "hashtags": [
+    "#inthistown",
+    "#roblox",
+    "#robloxstory",
+    "#shorts"
+  ],
   "topic": "",
   "beats": [
     {
       "id": "hook",
-      "text": "In this town, nobody stays at school after six P.M.",
-      "start": 0.0,
-      "end": 4.167,
-      "lightsOn": true,
+      "text": "In this town, every time I blink, I teleport. I'm Huss, and today was crazy.",
+      "location": "street",
       "camera": "wide",
-      "samAction": "idle",
-      "benAction": "idle",
-      "monsterVisible": false,
-      "lockerOpen": false
-    },
-    {
-      "id": "setup",
-      "text": "Sam and Ben were the last two kids left in the hallway.",
-      "start": 4.517,
-      "end": 9.517,
+      "hussAction": "idle",
+      "hussExpression": "normal",
+      "otherVariant": null,
+      "otherAction": "idle",
+      "otherExpression": "normal",
+      "otherSide": 0,
+      "crowd": false,
+      "counter": 1,
+      "teleportAt": 0.75,
+      "hussFrom": [
+        0,
+        0
+      ],
+      "hussTo": [
+        1.2,
+        0
+      ],
       "lightsOn": true,
-      "camera": "push",
-      "samAction": "walk",
-      "benAction": "walk",
-      "monsterVisible": false,
-      "lockerOpen": false
+      "start": 0.0,
+      "end": 5.455
     },
     {
-      "id": "blackout",
-      "text": "Then every light in the school went out at once.",
-      "start": 9.867,
-      "end": 14.034,
-      "lightsOn": false,
+      "id": "exception",
+      "text": "Everyone else blinks normally. But I pop one step forward every time.",
+      "location": "street",
+      "camera": "medium",
+      "hussAction": "walk",
+      "hussExpression": "normal",
+      "otherVariant": "girl",
+      "otherAction": "idle",
+      "otherExpression": "normal",
+      "otherSide": -1,
+      "crowd": true,
+      "counter": 2,
+      "teleportAt": 0.55,
+      "hussFrom": [
+        -0.6,
+        0
+      ],
+      "hussTo": [
+        0.6,
+        0
+      ],
+      "lightsOn": true,
+      "start": 5.705,
+      "end": 10.069
+    },
+    {
+      "id": "wardrobe",
+      "text": "This morning I woke up and blinked. Suddenly I was inside my wardrobe!",
+      "location": "bedroom",
       "camera": "close",
-      "samAction": "scared",
-      "benAction": "missing",
-      "monsterVisible": false,
-      "lockerOpen": false
+      "hussAction": "scared",
+      "hussExpression": "scared",
+      "otherVariant": null,
+      "otherAction": "idle",
+      "otherExpression": "normal",
+      "otherSide": 0,
+      "crowd": false,
+      "counter": 3,
+      "teleportAt": 0.55,
+      "hussFrom": [
+        0,
+        0
+      ],
+      "hussTo": [
+        -1.2,
+        -0.5
+      ],
+      "lightsOn": true,
+      "start": 10.319,
+      "end": 15.046
     },
     {
-      "id": "one_spot",
-      "text": "But one locker was glowing... and something inside it was breathing.",
-      "start": 14.384,
-      "end": 18.967,
-      "lightsOn": false,
-      "camera": "locker",
-      "samAction": "flashlight",
-      "benAction": "missing",
-      "monsterVisible": true,
-      "lockerOpen": false
+      "id": "fridge",
+      "text": "At breakfast I blinked again. I popped into the fridge door, and Mom screamed!",
+      "location": "kitchen",
+      "camera": "medium",
+      "hussAction": "shock",
+      "hussExpression": "scared",
+      "otherVariant": "mom",
+      "otherAction": "shock",
+      "otherExpression": "scared",
+      "otherSide": 1,
+      "crowd": false,
+      "counter": 4,
+      "teleportAt": 0.5,
+      "hussFrom": [
+        -0.8,
+        0
+      ],
+      "hussTo": [
+        0.9,
+        -0.4
+      ],
+      "lightsOn": true,
+      "start": 15.296,
+      "end": 20.387
+    },
+    {
+      "id": "no_blink",
+      "text": "I tried not blinking all the way to school. My eyes watered, everyone stared.",
+      "location": "street",
+      "camera": "push",
+      "hussAction": "walk",
+      "hussExpression": "determined",
+      "otherVariant": null,
+      "otherAction": "idle",
+      "otherExpression": "normal",
+      "otherSide": 0,
+      "crowd": true,
+      "counter": null,
+      "teleportAt": null,
+      "hussFrom": [
+        0,
+        0.2
+      ],
+      "hussTo": [
+        0,
+        0.2
+      ],
+      "lightsOn": true,
+      "start": 20.637,
+      "end": 25.728
+    },
+    {
+      "id": "teachers_desk",
+      "text": "In class I blinked at my desk. I popped onto the teacher's desk, everyone laughed!",
+      "location": "classroom",
+      "camera": "wide",
+      "hussAction": "shock",
+      "hussExpression": "dizzy",
+      "otherVariant": "teacher",
+      "otherAction": "shock",
+      "otherExpression": "scared",
+      "otherSide": 1,
+      "crowd": true,
+      "counter": 5,
+      "teleportAt": 0.5,
+      "hussFrom": [
+        -1.2,
+        0.4
+      ],
+      "hussTo": [
+        1.0,
+        -0.6
+      ],
+      "lightsOn": true,
+      "start": 25.978,
+      "end": 31.433
     },
     {
       "id": "loophole",
-      "text": "Sam ran. But the footsteps behind him were not Ben's.",
-      "start": 19.317,
-      "end": 23.484,
-      "lightsOn": false,
-      "camera": "chase",
-      "samAction": "run",
-      "benAction": "missing",
-      "monsterVisible": true,
-      "lockerOpen": false
+      "text": "Then I figured it out. I teleport wherever I'm looking when I blink.",
+      "location": "park",
+      "camera": "medium",
+      "hussAction": "think",
+      "hussExpression": "determined",
+      "otherVariant": null,
+      "otherAction": "idle",
+      "otherExpression": "normal",
+      "otherSide": 0,
+      "crowd": false,
+      "counter": null,
+      "teleportAt": null,
+      "hussFrom": [
+        0,
+        0
+      ],
+      "hussTo": [
+        0,
+        0
+      ],
+      "lightsOn": true,
+      "start": 31.683,
+      "end": 36.41
     },
     {
-      "id": "twist",
-      "text": "Ben had been asleep in his locker the whole time. So who was chasing Sam?",
-      "start": 23.834,
-      "end": 30.084,
+      "id": "basketball",
+      "text": "At basketball, I blinked past every defender and scored. That was teleport number nine!",
+      "location": "basketball",
+      "camera": "wide",
+      "hussAction": "dunk",
+      "hussExpression": "happy",
+      "otherVariant": null,
+      "otherAction": "idle",
+      "otherExpression": "normal",
+      "otherSide": 0,
+      "crowd": true,
+      "counter": 9,
+      "teleportAt": 0.45,
+      "hussFrom": [
+        -1.4,
+        0.3
+      ],
+      "hussTo": [
+        1.1,
+        -0.4
+      ],
+      "lightsOn": false,
+      "start": 36.66,
+      "end": 41.751
+    },
+    {
+      "id": "cinema_montage",
+      "text": "After school, I blinked past the cinema queue, inside, and past the bully. Sixteen!",
+      "location": "cinema",
+      "camera": "wide",
+      "hussAction": "run",
+      "hussExpression": "happy",
+      "otherVariant": "bully",
+      "otherAction": "shock",
+      "otherExpression": "normal",
+      "otherSide": 1,
+      "crowd": true,
+      "counter": 16,
+      "teleportAt": 0.4,
+      "hussFrom": [
+        -1.5,
+        0.2
+      ],
+      "hussTo": [
+        1.3,
+        -0.3
+      ],
       "lightsOn": true,
-      "camera": "twist",
-      "samAction": "point",
-      "benAction": "sleeping",
-      "monsterVisible": false,
-      "lockerOpen": true
+      "start": 42.001,
+      "end": 47.092
+    },
+    {
+      "id": "bully_passenger",
+      "text": "The bully grabbed my arm. I blinked, he teleported with me! Touching means passenger.",
+      "location": "street",
+      "camera": "medium",
+      "hussAction": "scared",
+      "hussExpression": "scared",
+      "otherVariant": "bully",
+      "otherAction": "hold",
+      "otherExpression": "scared",
+      "otherSide": 1,
+      "crowd": false,
+      "counter": 17,
+      "teleportAt": 0.55,
+      "hussFrom": [
+        -0.7,
+        0
+      ],
+      "hussTo": [
+        0.5,
+        -0.5
+      ],
+      "lightsOn": true,
+      "start": 47.342,
+      "end": 52.433
+    },
+    {
+      "id": "sneeze_chain",
+      "text": "Then I got a sneezing fit in the park. Blink, blink, blink! Rooftop, street!",
+      "location": "park",
+      "camera": "wide",
+      "hussAction": "scared",
+      "hussExpression": "dizzy",
+      "otherVariant": null,
+      "otherAction": "idle",
+      "otherExpression": "normal",
+      "otherSide": 0,
+      "crowd": false,
+      "counter": 31,
+      "teleportAt": 0.3,
+      "hussFrom": [
+        -1.2,
+        0
+      ],
+      "hussTo": [
+        1.2,
+        -0.6
+      ],
+      "lightsOn": true,
+      "start": 52.683,
+      "end": 57.774
+    },
+    {
+      "id": "rooftop_edge",
+      "text": "I landed near the rooftop edge. My friend Ben grabbed my hand, just in time.",
+      "location": "rooftop",
+      "camera": "close",
+      "hussAction": "scared",
+      "hussExpression": "scared",
+      "otherVariant": "ben",
+      "otherAction": "hold",
+      "otherExpression": "determined",
+      "otherSide": 1,
+      "crowd": false,
+      "counter": 32,
+      "teleportAt": 0.2,
+      "hussFrom": [
+        0.6,
+        -0.3
+      ],
+      "hussTo": [
+        0.65,
+        -0.7
+      ],
+      "lightsOn": true,
+      "start": 58.024,
+      "end": 63.479
+    },
+    {
+      "id": "ben_plan",
+      "text": "Ben said, close your eyes. Think of home, and blink one more time.",
+      "location": "rooftop",
+      "camera": "medium",
+      "hussAction": "idle",
+      "hussExpression": "sleeping",
+      "otherVariant": "ben",
+      "otherAction": "point",
+      "otherExpression": "determined",
+      "otherSide": 1,
+      "crowd": false,
+      "counter": null,
+      "teleportAt": null,
+      "hussFrom": [
+        1.0,
+        -0.4
+      ],
+      "hussTo": [
+        1.0,
+        -0.4
+      ],
+      "lightsOn": true,
+      "start": 63.729,
+      "end": 68.456
+    },
+    {
+      "id": "home_kitchen",
+      "text": "I thought of home and blinked. We popped into my kitchen, because Ben held on!",
+      "location": "kitchen",
+      "camera": "wide",
+      "hussAction": "shock",
+      "hussExpression": "happy",
+      "otherVariant": "ben",
+      "otherAction": "hold",
+      "otherExpression": "dizzy",
+      "otherSide": 1,
+      "crowd": false,
+      "counter": 33,
+      "teleportAt": 0.5,
+      "hussFrom": [
+        -1.4,
+        -0.6
+      ],
+      "hussTo": [
+        0,
+        0
+      ],
+      "lightsOn": true,
+      "start": 68.706,
+      "end": 74.161
+    },
+    {
+      "id": "ending_loop",
+      "text": "Mom asked, how was school? I blinked. In this town, every time I blink... I teleport.",
+      "location": "kitchen",
+      "camera": "medium",
+      "hussAction": "idle",
+      "hussExpression": "happy",
+      "otherVariant": "mom",
+      "otherAction": "idle",
+      "otherExpression": "normal",
+      "otherSide": -1,
+      "crowd": false,
+      "counter": 34,
+      "teleportAt": 0.6,
+      "hussFrom": [
+        0.6,
+        0
+      ],
+      "hussTo": [
+        3.5,
+        0
+      ],
+      "lightsOn": true,
+      "start": 74.411,
+      "end": 80.229
+    }
+  ],
+  "words": [
+    {
+      "text": "In",
+      "start": 0.0,
+      "end": 0.237
+    },
+    {
+      "text": "this",
+      "start": 0.237,
+      "end": 0.593
+    },
+    {
+      "text": "town,",
+      "start": 0.593,
+      "end": 1.008
+    },
+    {
+      "text": "every",
+      "start": 1.008,
+      "end": 1.423
+    },
+    {
+      "text": "time",
+      "start": 1.423,
+      "end": 1.779
+    },
+    {
+      "text": "I",
+      "start": 1.779,
+      "end": 1.957
+    },
+    {
+      "text": "blink,",
+      "start": 1.957,
+      "end": 2.431
+    },
+    {
+      "text": "I",
+      "start": 2.431,
+      "end": 2.609
+    },
+    {
+      "text": "teleport.",
+      "start": 2.609,
+      "end": 3.261
+    },
+    {
+      "text": "I'm",
+      "start": 3.261,
+      "end": 3.558
+    },
+    {
+      "text": "Huss,",
+      "start": 3.558,
+      "end": 3.973
+    },
+    {
+      "text": "and",
+      "start": 3.973,
+      "end": 4.269
+    },
+    {
+      "text": "today",
+      "start": 4.269,
+      "end": 4.684
+    },
+    {
+      "text": "was",
+      "start": 4.684,
+      "end": 4.981
+    },
+    {
+      "text": "crazy.",
+      "start": 4.981,
+      "end": 5.455
+    },
+    {
+      "text": "Everyone",
+      "start": 5.705,
+      "end": 6.237
+    },
+    {
+      "text": "else",
+      "start": 6.237,
+      "end": 6.557
+    },
+    {
+      "text": "blinks",
+      "start": 6.557,
+      "end": 6.982
+    },
+    {
+      "text": "normally.",
+      "start": 6.982,
+      "end": 7.568
+    },
+    {
+      "text": "But",
+      "start": 7.568,
+      "end": 7.834
+    },
+    {
+      "text": "I",
+      "start": 7.834,
+      "end": 7.993
+    },
+    {
+      "text": "pop",
+      "start": 7.993,
+      "end": 8.26
+    },
+    {
+      "text": "one",
+      "start": 8.26,
+      "end": 8.526
+    },
+    {
+      "text": "step",
+      "start": 8.526,
+      "end": 8.845
+    },
+    {
+      "text": "forward",
+      "start": 8.845,
+      "end": 9.324
+    },
+    {
+      "text": "every",
+      "start": 9.324,
+      "end": 9.696
+    },
+    {
+      "text": "time.",
+      "start": 9.696,
+      "end": 10.069
+    },
+    {
+      "text": "This",
+      "start": 10.319,
+      "end": 10.657
+    },
+    {
+      "text": "morning",
+      "start": 10.657,
+      "end": 11.163
+    },
+    {
+      "text": "I",
+      "start": 11.163,
+      "end": 11.332
+    },
+    {
+      "text": "woke",
+      "start": 11.332,
+      "end": 11.67
+    },
+    {
+      "text": "up",
+      "start": 11.67,
+      "end": 11.895
+    },
+    {
+      "text": "and",
+      "start": 11.895,
+      "end": 12.176
+    },
+    {
+      "text": "blinked.",
+      "start": 12.176,
+      "end": 12.739
+    },
+    {
+      "text": "Suddenly",
+      "start": 12.739,
+      "end": 13.302
+    },
+    {
+      "text": "I",
+      "start": 13.302,
+      "end": 13.47
+    },
+    {
+      "text": "was",
+      "start": 13.47,
+      "end": 13.752
+    },
+    {
+      "text": "inside",
+      "start": 13.752,
+      "end": 14.202
+    },
+    {
+      "text": "my",
+      "start": 14.202,
+      "end": 14.427
+    },
+    {
+      "text": "wardrobe!",
+      "start": 14.427,
+      "end": 15.046
+    },
+    {
+      "text": "At",
+      "start": 15.296,
+      "end": 15.515
+    },
+    {
+      "text": "breakfast",
+      "start": 15.515,
+      "end": 16.117
+    },
+    {
+      "text": "I",
+      "start": 16.117,
+      "end": 16.281
+    },
+    {
+      "text": "blinked",
+      "start": 16.281,
+      "end": 16.774
+    },
+    {
+      "text": "again.",
+      "start": 16.774,
+      "end": 17.212
+    },
+    {
+      "text": "I",
+      "start": 17.212,
+      "end": 17.376
+    },
+    {
+      "text": "popped",
+      "start": 17.376,
+      "end": 17.814
+    },
+    {
+      "text": "into",
+      "start": 17.814,
+      "end": 18.143
+    },
+    {
+      "text": "the",
+      "start": 18.143,
+      "end": 18.416
+    },
+    {
+      "text": "fridge",
+      "start": 18.416,
+      "end": 18.854
+    },
+    {
+      "text": "door,",
+      "start": 18.854,
+      "end": 19.237
+    },
+    {
+      "text": "and",
+      "start": 19.237,
+      "end": 19.511
+    },
+    {
+      "text": "Mom",
+      "start": 19.511,
+      "end": 19.785
+    },
+    {
+      "text": "screamed!",
+      "start": 19.785,
+      "end": 20.387
+    },
+    {
+      "text": "I",
+      "start": 20.637,
+      "end": 20.803
+    },
+    {
+      "text": "tried",
+      "start": 20.803,
+      "end": 21.19
+    },
+    {
+      "text": "not",
+      "start": 21.19,
+      "end": 21.467
+    },
+    {
+      "text": "blinking",
+      "start": 21.467,
+      "end": 22.02
+    },
+    {
+      "text": "all",
+      "start": 22.02,
+      "end": 22.297
+    },
+    {
+      "text": "the",
+      "start": 22.297,
+      "end": 22.574
+    },
+    {
+      "text": "way",
+      "start": 22.574,
+      "end": 22.85
+    },
+    {
+      "text": "to",
+      "start": 22.85,
+      "end": 23.072
+    },
+    {
+      "text": "school.",
+      "start": 23.072,
+      "end": 23.57
+    },
+    {
+      "text": "My",
+      "start": 23.57,
+      "end": 23.791
+    },
+    {
+      "text": "eyes",
+      "start": 23.791,
+      "end": 24.123
+    },
+    {
+      "text": "watered,",
+      "start": 24.123,
+      "end": 24.677
+    },
+    {
+      "text": "everyone",
+      "start": 24.677,
+      "end": 25.23
+    },
+    {
+      "text": "stared.",
+      "start": 25.23,
+      "end": 25.728
+    },
+    {
+      "text": "In",
+      "start": 25.978,
+      "end": 26.201
+    },
+    {
+      "text": "class",
+      "start": 26.201,
+      "end": 26.59
+    },
+    {
+      "text": "I",
+      "start": 26.59,
+      "end": 26.757
+    },
+    {
+      "text": "blinked",
+      "start": 26.757,
+      "end": 27.258
+    },
+    {
+      "text": "at",
+      "start": 27.258,
+      "end": 27.481
+    },
+    {
+      "text": "my",
+      "start": 27.481,
+      "end": 27.704
+    },
+    {
+      "text": "desk.",
+      "start": 27.704,
+      "end": 28.093
+    },
+    {
+      "text": "I",
+      "start": 28.093,
+      "end": 28.26
+    },
+    {
+      "text": "popped",
+      "start": 28.26,
+      "end": 28.706
+    },
+    {
+      "text": "onto",
+      "start": 28.706,
+      "end": 29.039
+    },
+    {
+      "text": "the",
+      "start": 29.039,
+      "end": 29.318
+    },
+    {
+      "text": "teacher's",
+      "start": 29.318,
+      "end": 29.93
+    },
+    {
+      "text": "desk,",
+      "start": 29.93,
+      "end": 30.32
+    },
+    {
+      "text": "everyone",
+      "start": 30.32,
+      "end": 30.876
+    },
+    {
+      "text": "laughed!",
+      "start": 30.876,
+      "end": 31.433
+    },
+    {
+      "text": "Then",
+      "start": 31.683,
+      "end": 32.029
+    },
+    {
+      "text": "I",
+      "start": 32.029,
+      "end": 32.202
+    },
+    {
+      "text": "figured",
+      "start": 32.202,
+      "end": 32.721
+    },
+    {
+      "text": "it",
+      "start": 32.721,
+      "end": 32.951
+    },
+    {
+      "text": "out.",
+      "start": 32.951,
+      "end": 33.297
+    },
+    {
+      "text": "I",
+      "start": 33.297,
+      "end": 33.47
+    },
+    {
+      "text": "teleport",
+      "start": 33.47,
+      "end": 34.047
+    },
+    {
+      "text": "wherever",
+      "start": 34.047,
+      "end": 34.623
+    },
+    {
+      "text": "I'm",
+      "start": 34.623,
+      "end": 34.911
+    },
+    {
+      "text": "looking",
+      "start": 34.911,
+      "end": 35.43
+    },
+    {
+      "text": "when",
+      "start": 35.43,
+      "end": 35.776
+    },
+    {
+      "text": "I",
+      "start": 35.776,
+      "end": 35.949
+    },
+    {
+      "text": "blink.",
+      "start": 35.949,
+      "end": 36.41
+    },
+    {
+      "text": "At",
+      "start": 36.66,
+      "end": 36.86
+    },
+    {
+      "text": "basketball,",
+      "start": 36.86,
+      "end": 37.508
+    },
+    {
+      "text": "I",
+      "start": 37.508,
+      "end": 37.658
+    },
+    {
+      "text": "blinked",
+      "start": 37.658,
+      "end": 38.107
+    },
+    {
+      "text": "past",
+      "start": 38.107,
+      "end": 38.407
+    },
+    {
+      "text": "every",
+      "start": 38.407,
+      "end": 38.756
+    },
+    {
+      "text": "defender",
+      "start": 38.756,
+      "end": 39.255
+    },
+    {
+      "text": "and",
+      "start": 39.255,
+      "end": 39.505
+    },
+    {
+      "text": "scored.",
+      "start": 39.505,
+      "end": 39.954
+    },
+    {
+      "text": "That",
+      "start": 39.954,
+      "end": 40.254
+    },
+    {
+      "text": "was",
+      "start": 40.254,
+      "end": 40.503
+    },
+    {
+      "text": "teleport",
+      "start": 40.503,
+      "end": 41.002
+    },
+    {
+      "text": "number",
+      "start": 41.002,
+      "end": 41.402
+    },
+    {
+      "text": "nine!",
+      "start": 41.402,
+      "end": 41.751
+    },
+    {
+      "text": "After",
+      "start": 42.001,
+      "end": 42.365
+    },
+    {
+      "text": "school,",
+      "start": 42.365,
+      "end": 42.832
+    },
+    {
+      "text": "I",
+      "start": 42.832,
+      "end": 42.988
+    },
+    {
+      "text": "blinked",
+      "start": 42.988,
+      "end": 43.456
+    },
+    {
+      "text": "past",
+      "start": 43.456,
+      "end": 43.767
+    },
+    {
+      "text": "the",
+      "start": 43.767,
+      "end": 44.027
+    },
+    {
+      "text": "cinema",
+      "start": 44.027,
+      "end": 44.443
+    },
+    {
+      "text": "queue,",
+      "start": 44.443,
+      "end": 44.858
+    },
+    {
+      "text": "inside,",
+      "start": 44.858,
+      "end": 45.326
+    },
+    {
+      "text": "and",
+      "start": 45.326,
+      "end": 45.585
+    },
+    {
+      "text": "past",
+      "start": 45.585,
+      "end": 45.897
+    },
+    {
+      "text": "the",
+      "start": 45.897,
+      "end": 46.157
+    },
+    {
+      "text": "bully.",
+      "start": 46.157,
+      "end": 46.573
+    },
+    {
+      "text": "Sixteen!",
+      "start": 46.573,
+      "end": 47.092
+    },
+    {
+      "text": "The",
+      "start": 47.342,
+      "end": 47.597
+    },
+    {
+      "text": "bully",
+      "start": 47.597,
+      "end": 47.953
+    },
+    {
+      "text": "grabbed",
+      "start": 47.953,
+      "end": 48.411
+    },
+    {
+      "text": "my",
+      "start": 48.411,
+      "end": 48.615
+    },
+    {
+      "text": "arm.",
+      "start": 48.615,
+      "end": 48.92
+    },
+    {
+      "text": "I",
+      "start": 48.92,
+      "end": 49.073
+    },
+    {
+      "text": "blinked,",
+      "start": 49.073,
+      "end": 49.582
+    },
+    {
+      "text": "he",
+      "start": 49.582,
+      "end": 49.786
+    },
+    {
+      "text": "teleported",
+      "start": 49.786,
+      "end": 50.397
+    },
+    {
+      "text": "with",
+      "start": 50.397,
+      "end": 50.702
+    },
+    {
+      "text": "me!",
+      "start": 50.702,
+      "end": 50.957
+    },
+    {
+      "text": "Touching",
+      "start": 50.957,
+      "end": 51.466
+    },
+    {
+      "text": "means",
+      "start": 51.466,
+      "end": 51.822
+    },
+    {
+      "text": "passenger.",
+      "start": 51.822,
+      "end": 52.433
+    },
+    {
+      "text": "Then",
+      "start": 52.683,
+      "end": 53.019
+    },
+    {
+      "text": "I",
+      "start": 53.019,
+      "end": 53.187
+    },
+    {
+      "text": "got",
+      "start": 53.187,
+      "end": 53.466
+    },
+    {
+      "text": "a",
+      "start": 53.466,
+      "end": 53.634
+    },
+    {
+      "text": "sneezing",
+      "start": 53.634,
+      "end": 54.194
+    },
+    {
+      "text": "fit",
+      "start": 54.194,
+      "end": 54.473
+    },
+    {
+      "text": "in",
+      "start": 54.473,
+      "end": 54.697
+    },
+    {
+      "text": "the",
+      "start": 54.697,
+      "end": 54.977
+    },
+    {
+      "text": "park.",
+      "start": 54.977,
+      "end": 55.368
+    },
+    {
+      "text": "Blink,",
+      "start": 55.368,
+      "end": 55.816
+    },
+    {
+      "text": "blink,",
+      "start": 55.816,
+      "end": 56.263
+    },
+    {
+      "text": "blink!",
+      "start": 56.263,
+      "end": 56.711
+    },
+    {
+      "text": "Rooftop,",
+      "start": 56.711,
+      "end": 57.27
+    },
+    {
+      "text": "street!",
+      "start": 57.27,
+      "end": 57.774
+    },
+    {
+      "text": "I",
+      "start": 58.024,
+      "end": 58.202
+    },
+    {
+      "text": "landed",
+      "start": 58.202,
+      "end": 58.676
+    },
+    {
+      "text": "near",
+      "start": 58.676,
+      "end": 59.032
+    },
+    {
+      "text": "the",
+      "start": 59.032,
+      "end": 59.328
+    },
+    {
+      "text": "rooftop",
+      "start": 59.328,
+      "end": 59.862
+    },
+    {
+      "text": "edge.",
+      "start": 59.862,
+      "end": 60.277
+    },
+    {
+      "text": "My",
+      "start": 60.277,
+      "end": 60.514
+    },
+    {
+      "text": "friend",
+      "start": 60.514,
+      "end": 60.989
+    },
+    {
+      "text": "Ben",
+      "start": 60.989,
+      "end": 61.285
+    },
+    {
+      "text": "grabbed",
+      "start": 61.285,
+      "end": 61.819
+    },
+    {
+      "text": "my",
+      "start": 61.819,
+      "end": 62.056
+    },
+    {
+      "text": "hand,",
+      "start": 62.056,
+      "end": 62.471
+    },
+    {
+      "text": "just",
+      "start": 62.471,
+      "end": 62.827
+    },
+    {
+      "text": "in",
+      "start": 62.827,
+      "end": 63.064
+    },
+    {
+      "text": "time.",
+      "start": 63.064,
+      "end": 63.479
+    },
+    {
+      "text": "Ben",
+      "start": 63.729,
+      "end": 64.024
+    },
+    {
+      "text": "said,",
+      "start": 64.024,
+      "end": 64.438
+    },
+    {
+      "text": "close",
+      "start": 64.438,
+      "end": 64.852
+    },
+    {
+      "text": "your",
+      "start": 64.852,
+      "end": 65.206
+    },
+    {
+      "text": "eyes.",
+      "start": 65.206,
+      "end": 65.62
+    },
+    {
+      "text": "Think",
+      "start": 65.62,
+      "end": 66.033
+    },
+    {
+      "text": "of",
+      "start": 66.033,
+      "end": 66.27
+    },
+    {
+      "text": "home,",
+      "start": 66.27,
+      "end": 66.683
+    },
+    {
+      "text": "and",
+      "start": 66.683,
+      "end": 66.979
+    },
+    {
+      "text": "blink",
+      "start": 66.979,
+      "end": 67.392
+    },
+    {
+      "text": "one",
+      "start": 67.392,
+      "end": 67.688
+    },
+    {
+      "text": "more",
+      "start": 67.688,
+      "end": 68.042
+    },
+    {
+      "text": "time.",
+      "start": 68.042,
+      "end": 68.456
+    },
+    {
+      "text": "I",
+      "start": 68.706,
+      "end": 68.88
+    },
+    {
+      "text": "thought",
+      "start": 68.88,
+      "end": 69.402
+    },
+    {
+      "text": "of",
+      "start": 69.402,
+      "end": 69.635
+    },
+    {
+      "text": "home",
+      "start": 69.635,
+      "end": 69.983
+    },
+    {
+      "text": "and",
+      "start": 69.983,
+      "end": 70.273
+    },
+    {
+      "text": "blinked.",
+      "start": 70.273,
+      "end": 70.853
+    },
+    {
+      "text": "We",
+      "start": 70.853,
+      "end": 71.085
+    },
+    {
+      "text": "popped",
+      "start": 71.085,
+      "end": 71.55
+    },
+    {
+      "text": "into",
+      "start": 71.55,
+      "end": 71.898
+    },
+    {
+      "text": "my",
+      "start": 71.898,
+      "end": 72.13
+    },
+    {
+      "text": "kitchen,",
+      "start": 72.13,
+      "end": 72.71
+    },
+    {
+      "text": "because",
+      "start": 72.71,
+      "end": 73.232
+    },
+    {
+      "text": "Ben",
+      "start": 73.232,
+      "end": 73.523
+    },
+    {
+      "text": "held",
+      "start": 73.523,
+      "end": 73.871
+    },
+    {
+      "text": "on!",
+      "start": 73.871,
+      "end": 74.161
+    },
+    {
+      "text": "Mom",
+      "start": 74.411,
+      "end": 74.696
+    },
+    {
+      "text": "asked,",
+      "start": 74.696,
+      "end": 75.153
+    },
+    {
+      "text": "how",
+      "start": 75.153,
+      "end": 75.438
+    },
+    {
+      "text": "was",
+      "start": 75.438,
+      "end": 75.723
+    },
+    {
+      "text": "school?",
+      "start": 75.723,
+      "end": 76.236
+    },
+    {
+      "text": "I",
+      "start": 76.236,
+      "end": 76.407
+    },
+    {
+      "text": "blinked.",
+      "start": 76.407,
+      "end": 76.978
+    },
+    {
+      "text": "In",
+      "start": 76.978,
+      "end": 77.206
+    },
+    {
+      "text": "this",
+      "start": 77.206,
+      "end": 77.548
+    },
+    {
+      "text": "town,",
+      "start": 77.548,
+      "end": 77.947
+    },
+    {
+      "text": "every",
+      "start": 77.947,
+      "end": 78.347
+    },
+    {
+      "text": "time",
+      "start": 78.347,
+      "end": 78.689
+    },
+    {
+      "text": "I",
+      "start": 78.689,
+      "end": 78.86
+    },
+    {
+      "text": "blink...",
+      "start": 78.86,
+      "end": 79.43
+    },
+    {
+      "text": "I",
+      "start": 79.43,
+      "end": 79.602
+    },
+    {
+      "text": "teleport.",
+      "start": 79.602,
+      "end": 80.229
     }
   ]
 }
