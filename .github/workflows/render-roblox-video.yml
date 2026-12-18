@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  SHARDS: 12
+  SHARDS: 20
 
 jobs:
   generate:
@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -150,3 +150,20 @@ jobs:
             out/final_roblox_short.mp4
             out/metadata.json
           if-no-files-found: error
+
+      - name: Send video to Telegram
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT_ID" ]; then
+            echo "::warning::TG_TOKEN/TG_CHAT_ID secrets not set, skipping Telegram send"
+            exit 0
+          fi
+          ffmpeg -y -i out/final_roblox_short.mp4 -vf scale=720:1280 -c:v libx264 -preset veryfast -crf 28 -maxrate 2500k -bufsize 5000k -c:a aac -b:a 96k -movflags +faststart out/telegram.mp4
+          ls -lh out/telegram.mp4
+          CAPTION=$(python3 -c "import json; m=json.load(open('out/metadata.json')); print(m.get('title','') + chr(10) + m.get('hashtags',''))")
+          RESPONSE=$(curl -sS -F chat_id="$TG_CHAT_ID" -F video=@out/telegram.mp4 -F caption="$CAPTION" -F supports_streaming=true "https://api.telegram.org/bot$TG_TOKEN/sendVideo")
+          echo "$RESPONSE" | head -c 500; echo
+          echo "$RESPONSE" | grep -q '"ok":true' || { echo "::error::Telegram send failed"; exit 1; }
+          echo "Telegram send OK"
