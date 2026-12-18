@@ -65,13 +65,15 @@ Pick the story with the `VIDEO_STYLE` environment variable:
 # Default: Huss blink-teleport Roblox story
 python scripts/generate_scene.py
 
-# Oggy cartoon: Hindi slapstick story — blue cat hero ओगी vs three
-# mischievous cockroaches (fridge-cheese chase, banana slip, honks and
-# laughs), same 15-beat structure/locations. Narration defaults to the
-# oggy_cartoon style below unless NARRATION_STYLE is explicitly set.
+# Oggy cartoon: blue cat hero ओगी vs three mischievous cockroaches
+# (fridge-cheese chase, banana slip, honks and laughs), same 15-beat
+# structure/locations. Hindi DIALOGUE by default (oggy_dialogue
+# below): no narrator, the characters speak Hindi lines to each
+# other like the real Oggy Hindi cartoon dub. Set NARRATION_STYLE
+# explicitly for sounds-only or Hindi narration instead.
 VIDEO_STYLE=oggy_cartoon python scripts/generate_scene.py
 
-# Both styles together, explicitly:
+# Oggy cartoon WITH exaggerated Hindi narration, explicitly:
 VIDEO_STYLE=oggy_cartoon NARRATION_STYLE=oggy_cartoon \
   python scripts/generate_scene.py
 ```
@@ -82,8 +84,10 @@ chosen style is recorded as `videoStyle` in `public/scene.json`.
 ## Narration styles
 
 Narration is Hindi (Devanagari script and captions, `hi-IN-SwaraNeural`
-voice) in both styles. Pick a style with the `NARRATION_STYLE`
-environment variable:
+voice) in the `hindi_kids` and `oggy_cartoon` styles; `oggy_sounds`
+has no narration at all; `oggy_dialogue` has no narrator — the
+characters speak Hindi dialogue. Pick a style with the
+`NARRATION_STYLE` environment variable:
 
 ```bash
 # Default: cheerful Hindi kids narration
@@ -94,9 +98,27 @@ python scripts/generate_scene.py
 # vocalizations (laughing, crying, sighing, grunts) and classic cartoon
 # reaction sound effects (honks, horns, comedic impacts) layered in
 NARRATION_STYLE=oggy_cartoon python scripts/generate_scene.py
+
+# Sounds-only Oggy mode: NO TTS/narration, no captions. ~70s of loud
+# catchy music + synthesized cartoon dialogue sounds (gibberish babble,
+# cockroach giggles, laugh, meow, cry, sigh, grunt, cheer) on
+# voiceover.mp3 and honk/horn/boing/slide/impact reaction SFX on
+# sfx.mp3.
+NARRATION_STYLE=oggy_sounds python scripts/generate_scene.py
+
+# Hindi dialogue Oggy mode (default when VIDEO_STYLE=oggy_cartoon):
+# NO narrator — characters speak short Hindi lines to each other,
+# dub style, each with its own voice: OGGY hi-IN-MadhurNeural
+# +18%/+8Hz, squeaky ROACH cockroaches hi-IN-SwaraNeural +35%/+60Hz,
+# MOM Swara +10%/+5Hz, young BEN Madhur +25%/+25Hz, TEACHER Swara
+# -5%/-5Hz, deep BULLY Madhur -5%/-20Hz. ~195 spoken words, word
+# captions synced per line, laughter/giggle/meow/honk/boing cartoon
+# sounds between lines, prominent music. Target ~80s.
+VIDEO_STYLE=oggy_cartoon NARRATION_STYLE=oggy_dialogue \
+  python scripts/generate_scene.py
 ```
 
-Unknown style values fall back to the default with a warning. Both modes
+Unknown style values fall back to the default with a warning. All modes
 write `public/voiceover.mp3`, `public/sfx.mp3`, `public/scene.json`,
 `public/metadata.json`, and a single layered mix,
 `public/narration_mix.wav` (voice + music/SFX, 44.1 kHz stereo).

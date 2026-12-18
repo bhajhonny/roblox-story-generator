@@ -1,21 +1,12 @@
-import React, {useLayoutEffect, useMemo} from 'react';
+import React from 'react';
 import {AbsoluteFill, spring} from 'remotion';
-import {ThreeCanvas} from '@remotion/three';
-import {useThree} from '@react-three/fiber';
-import * as THREE from 'three';
 
 // ---------------------------------------------------------------------------
-// Oggy mode, 3D Pixar-style: fluffy blue cat hero, glossy cockroach buddies,
-// chunky gold "OGGY" opening title card on deep purple, saturated
-// purple/blue/gold/red palette, soft cinematic lighting faked cheaply.
-//
-// Perf invariants (same as Roblox mode, SwiftShader-safe):
-//  - antialias: false, dpr 1, NO shadow maps (blob shadows only)
-//  - max 1 pointLight (night sets / title card)
-//  - Lambert on characters + hero props; sets are unlit meshBasicMaterial
-//    with directional shading baked into vertex colours
-//  - gloss = white highlight decals + gradient vertex colours (no Standard)
-//  - deterministic, frame-driven animation only
+// Oggy mode, REAL FLAT 2D CARTOON: bright saturated colours, bold black
+// outlines, exaggerated slapstick. Pure SVG 1080x1920, deterministic and
+// frame-driven (no clock, no randomness). Blue cat hero with white gloves,
+// bandaged feet and a huge red nose; three flat cockroach buddies; warped
+// shadow gag; patterned-wallpaper interiors; gold OGGY title card.
 // Captions + counter overlay live in RobloxStory.tsx, shared unchanged.
 // ---------------------------------------------------------------------------
 
@@ -47,2681 +38,1758 @@ interface Props {
   secondsIntoBeat: number;
 }
 
-type V3 = [number, number, number];
-
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * clamp01(t);
+const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
 const easeInOut = (t: number) => {
   const x = clamp01(t);
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 };
-const clampX = (v: number) => Math.max(-2.75, Math.min(2.75, v));
+// Deterministic pseudo-random in [0,1) from an integer seed.
+const prand = (seed: number) => {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
 
-// Palette: saturated purple / blue / gold / red, Pixar-cinematic.
-const BLUE = '#2f7fe8';
-const BLUE_LIGHT = '#5aa7ff';
-const BLUE_DARK = '#1d56b8';
-const CREAM = '#fff1d4';
-const GOLD = '#f6b81f';
-const GOLD_LIGHT = '#ffd95e';
-const RED = '#e8323e';
+// Palette: saturated flat cartoon.
+const INK = '#191932';
+const BLUE = '#2f8df0';
+const BLUE_DARK = '#1c63c4';
+const BLUE_DEEP = '#123a7d';
+const CREAM = '#fff3d6';
+const RED = '#f0303c';
 const PINK = '#ff9ec7';
-const PURPLE_DEEP = '#2a1160';
-const INK = '#241536';
+const GOLD = '#ffc61a';
+const GOLD_LIGHT = '#ffe14d';
+const PURPLE = '#5b2ee5';
+const PURPLE_DEEP = '#34106e';
+const TEAL = '#12c2b2';
+const GREEN = '#37c94e';
+
+const OUT = {stroke: INK, strokeWidth: 9, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const};
+const OUT_THIN = {...OUT, strokeWidth: 6};
 
 // ---------------------------------------------------------------------------
-// Shared unit geometries + baked vertex shading for unlit set pieces
+// Small flat props
 // ---------------------------------------------------------------------------
 
-function shadeGeometry(geo: THREE.BufferGeometry): THREE.BufferGeometry {
-  const normal = geo.attributes.normal;
-  const colors = new Float32Array(normal.count * 3);
-  for (let i = 0; i < normal.count; i++) {
-    const nx = normal.getX(i);
-    const ny = normal.getY(i);
-    const nz = normal.getZ(i);
-    let shade: number;
-    if (Math.abs(ny) > 0.9) {
-      shade = ny > 0 ? 1.12 : 0.52;
-    } else if (Math.abs(nz) > 0.9) {
-      shade = nz > 0 ? 1.0 : 0.66;
-    } else if (Math.abs(nx) > 0.9) {
-      shade = nx > 0 ? 0.85 : 0.66;
-    } else {
-      shade = 0.72 + 0.46 * Math.max(0, nx * 0.45 + ny * 0.55 + nz * 0.72);
-    }
-    colors[i * 3] = shade;
-    colors[i * 3 + 1] = shade;
-    colors[i * 3 + 2] = shade;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return geo;
-}
-
-interface UnitGeos {
-  box: THREE.BufferGeometry;
-  boxShaded: THREE.BufferGeometry;
-  sphereHi: THREE.BufferGeometry;
-  sphereHiShaded: THREE.BufferGeometry;
-  sphereLo: THREE.BufferGeometry;
-  sphereLoShaded: THREE.BufferGeometry;
-  cyl: THREE.BufferGeometry;
-  cylShaded: THREE.BufferGeometry;
-  cone: THREE.BufferGeometry;
-  coneShaded: THREE.BufferGeometry;
-  plane: THREE.BufferGeometry;
-  circle: THREE.BufferGeometry;
-  star: THREE.BufferGeometry;
-  heart: THREE.BufferGeometry;
-  triangle: THREE.BufferGeometry;
-}
-
-let unitGeos: UnitGeos | null = null;
-function geos(): UnitGeos {
-  if (unitGeos) {
-    return unitGeos;
-  }
-  const starShape = new THREE.Shape();
+const Star: React.FC<{x: number; y: number; r: number; fill?: string; rot?: number; opacity?: number}> = ({
+  x, y, r, fill = GOLD_LIGHT, rot = 0, opacity = 1,
+}) => {
+  const pts: string[] = [];
   for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? 1 : 0.45;
-    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-    const x = Math.cos(a) * r;
-    const y = Math.sin(a) * r;
-    if (i === 0) {
-      starShape.moveTo(x, y);
-    } else {
-      starShape.lineTo(x, y);
-    }
-  }
-  starShape.closePath();
-  const heartShape = new THREE.Shape();
-  heartShape.moveTo(0, -0.85);
-  heartShape.bezierCurveTo(-1.15, -0.05, -0.72, 0.95, 0, 0.42);
-  heartShape.bezierCurveTo(0.72, 0.95, 1.15, -0.05, 0, -0.85);
-  const triShape = new THREE.Shape();
-  triShape.moveTo(-0.5, 0.5);
-  triShape.lineTo(0.5, 0.5);
-  triShape.lineTo(0, -0.5);
-  triShape.closePath();
-  unitGeos = {
-    box: new THREE.BoxGeometry(1, 1, 1),
-    boxShaded: shadeGeometry(new THREE.BoxGeometry(1, 1, 1)),
-    sphereHi: new THREE.SphereGeometry(1, 22, 16),
-    sphereHiShaded: shadeGeometry(new THREE.SphereGeometry(1, 20, 14)),
-    sphereLo: new THREE.SphereGeometry(1, 12, 9),
-    sphereLoShaded: shadeGeometry(new THREE.SphereGeometry(1, 12, 9)),
-    cyl: new THREE.CylinderGeometry(1, 1, 1, 16),
-    cylShaded: shadeGeometry(new THREE.CylinderGeometry(1, 1, 1, 14)),
-    cone: new THREE.ConeGeometry(1, 1, 14),
-    coneShaded: shadeGeometry(new THREE.ConeGeometry(1, 1, 12)),
-    plane: new THREE.PlaneGeometry(1, 1),
-    circle: new THREE.CircleGeometry(1, 24),
-    star: new THREE.ShapeGeometry(starShape),
-    heart: new THREE.ShapeGeometry(heartShape),
-    triangle: new THREE.ShapeGeometry(triShape),
-  };
-  return unitGeos;
-}
-
-// ---------------------------------------------------------------------------
-// Procedural canvas textures (cached): gradients, glow, blob shadow, text
-// ---------------------------------------------------------------------------
-
-const textureCache = new Map<string, THREE.CanvasTexture>();
-function cachedTexture(
-  key: string,
-  factory: () => THREE.CanvasTexture,
-): THREE.CanvasTexture {
-  let tex = textureCache.get(key);
-  if (!tex) {
-    tex = factory();
-    textureCache.set(key, tex);
-  }
-  return tex;
-}
-
-function makeTexture(
-  w: number,
-  h: number,
-  draw: (ctx: CanvasRenderingContext2D) => void,
-): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('2d canvas context unavailable');
-  }
-  draw(ctx);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 1;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function gradientTexture(top: string, mid: string, bottom: string) {
-  return cachedTexture(`grad-${top}-${mid}-${bottom}`, () =>
-    makeTexture(64, 512, (ctx) => {
-      const g = ctx.createLinearGradient(0, 0, 0, 512);
-      g.addColorStop(0, top);
-      g.addColorStop(0.55, mid);
-      g.addColorStop(1, bottom);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 64, 512);
-    }),
-  );
-}
-
-function radialTexture(key: string) {
-  return cachedTexture(key, () =>
-    makeTexture(128, 128, (ctx) => {
-      const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
-      g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(0.45, 'rgba(255,255,255,0.5)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 128, 128);
-    }),
-  );
-}
-
-function textTexture(text: string, fg: string, bg: string) {
-  return cachedTexture(`text-${text}-${fg}-${bg}`, () =>
-    makeTexture(512, 256, (ctx) => {
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 512, 256);
-      ctx.fillStyle = fg;
-      ctx.font = "900 92px 'Noto Sans Devanagari', 'Arial Black', sans-serif";
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const lines = text.split('\n');
-      lines.forEach((line, i) => {
-        ctx.fillText(line, 256, 128 + (i - (lines.length - 1) / 2) * 104);
-      });
-    }),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Primitive mesh helpers
-// ---------------------------------------------------------------------------
-
-type MatKind = 'basic' | 'lambert';
-
-interface PrimProps {
-  p?: V3;
-  r?: V3;
-  s?: V3;
-  c?: string;
-  mat?: MatKind;
-  opacity?: number;
-  emissive?: string;
-  renderOrder?: number;
-}
-
-const Mat: React.FC<{
-  c: string;
-  mat: MatKind;
-  opacity?: number;
-  emissive?: string;
-  vertexColors?: boolean;
-  map?: THREE.Texture;
-  additive?: boolean;
-  depthWrite?: boolean;
-  side?: THREE.Side;
-}> = ({c, mat, opacity, emissive, vertexColors, map, additive, depthWrite, side}) => {
-  const transparent = opacity !== undefined && opacity < 1;
-  if (mat === 'lambert') {
-    return (
-      <meshLambertMaterial
-        color={c}
-        emissive={emissive ?? '#000000'}
-        transparent={transparent}
-        opacity={opacity ?? 1}
-        map={map}
-        side={side}
-      />
-    );
+    const ang = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const rad = i % 2 === 0 ? r : r * 0.45;
+    pts.push(`${(Math.cos(ang) * rad).toFixed(1)},${(Math.sin(ang) * rad).toFixed(1)}`);
   }
   return (
-    <meshBasicMaterial
-      color={c}
-      vertexColors={vertexColors}
-      transparent={transparent || additive}
-      opacity={opacity ?? 1}
-      map={map}
-      blending={additive ? THREE.AdditiveBlending : THREE.NormalBlending}
-      depthWrite={depthWrite ?? !additive}
-      side={side}
-    />
-  );
-};
-
-const Box: React.FC<PrimProps> = ({
-  p = [0, 0, 0],
-  r = [0, 0, 0],
-  s = [1, 1, 1],
-  c = '#ffffff',
-  mat = 'basic',
-  opacity,
-  emissive,
-  renderOrder,
-}) => (
-  <mesh
-    geometry={mat === 'basic' ? geos().boxShaded : geos().box}
-    position={p}
-    rotation={r}
-    scale={s}
-    renderOrder={renderOrder}
-  >
-    <Mat c={c} mat={mat} opacity={opacity} emissive={emissive} vertexColors={mat === 'basic'} />
-  </mesh>
-);
-
-const Sph: React.FC<PrimProps & {hi?: boolean}> = ({
-  p = [0, 0, 0],
-  r = [0, 0, 0],
-  s = [0.5, 0.5, 0.5],
-  c = '#ffffff',
-  mat = 'lambert',
-  opacity,
-  emissive,
-  hi,
-  renderOrder,
-}) => (
-  <mesh
-    geometry={
-      mat === 'basic'
-        ? hi
-          ? geos().sphereHiShaded
-          : geos().sphereLoShaded
-        : hi
-          ? geos().sphereHi
-          : geos().sphereLo
-    }
-    position={p}
-    rotation={r}
-    scale={s}
-    renderOrder={renderOrder}
-  >
-    <Mat c={c} mat={mat} opacity={opacity} emissive={emissive} vertexColors={mat === 'basic'} />
-  </mesh>
-);
-
-const Cyl: React.FC<PrimProps> = ({
-  p = [0, 0, 0],
-  r = [0, 0, 0],
-  s = [0.3, 1, 0.3],
-  c = '#ffffff',
-  mat = 'basic',
-  opacity,
-  emissive,
-}) => (
-  <mesh
-    geometry={mat === 'basic' ? geos().cylShaded : geos().cyl}
-    position={p}
-    rotation={r}
-    scale={s}
-  >
-    <Mat c={c} mat={mat} opacity={opacity} emissive={emissive} vertexColors={mat === 'basic'} />
-  </mesh>
-);
-
-const Cone: React.FC<PrimProps> = ({
-  p = [0, 0, 0],
-  r = [0, 0, 0],
-  s = [0.4, 0.8, 0.4],
-  c = '#ffffff',
-  mat = 'basic',
-  opacity,
-  emissive,
-}) => (
-  <mesh
-    geometry={mat === 'basic' ? geos().coneShaded : geos().cone}
-    position={p}
-    rotation={r}
-    scale={s}
-  >
-    <Mat c={c} mat={mat} opacity={opacity} emissive={emissive} vertexColors={mat === 'basic'} />
-  </mesh>
-);
-
-const Tor: React.FC<
-  PrimProps & {radius: number; tube: number; arc?: number}
-> = ({
-  p = [0, 0, 0],
-  r = [0, 0, 0],
-  s = [1, 1, 1],
-  c = '#ffffff',
-  mat = 'lambert',
-  opacity,
-  emissive,
-  radius,
-  tube,
-  arc = Math.PI * 2,
-}) => (
-  <mesh position={p} rotation={r} scale={s}>
-    <torusGeometry args={[radius, tube, 10, 28, arc]} />
-    <Mat c={c} mat={mat} opacity={opacity} emissive={emissive} />
-  </mesh>
-);
-
-const PlaneMesh: React.FC<
-  PrimProps & {
-    map?: THREE.Texture;
-    additive?: boolean;
-    depthWrite?: boolean;
-    doubleSide?: boolean;
-  }
-> = ({
-  p = [0, 0, 0],
-  r = [0, 0, 0],
-  s = [1, 1, 1],
-  c = '#ffffff',
-  opacity,
-  map,
-  additive,
-  depthWrite,
-  doubleSide,
-  renderOrder,
-}) => (
-  <mesh geometry={geos().plane} position={p} rotation={r} scale={s} renderOrder={renderOrder}>
-    <Mat
-      c={c}
-      mat="basic"
+    <polygon
+      points={pts.join(' ')}
+      fill={fill}
       opacity={opacity}
-      map={map}
-      additive={additive}
-      depthWrite={depthWrite}
-      side={doubleSide ? THREE.DoubleSide : undefined}
-    />
-  </mesh>
-);
-
-const BlobShadow: React.FC<{p: V3; s: [number, number]; opacity?: number}> = ({
-  p,
-  s,
-  opacity = 0.34,
-}) => {
-  const tex = useMemo(() => radialTexture('blob'), []);
-  return (
-    <PlaneMesh
-      p={p}
-      r={[-Math.PI / 2, 0, 0]}
-      s={[s[0], s[1], 1]}
-      c="#160a38"
-      opacity={opacity}
-      map={tex}
-      depthWrite={false}
-      renderOrder={2}
+      transform={`translate(${x} ${y}) rotate(${rot})`}
+      {...OUT_THIN}
     />
   );
 };
 
-const Glow: React.FC<{p: V3; s: number; c: string; opacity?: number}> = ({
-  p,
-  s,
-  c,
-  opacity = 0.5,
+const Heart: React.FC<{x: number; y: number; s: number; opacity?: number}> = ({x, y, s, opacity = 1}) => (
+  <path
+    d={`M0 ${s * 0.9} C ${-s * 1.5} ${-s * 0.1} ${-s * 0.7} ${-s * 1.15} 0 ${-s * 0.45} C ${s * 0.7} ${-s * 1.15} ${s * 1.5} ${-s * 0.1} 0 ${s * 0.9} Z`}
+    fill="#ff5d8f"
+    opacity={opacity}
+    transform={`translate(${x} ${y})`}
+    {...OUT_THIN}
+  />
+);
+
+const Cloud: React.FC<{x: number; y: number; s: number; fill?: string}> = ({x, y, s, fill = '#ffffff'}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} fill={fill} {...OUT}>
+    <ellipse cx={0} cy={0} rx={95} ry={48} />
+    <ellipse cx={-70} cy={16} rx={62} ry={36} />
+    <ellipse cx={72} cy={16} rx={66} ry={38} />
+    <rect x={-95} y={-6} width={190} height={52} stroke="none" />
+  </g>
+);
+
+const Sun: React.FC<{x: number; y: number; r: number; time: number}> = ({x, y, r, time}) => (
+  <g transform={`translate(${x} ${y})`}>
+    <g transform={`rotate(${(time * 14) % 360})`}>
+      {Array.from({length: 12}, (_, i) => (
+        <polygon
+          key={i}
+          points={`0,${-r * 1.75} ${r * 0.22},${-r * 1.08} ${-r * 0.22},${-r * 1.08}`}
+          fill={GOLD}
+          transform={`rotate(${i * 30})`}
+          {...OUT_THIN}
+        />
+      ))}
+    </g>
+    <circle r={r} fill={GOLD_LIGHT} {...OUT} />
+    <circle cx={-r * 0.34} cy={-r * 0.12} r={r * 0.11} fill={INK} />
+    <circle cx={r * 0.34} cy={-r * 0.12} r={r * 0.11} fill={INK} />
+    <path d={`M ${-r * 0.42} ${r * 0.22} Q 0 ${r * 0.62} ${r * 0.42} ${r * 0.22}`} fill="none" {...OUT} />
+    <circle cx={-r * 0.58} cy={r * 0.28} r={r * 0.17} fill={PINK} opacity={0.85} />
+    <circle cx={r * 0.58} cy={r * 0.28} r={r * 0.17} fill={PINK} opacity={0.85} />
+  </g>
+);
+
+const Balloon: React.FC<{x: number; y: number; color: string; time: number; phase: number}> = ({
+  x, y, color, time, phase,
 }) => {
-  const tex = useMemo(() => radialTexture('glow'), []);
+  const bob = Math.sin(time * 1.7 + phase) * 16;
+  const sway = Math.sin(time * 1.1 + phase) * 7;
   return (
-    <PlaneMesh
-      p={p}
-      s={[s, s, 1]}
-      c={c}
-      opacity={opacity}
-      map={tex}
-      additive
-      depthWrite={false}
-      renderOrder={6}
-    />
+    <g transform={`translate(${x + sway} ${y + bob})`}>
+      <path d="M0 78 Q 26 150 -8 235" fill="none" stroke={INK} strokeWidth={5} />
+      <ellipse cx={0} cy={0} rx={62} ry={78} fill={color} {...OUT} />
+      <ellipse cx={-24} cy={-30} rx={17} ry={30} fill="#ffffff" opacity={0.55} />
+      <polygon points="-13,76 13,76 0,98" fill={color} {...OUT_THIN} />
+    </g>
   );
 };
 
-const StarMesh: React.FC<PrimProps> = ({
-  p = [0, 0, 0],
-  r = [0, 0, 0],
-  s = [0.2, 0.2, 1],
-  c = GOLD_LIGHT,
-  opacity,
-}) => (
-  <mesh geometry={geos().star} position={p} rotation={r} scale={s} renderOrder={7}>
-    <Mat c={c} mat="basic" opacity={opacity} depthWrite={false} side={THREE.DoubleSide} />
-  </mesh>
+const Rainbow: React.FC<{cx: number; cy: number; r: number}> = ({cx, cy, r}) => {
+  const bands = ['#ff4757', '#ff9f1a', GOLD_LIGHT, GREEN, '#2f8df0', PURPLE];
+  return (
+    <g fill="none" strokeLinecap="round">
+      {bands.map((c, i) => (
+        <path
+          key={c}
+          d={`M ${cx - r + i * 34} ${cy} A ${r - i * 34} ${r - i * 34} 0 0 1 ${cx + r - i * 34} ${cy}`}
+          stroke={c}
+          strokeWidth={34}
+        />
+      ))}
+    </g>
+  );
+};
+
+const Cheese: React.FC<{x: number; y: number; s: number; rot?: number}> = ({x, y, s, rot = 0}) => (
+  <g transform={`translate(${x} ${y}) rotate(${rot}) scale(${s})`}>
+    <polygon points="-95,42 95,42 30,-58" fill={GOLD} {...OUT} />
+    <polygon points="-95,42 95,42 95,72 -95,72" fill="#f09c00" {...OUT} />
+    <circle cx={-34} cy={16} r={17} fill="#d97e06" {...OUT_THIN} />
+    <circle cx={38} cy={-6} r={13} fill="#d97e06" {...OUT_THIN} />
+    <circle cx={8} cy={30} r={10} fill="#d97e06" {...OUT_THIN} />
+  </g>
 );
 
-const HeartMesh: React.FC<PrimProps> = ({
-  p = [0, 0, 0],
-  r = [0, 0, 0],
-  s = [0.2, 0.2, 1],
-  c = '#ff5e8a',
-  opacity,
-}) => (
-  <mesh geometry={geos().heart} position={p} rotation={r} scale={s} renderOrder={7}>
-    <Mat c={c} mat="basic" opacity={opacity} depthWrite={false} side={THREE.DoubleSide} />
-  </mesh>
+const BananaPeel: React.FC<{x: number; y: number; s: number}> = ({x, y, s}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} fill={GOLD_LIGHT} {...OUT}>
+    <path d="M0 0 Q -72 -12 -98 -66 Q -38 -52 -8 -14 Z" />
+    <path d="M0 0 Q 72 -12 98 -66 Q 38 -52 8 -14 Z" />
+    <path d="M0 0 Q -18 -70 6 -104 Q 30 -58 14 -10 Z" />
+    <ellipse cx={0} cy={4} rx={30} ry={13} fill="#f09c00" />
+  </g>
 );
 
-/** Glossy highlight decal: tiny white flattened sphere on a shiny surface. */
-const Shine: React.FC<{p: V3; s: V3; r?: V3; opacity?: number}> = ({
-  p,
-  s,
-  r = [0, 0, -0.5],
-  opacity = 0.9,
-}) => <Sph p={p} r={r} s={s} c="#ffffff" mat="basic" opacity={opacity} renderOrder={5} />;
-
-// Limb: capsule hanging from a shoulder/hip pivot group.
-const Limb: React.FC<{
-  p: V3;
-  r: V3;
-  len: number;
-  radius: number;
-  c: string;
-  pawC?: string;
-  pawScale?: V3;
-  pawForward?: number;
-}> = ({p, r, len, radius, c, pawC, pawScale, pawForward = 0}) => (
-  <group position={p} rotation={r}>
-    <mesh position={[0, -len / 2, 0]}>
-      <capsuleGeometry args={[radius, Math.max(0.05, len - radius * 2), 4, 10]} />
-      <Mat c={c} mat="lambert" />
-    </mesh>
-    {pawC ? (
-      <Sph
-        p={[0, -len, pawForward]}
-        s={pawScale ?? [radius * 1.25, radius * 1.05, radius * 1.25]}
-        c={pawC}
-      />
-    ) : null}
-  </group>
+const Flower: React.FC<{x: number; y: number; color: string; s: number}> = ({x, y, color, s}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <path d="M0 0 Q 6 -42 0 -78" fill="none" stroke="#1e9e3a" strokeWidth={9} strokeLinecap="round" />
+    {Array.from({length: 6}, (_, i) => {
+      const a = (i / 6) * Math.PI * 2;
+      return (
+        <circle
+          key={i}
+          cx={Math.cos(a) * 27}
+          cy={-92 + Math.sin(a) * 27}
+          r={21}
+          fill={color}
+          {...OUT_THIN}
+        />
+      );
+    })}
+    <circle cx={0} cy={-92} r={19} fill={GOLD_LIGHT} {...OUT_THIN} />
+  </g>
 );
+
+const Tree: React.FC<{x: number; y: number; s: number}> = ({x, y, s}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <path d="M-24 0 L-13 -190 L13 -190 L24 0 Z" fill="#9a5a24" {...OUT} />
+    <circle cx={0} cy={-300} r={128} fill={GREEN} {...OUT} />
+    <circle cx={-102} cy={-222} r={84} fill="#2cb84a" {...OUT} />
+    <circle cx={102} cy={-222} r={84} fill="#45d95e" {...OUT} />
+    <circle cx={-48} cy={-330} r={17} fill={RED} {...OUT_THIN} />
+    <circle cx={58} cy={-272} r={17} fill={RED} {...OUT_THIN} />
+    <circle cx={8} cy={-214} r={17} fill={RED} {...OUT_THIN} />
+  </g>
+);
+
+const Bunting: React.FC<{y: number; time: number}> = ({y, time}) => {
+  const colors = [RED, GOLD, TEAL, PINK, PURPLE, GREEN];
+  return (
+    <g>
+      <path d={`M-20 ${y} Q 540 ${y + 130} 1100 ${y}`} fill="none" stroke={INK} strokeWidth={6} />
+      {Array.from({length: 11}, (_, i) => {
+        const t = (i + 0.5) / 11;
+        const x = lerp(-20, 1100, t);
+        const yy = y + Math.sin(t * Math.PI) * 96 + Math.sin(time * 3 + i) * 4;
+        return (
+          <polygon
+            key={i}
+            points={`${x - 42},${yy} ${x + 42},${yy} ${x},${yy + 88}`}
+            fill={colors[i % colors.length]}
+            {...OUT_THIN}
+          />
+        );
+      })}
+    </g>
+  );
+};
 
 // ---------------------------------------------------------------------------
-// Fluffy blue cat hero (~2.4 units + ears), Pixar-style soft shapes
+// Flat backgrounds (1080x1920, floor line ~1560)
 // ---------------------------------------------------------------------------
 
-interface CatProps {
-  frame: number;
-  action: string;
-  expression: string;
-  forceBlink?: boolean;
-  dizzy?: boolean;
-  flattened?: number; // 0..1 impact squash
-  slip?: number; // 0..1 banana slip tilt
-  lookSide?: number;
-}
+const FLOOR = 1560;
 
-const CatEye: React.FC<{
-  p: V3;
-  blink: boolean;
-  dizzy: boolean;
-  scared: boolean;
-  frame: number;
-  lookSide: number;
-  side: number;
-}> = ({p, blink, dizzy, scared, frame, lookSide, side}) => {
-  if (dizzy) {
-    // Spiral eyes: two concentric rings rotating.
-    return (
-      <group position={p} rotation={[0, 0, frame * 0.22 * side]}>
-        <Tor radius={0.085} tube={0.02} c={INK} mat="basic" />
-        <Tor radius={0.04} tube={0.018} c={INK} mat="basic" p={[0, 0, 0.012]} />
-      </group>
-    );
-  }
-  const eyeScaleY = blink ? 0.1 : scared ? 1.18 : 1;
-  const pupilR = scared ? 0.045 : 0.062;
+const House: React.FC<{x: number; y: number; w: number; h: number; wall: string; roof: string}> = ({
+  x, y, w, h, wall, roof,
+}) => (
+  <g transform={`translate(${x} ${y})`}>
+    <rect x={-w / 2} y={-h} width={w} height={h} fill={wall} {...OUT} />
+    <polygon points={`${-w / 2 - 34},${-h} 0,${-h - 150} ${w / 2 + 34},${-h}`} fill={roof} {...OUT} />
+    <rect x={-42} y={-150} width={84} height={150} rx={38} fill="#7a3b12" {...OUT} />
+    <circle cx={24} cy={-76} r={9} fill={GOLD_LIGHT} {...OUT_THIN} />
+    <rect x={-w / 2 + 28} y={-h + 62} width={76} height={76} fill="#bdeaff" {...OUT} />
+    <rect x={w / 2 - 104} y={-h + 62} width={76} height={76} fill="#bdeaff" {...OUT} />
+    <path d={`M ${-w / 2 + 66} ${-h + 62} V ${-h + 138} M ${w / 2 - 66} ${-h + 62} V ${-h + 138}`} stroke={INK} strokeWidth={6} />
+  </g>
+);
+
+const WallpaperRoom: React.FC<{wall: string; patternId: string; floorA: string; floorB: string}> = ({
+  wall, patternId, floorA, floorB,
+}) => (
+  <g>
+    <rect x={-260} y={-260} width={1600} height={1820} fill={wall} />
+    <rect x={-260} y={-260} width={1600} height={1820} fill={`url(#${patternId})`} />
+    <rect x={-260} y={1230} width={1600} height={330} fill="#ffffff" opacity={0.28} />
+    <rect x={-260} y={1222} width={1600} height={16} fill={INK} />
+    {/* checker floor in perspective */}
+    <polygon points={`-260,${FLOOR} 1340,${FLOOR} 1600,2180 -520,2180`} fill={floorA} {...OUT} />
+    {Array.from({length: 7}, (_, i) => (
+      <polygon
+        key={i}
+        points={`${-260 + i * 230},${FLOOR} ${-145 + i * 230},${FLOOR} ${-190 + i * 275},2180 ${-465 + i * 275},2180`}
+        fill={floorB}
+        opacity={0.85}
+      />
+    ))}
+    <path d={`M-420 1760 H1500 M-470 1960 H1550`} stroke={INK} strokeWidth={6} opacity={0.35} />
+  </g>
+);
+
+const StreetBg: React.FC<{time: number}> = ({time}) => (
+  <g>
+    <rect x={-260} y={-260} width={1600} height={1820} fill="#54c8ff" />
+    <Rainbow cx={540} cy={1180} r={620} />
+    <Sun x={905} y={265} r={105} time={time} />
+    <Cloud x={210 + Math.sin(time * 0.24) * 36} y={250} s={1.05} />
+    <Cloud x={690 + Math.cos(time * 0.19) * 30} y={430} s={0.72} fill="#ffe3f2" />
+    <Bunting y={120} time={time} />
+    <House x={185} y={FLOOR - 120} w={330} h={430} wall="#ffd93d" roof="#f0303c" />
+    <House x={905} y={FLOOR - 120} w={330} h={500} wall="#ff9ec7" roof="#5b2ee5" />
+    <House x={545} y={FLOOR - 170} w={300} h={360} wall="#8ff2d2" roof="#ff7a1a" />
+    <rect x={-260} y={FLOOR - 130} width={1600} height={130} fill="#cfd6e4" {...OUT} />
+    <rect x={-260} y={FLOOR} width={1600} height={620} fill="#3d3d8f" {...OUT} />
+    {Array.from({length: 6}, (_, i) => (
+      <rect key={i} x={-160 + i * 250} y={FLOOR + 175} width={140} height={30} rx={15} fill={GOLD_LIGHT} />
+    ))}
+    <Balloon x={120} y={760} color={RED} time={time} phase={0} />
+    <Balloon x={975} y={700} color={TEAL} time={time} phase={2.1} />
+    <Flower x={70} y={FLOOR - 6} color={PINK} s={0.9} />
+    <Flower x={1015} y={FLOOR - 6} color={PURPLE} s={0.9} />
+  </g>
+);
+
+const BedroomBg: React.FC<{time: number}> = ({time}) => (
+  <g>
+    <WallpaperRoom wall="#7b5cff" patternId="wpStars" floorA="#ffb3d9" floorB="#ff8fc4" />
+    {/* moon window */}
+    <g transform="translate(830 430)">
+      <rect x={-165} y={-230} width={330} height={460} rx={26} fill="#1b2a6b" {...OUT} />
+      <path d="M60 -150 A 95 95 0 1 0 60 40 A 76 76 0 1 1 60 -150 Z" fill={GOLD_LIGHT} {...OUT} />
+      <Star x={-95} y={-140} r={26} rot={time * 30} />
+      <Star x={-70} y={70} r={20} rot={-time * 24} />
+      <Star x={105} y={140} r={18} rot={time * 20} />
+      <path d="M-165 0 H165 M0 -230 V230" stroke={INK} strokeWidth={9} />
+      <path d="M-165 -230 h70 v460 h-70 Z M165 -230 h-70 v460 h70 Z" fill={RED} {...OUT} />
+    </g>
+    {/* wardrobe */}
+    <g transform={`translate(215 ${FLOOR - 40})`}>
+      <rect x={-175} y={-760} width={350} height={760} rx={24} fill="#b5651d" {...OUT} />
+      <rect x={-150} y={-735} width={140} height={700} rx={16} fill="#d9822b" {...OUT} />
+      <rect x={10} y={-735} width={140} height={700} rx={16} fill="#d9822b" {...OUT} />
+      <circle cx={-28} cy={-380} r={17} fill={GOLD_LIGHT} {...OUT_THIN} />
+      <circle cx={28} cy={-380} r={17} fill={GOLD_LIGHT} {...OUT_THIN} />
+      <Star x={0} y={-820} r={44} rot={Math.sin(time * 2) * 10} />
+    </g>
+    {/* bed */}
+    <g transform={`translate(760 ${FLOOR - 30})`}>
+      <rect x={-300} y={-300} width={90} height={300} rx={30} fill="#7a3b12" {...OUT} />
+      <rect x={-300} y={-190} width={560} height={130} rx={34} fill="#ffffff" {...OUT} />
+      <path d="M-60 -190 h320 v130 h-320 Z" fill={TEAL} {...OUT} />
+      <circle cx={60} cy={-125} r={30} fill={GOLD_LIGHT} {...OUT_THIN} />
+      <circle cx={170} cy={-125} r={30} fill={PINK} {...OUT_THIN} />
+      <rect x={-285} y={-252} width={190} height={82} rx={40} fill="#fff3d6" {...OUT} />
+    </g>
+    <ellipse cx={540} cy={FLOOR + 90} rx={430} ry={92} fill={RED} {...OUT} />
+    <ellipse cx={540} cy={FLOOR + 90} rx={310} ry={60} fill={GOLD} {...OUT_THIN} />
+    {/* cat poster */}
+    <g transform="translate(500 420) rotate(-4)">
+      <rect x={-120} y={-150} width={240} height={300} fill="#fff3d6" {...OUT} />
+      <circle cx={0} cy={-30} r={78} fill={BLUE} {...OUT} />
+      <polygon points="-70,-82 -96,-158 -18,-104" fill={BLUE} {...OUT} />
+      <polygon points="70,-82 96,-158 18,-104" fill={BLUE} {...OUT} />
+      <circle cx={0} cy={-8} r={26} fill={RED} {...OUT_THIN} />
+      <text x={0} y={118} textAnchor="middle" fontFamily="'Arial Black',sans-serif" fontSize={44} fontWeight={900} fill={PURPLE_DEEP}>
+        OGGY
+      </text>
+    </g>
+  </g>
+);
+
+const KitchenBg: React.FC<{time: number}> = ({time}) => {
+  const doorSwing = 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(time * 1.6));
   return (
-    <group position={p} scale={[1, eyeScaleY, 1]}>
-      {/* white of eye */}
-      <Sph s={[0.145, 0.185, 0.09]} c="#ffffff" hi />
-      {/* glossy green iris */}
-      <Sph
-        p={[lookSide * 0.035, 0.01, 0.062]}
-        s={[0.088, 0.118, 0.05]}
-        c="#1fae5f"
-        mat="basic"
-      />
-      <Sph
-        p={[lookSide * 0.035, 0.01, 0.095]}
-        s={[pupilR, pupilR * 1.35, 0.035]}
-        c="#0c2417"
-        mat="basic"
-      />
-      {/* twin sparkle highlights */}
-      <Sph p={[lookSide * 0.035 - 0.035, 0.075, 0.125]} s={[0.032, 0.032, 0.02]} c="#ffffff" mat="basic" />
-      <Sph p={[lookSide * 0.035 + 0.04, -0.045, 0.12]} s={[0.018, 0.018, 0.014]} c="#ffffff" mat="basic" />
-      {/* upper lid line */}
-      <Tor
-        radius={0.15}
-        tube={0.02}
-        arc={Math.PI * 0.85}
-        r={[0, 0, Math.PI * 0.08]}
-        p={[0, 0.03, 0.075]}
-        c={BLUE_DARK}
-        mat="basic"
-      />
-    </group>
+    <g>
+      <WallpaperRoom wall="#ffb84d" patternId="wpDots" floorA="#bdeaff" floorB="#8fd8ff" />
+      {/* cabinets */}
+      <g transform="translate(300 420)">
+        <rect x={-270} y={-190} width={540} height={300} rx={22} fill={TEAL} {...OUT} />
+        <path d="M-90 -190 V110 M90 -190 V110" stroke={INK} strokeWidth={8} />
+        <circle cx={-120} cy={-40} r={15} fill={GOLD_LIGHT} {...OUT_THIN} />
+        <circle cx={60} cy={-40} r={15} fill={GOLD_LIGHT} {...OUT_THIN} />
+        <circle cx={240} cy={-40} r={15} fill={GOLD_LIGHT} {...OUT_THIN} />
+      </g>
+      {/* clock */}
+      <g transform="translate(700 330)">
+        <circle r={92} fill="#ffffff" {...OUT} />
+        <path d={`M0 0 L ${Math.sin(time * 0.9) * 58} ${-Math.cos(time * 0.9) * 58}`} stroke={INK} strokeWidth={11} strokeLinecap="round" />
+        <path d={`M0 0 L ${Math.sin(time * 0.15) * 40} ${-Math.cos(time * 0.15) * 40}`} stroke={RED} strokeWidth={11} strokeLinecap="round" />
+        <circle r={13} fill={RED} {...OUT_THIN} />
+      </g>
+      {/* counter */}
+      <g transform={`translate(330 ${FLOOR - 30})`}>
+        <rect x={-320} y={-330} width={640} height={330} fill="#ff7a1a" {...OUT} />
+        <rect x={-345} y={-372} width={690} height={52} rx={20} fill="#fff3d6" {...OUT} />
+        <path d="M-110 -330 V0 M110 -330 V0" stroke={INK} strokeWidth={8} />
+        <circle cx={-150} cy={-170} r={15} fill={INK} />
+        <circle cx={70} cy={-170} r={15} fill={INK} />
+        <circle cx={290} cy={-170} r={15} fill={INK} />
+        <Cheese x={-170} y={-420} s={0.85} rot={-6} />
+        <g transform="translate(150 -430)">
+          <path d="M-70 40 A 74 74 0 0 1 70 40 Z" fill={RED} {...OUT} />
+          <circle cx={-30} cy={-6} r={17} fill={GOLD_LIGHT} {...OUT_THIN} />
+          <circle cx={26} cy={-24} r={15} fill={GREEN} {...OUT_THIN} />
+          <circle cx={2} cy={16} r={14} fill={PINK} {...OUT_THIN} />
+        </g>
+      </g>
+      {/* fridge with swinging door */}
+      <g transform={`translate(875 ${FLOOR - 30})`}>
+        <rect x={-160} y={-820} width={320} height={820} rx={34} fill="#e8f6ff" {...OUT} />
+        <rect x={-132} y={-792} width={264} height={764} rx={24} fill="#bdeaff" {...OUT_THIN} />
+        <path d="M-132 -540 H132 M-132 -280 H132" stroke={INK} strokeWidth={7} />
+        <Cheese x={-45} y={-620} s={0.72} />
+        <g transform="translate(72 -470)">
+          <rect x={-34} y={-78} width={68} height={130} rx={16} fill="#ffffff" {...OUT} />
+          <rect x={-34} y={-78} width={68} height={42} fill={BLUE} {...OUT_THIN} />
+        </g>
+        <circle cx={-72} cy={-350} r={42} fill={RED} {...OUT} />
+        <path d="M-72 -392 q10 -34 42 -36" fill="none" stroke="#1e9e3a" strokeWidth={10} strokeLinecap="round" />
+        <circle cx={58} cy={-140} r={52} fill={PINK} {...OUT} />
+        <circle cx={58} cy={-140} r={30} fill="#fff3d6" {...OUT_THIN} />
+        <g transform={`translate(-160 0) scale(${doorSwing} 1)`}>
+          <rect x={0} y={-820} width={320} height={820} rx={34} fill="#cfeeff" {...OUT} />
+          <path d="M0 -560 H320" stroke={INK} strokeWidth={8} />
+          <rect x={258} y={-500} width={30} height={190} rx={15} fill={INK} />
+          <Star x={110} y={-690} r={46} rot={12} />
+          <Heart x={105} y={-330} s={52} />
+        </g>
+      </g>
+    </g>
   );
 };
 
-const CatHero: React.FC<CatProps> = ({
-  frame,
-  action,
-  expression,
-  forceBlink = false,
-  dizzy = false,
-  flattened = 0,
-  slip = 0,
-  lookSide = 0,
-}) => {
-  const t = frame / 24;
-  const sleeping = expression === 'sleeping';
-  const scared = expression === 'scared' || action === 'scared' || action === 'shock';
-  const happy = expression === 'happy' || action === 'cheer' || action === 'laugh' || action === 'wave';
-  const determined = expression === 'determined' || action === 'think' || action === 'point';
-  const running = action === 'run';
-  const walking = action === 'walk';
-  const moving = running || walking;
-  const moveFreq = running ? 0.62 : 0.4;
-  const swing = moving ? Math.sin(frame * moveFreq) : 0;
-  const swing2 = moving ? Math.sin(frame * moveFreq + Math.PI) : 0;
+const ClassroomBg: React.FC<{time: number}> = ({time}) => (
+  <g>
+    <WallpaperRoom wall="#8ff2d2" patternId="wpDots" floorA="#ffd93d" floorB="#ffc61a" />
+    {/* board */}
+    <g transform="translate(540 560)">
+      <rect x={-455} y={-320} width={910} height={560} rx={26} fill="#146b4a" {...OUT} />
+      <rect x={-425} y={-290} width={850} height={500} rx={18} fill="#1a8a5f" />
+      <text
+        x={0}
+        y={-110}
+        textAnchor="middle"
+        fontFamily="'Noto Sans Devanagari','Arial Black',sans-serif"
+        fontSize={92}
+        fontWeight={900}
+        fill="#ffffff"
+      >
+        पलक झपकाओ!
+      </text>
+      <text x={0} y={36} textAnchor="middle" fontFamily="'Arial Black',sans-serif" fontSize={76} fontWeight={900} fill={GOLD_LIGHT}>
+        1 + 1 = 2 ★
+      </text>
+      <Star x={-330} y={130} r={42} rot={time * 22} />
+      <Heart x={335} y={125} s={46} />
+      <path d="M-300 160 q60 -44 120 0 q60 44 120 0" fill="none" stroke="#ffffff" strokeWidth={9} strokeLinecap="round" />
+    </g>
+    {/* teacher desk */}
+    <g transform={`translate(845 ${FLOOR - 30})`}>
+      <rect x={-215} y={-300} width={430} height={300} fill="#b5651d" {...OUT} />
+      <rect x={-240} y={-342} width={480} height={52} rx={18} fill="#d9822b" {...OUT} />
+      <circle cx={-120} cy={-410} r={46} fill={RED} {...OUT} />
+      <path d="M-120 -456 q12 -36 46 -38" fill="none" stroke="#1e9e3a" strokeWidth={11} strokeLinecap="round" />
+      <rect x={40} y={-428} width={130} height={86} rx={10} fill={PURPLE} {...OUT} transform="rotate(-6 105 -385)" />
+    </g>
+    {/* student desks */}
+    {[150, 420].map((x, i) => (
+      <g key={x} transform={`translate(${x} ${FLOOR + 40})`}>
+        <rect x={-130} y={-210} width={260} height={210} fill={i === 0 ? TEAL : PINK} {...OUT} />
+        <rect x={-150} y={-248} width={300} height={46} rx={16} fill="#fff3d6" {...OUT} />
+        <rect x={-70} y={-316} width={110} height={70} rx={9} fill={i === 0 ? GOLD : BLUE} {...OUT} transform={`rotate(${i === 0 ? 5 : -7} -15 -280)`} />
+      </g>
+    ))}
+    <Bunting y={110} time={time} />
+  </g>
+);
 
-  // Body motion: bounce / squash / lean per action.
-  let bounce = Math.abs(Math.sin(frame * 0.14)) * 0.035; // idle breathing hop
-  let squashY = 1 + Math.sin(frame * 0.14) * 0.022;
-  let leanZ = Math.sin(frame * 0.07) * 0.03;
-  let leanX = 0;
-  if (moving) {
-    bounce = Math.abs(Math.sin(frame * moveFreq)) * (running ? 0.16 : 0.09);
-    squashY = 1 + Math.sin(frame * moveFreq * 2) * 0.05;
-    leanX = running ? 0.24 : 0.1;
-    leanZ = Math.sin(frame * moveFreq) * 0.07;
-  } else if (action === 'cheer' || action === 'wave') {
-    bounce = Math.abs(Math.sin(frame * 0.3)) * 0.22;
-    squashY = 1 + Math.sin(frame * 0.6) * 0.07;
-    leanZ = Math.sin(frame * 0.3) * 0.08;
-  } else if (action === 'laugh') {
-    bounce = Math.abs(Math.sin(frame * 0.45)) * 0.07;
-    squashY = 0.94 + Math.sin(frame * 0.9) * 0.045;
-    leanX = 0.16 + Math.sin(frame * 0.45) * 0.05;
-  } else if (action === 'dunk') {
-    bounce = Math.abs(Math.sin(frame * 0.16)) * 0.55;
-    squashY = 1.06;
-    leanX = -0.08;
-  } else if (scared) {
-    bounce = Math.abs(Math.sin(frame * 0.5)) * 0.05;
-    squashY = 0.96 + Math.sin(frame * 1.0) * 0.03;
-    leanZ = Math.sin(frame * 0.9) * 0.045; // tremble
-  } else if (sleeping) {
-    bounce = 0;
-    squashY = 1 + Math.sin(frame * 0.06) * 0.03;
-    leanZ = 0.06;
-  }
-  // Impact flatten overrides squash.
-  const flatY = lerp(1, 0.52, flattened);
-  const flatX = lerp(1, 1.45, flattened);
-  const slipTilt = slip * -0.85;
-  const slipLift = slip * 0.35;
-
-  // Arms.
-  let armL: V3 = [swing2 * 0.75, 0, 0.5 + Math.sin(frame * 0.1) * 0.07];
-  let armR: V3 = [swing * 0.75, 0, -0.5 - Math.cos(frame * 0.1) * 0.07];
-  if (action === 'cheer') {
-    armL = [0, 0, 2.55 + Math.sin(frame * 0.3) * 0.25];
-    armR = [0, 0, -2.55 - Math.cos(frame * 0.3) * 0.25];
-  } else if (action === 'wave') {
-    armL = [0, 0, 0.55];
-    armR = [0, 0, -2.75 + Math.sin(frame * 0.55) * 0.5];
-  } else if (action === 'laugh') {
-    armL = [-0.7, 0, 0.95 + Math.sin(frame * 0.45) * 0.2];
-    armR = [-0.7, 0, -0.95 - Math.cos(frame * 0.45) * 0.2];
-  } else if (scared) {
-    armL = [0, 0, 2.3 + Math.sin(frame * 0.85) * 0.45];
-    armR = [0, 0, -2.3 - Math.cos(frame * 0.85) * 0.45];
-  } else if (action === 'point') {
-    armL = [0, 0, 0.5];
-    armR = [-1.35, 0, -0.25 + Math.sin(frame * 0.2) * 0.08];
-  } else if (action === 'think') {
-    armL = [-0.5, 0, 0.8];
-    armR = [-1.9, 0, -0.55]; // paw to chin
-  } else if (action === 'hold') {
-    armL = [-1.15, 0, 0.45];
-    armR = [-1.15, 0, -0.45];
-  } else if (action === 'dunk') {
-    armL = [0, 0, 2.7];
-    armR = [-0.4, 0, -2.7];
-  } else if (sleeping) {
-    armL = [0.15, 0, 0.35];
-    armR = [0.15, 0, -0.35];
-  }
-  // Legs.
-  const legL: V3 = [swing * (running ? 1.05 : 0.7), 0, 0.1];
-  const legR: V3 = [swing2 * (running ? 1.05 : 0.7), 0, -0.1];
-  const legLiftL = moving ? Math.max(0, Math.sin(frame * moveFreq + 0.6)) * 0.1 : 0;
-  const legLiftR = moving ? Math.max(0, Math.sin(frame * moveFreq + Math.PI + 0.6)) * 0.1 : 0;
-
-  const blink = forceBlink || sleeping || frame % 76 < 3;
-  const earDroop = scared || sleeping ? 0.55 : 0;
-  const earWiggle = Math.sin(frame * 0.18) * 0.06;
-  const headTilt =
-    (action === 'think' ? 0.16 : 0) +
-    (dizzy ? Math.sin(frame * 0.3) * 0.14 : 0) +
-    Math.sin(frame * 0.09) * 0.035;
-  const tailWag = Math.sin(frame * (happy ? 0.34 : 0.16)) * (happy ? 0.5 : 0.3);
-  const grinOpen = action === 'laugh' ? 1 : happy ? 0.75 : determined ? 0.45 : 0.55;
-
+const BasketballBg: React.FC<{time: number}> = ({time}) => {
+  const ballY = FLOOR - 60 - Math.abs(Math.sin(time * 2.6)) * 330;
   return (
-    <group
-      position={[0, bounce + slipLift, 0]}
-      rotation={[leanX, 0, leanZ + slipTilt]}
-      scale={[flatX, squashY * flatY, 1]}
+    <g>
+      <rect x={-260} y={-260} width={1600} height={1820} fill="#1b2a6b" />
+      {Array.from({length: 26}, (_, i) => (
+        <Star
+          key={i}
+          x={prand(i + 3) * 1240 - 80}
+          y={prand(i + 40) * 780 + 40}
+          r={13 + prand(i + 80) * 17}
+          rot={time * (10 + i)}
+          opacity={0.55 + 0.45 * Math.sin(time * 3 + i * 1.7)}
+        />
+      ))}
+      <path d="M905 150 A 105 105 0 1 0 905 360 A 84 84 0 1 1 905 150 Z" fill={GOLD_LIGHT} {...OUT} />
+      {/* floodlights */}
+      {[130, 950].map((x) => (
+        <g key={x}>
+          <polygon points={`${x - 60},430 ${x + 60},430 ${x + 330},${FLOOR} ${x - 330},${FLOOR}`} fill="#fff7ae" opacity={0.22} />
+          <rect x={x - 16} y={430} width={32} height={FLOOR - 430} fill="#39406e" {...OUT_THIN} />
+          <rect x={x - 92} y={330} width={184} height={104} rx={20} fill="#39406e" {...OUT} />
+          {[-52, 0, 52].map((dx) => (
+            <circle key={dx} cx={x + dx} cy={382} r={27} fill="#fff7ae" {...OUT_THIN} />
+          ))}
+        </g>
+      ))}
+      {/* hoop */}
+      <g transform="translate(540 620)">
+        <rect x={-16} y={-330} width={32} height={560} fill="#39406e" {...OUT_THIN} />
+        <rect x={-190} y={-300} width={380} height={250} rx={22} fill="#ffffff" {...OUT} />
+        <rect x={-92} y={-190} width={184} height={140} fill="none" stroke={RED} strokeWidth={13} />
+        <ellipse cx={0} cy={-38} rx={104} ry={26} fill="none" stroke="#ff7a1a" strokeWidth={17} />
+        <path d="M-96 -30 L-52 112 M-48 -16 L-24 118 M0 -12 V122 M48 -16 L24 118 M96 -30 L52 112 M-70 44 H70 M-58 84 H58" stroke="#ffffff" strokeWidth={8} fill="none" />
+      </g>
+      {/* court */}
+      <polygon points={`-260,${FLOOR - 90} 1340,${FLOOR - 90} 1600,2180 -520,2180`} fill="#ff9f1a" {...OUT} />
+      <ellipse cx={540} cy={FLOOR + 210} rx={300} ry={88} fill="none" stroke="#ffffff" strokeWidth={13} />
+      <path d={`M540 ${FLOOR - 90} V2180`} stroke="#ffffff" strokeWidth={11} />
+      <g transform={`translate(215 ${ballY}) rotate(${time * 160})`}>
+        <circle r={72} fill="#ff7a1a" {...OUT} />
+        <path d="M-72 0 H72 M0 -72 V72 M-52 -52 Q0 0 -52 52 M52 -52 Q0 0 52 52" stroke={INK} strokeWidth={7} fill="none" />
+      </g>
+    </g>
+  );
+};
+
+const ParkBg: React.FC<{time: number}> = ({time}) => (
+  <g>
+    <rect x={-260} y={-260} width={1600} height={1820} fill="#6fe3ff" />
+    <Rainbow cx={540} cy={1120} r={640} />
+    <Sun x={150} y={270} r={100} time={time} />
+    <Cloud x={700 + Math.sin(time * 0.22) * 34} y={280} s={1} />
+    <Cloud x={330 + Math.cos(time * 0.18) * 28} y={500} s={0.68} fill="#ffe3f2" />
+    <polygon points={`-260,1180 1340,1180 1600,2180 -520,2180`} fill="#54dd6a" {...OUT} />
+    <polygon points={`390,${FLOOR + 30} 690,${FLOOR + 30} 900,2180 180,2180`} fill="#ffe3a3" {...OUT} />
+    <Tree x={130} y={FLOOR - 60} s={1.12} />
+    <Tree x={965} y={FLOOR - 60} s={1.24} />
+    {/* bench */}
+    <g transform={`translate(855 ${FLOOR + 30})`}>
+      <rect x={-190} y={-250} width={380} height={44} rx={20} fill="#b5651d" {...OUT} />
+      <rect x={-190} y={-172} width={380} height={44} rx={20} fill="#b5651d" {...OUT} />
+      <rect x={-205} y={-96} width={410} height={46} rx={20} fill="#d9822b" {...OUT} />
+      <path d="M-160 -50 V70 M160 -50 V70" stroke={INK} strokeWidth={20} strokeLinecap="round" />
+    </g>
+    <Balloon x={255} y={820} color={PURPLE} time={time} phase={1.2} />
+    <Balloon x={845} y={760} color={RED} time={time} phase={3.4} />
+    {[
+      [80, PINK], [240, GOLD], [430, RED], [660, PURPLE], [1010, TEAL],
+    ].map(([x, c], i) => (
+      <Flower key={i} x={x as number} y={FLOOR + 130 + (i % 2) * 70} color={c as string} s={0.95} />
+    ))}
+    <Cheese x={180} y={FLOOR + 190} s={0.9} rot={7} />
+  </g>
+);
+
+const RooftopBg: React.FC<{time: number}> = ({time}) => (
+  <g>
+    <rect x={-260} y={-260} width={1600} height={1820} fill="#3a2a8f" />
+    {Array.from({length: 22}, (_, i) => (
+      <Star key={i} x={prand(i + 11) * 1240 - 80} y={prand(i + 51) * 640 + 30} r={12 + prand(i + 91) * 16} rot={time * 12} opacity={0.8} />
+    ))}
+    <path d="M150 130 A 92 92 0 1 0 150 314 A 73 73 0 1 1 150 130 Z" fill={GOLD_LIGHT} {...OUT} />
+    {/* skyline */}
+    {[
+      [-60, 760, 250, '#241a5e'], [210, 640, 220, '#2e2070'], [450, 820, 260, '#241a5e'],
+      [730, 680, 230, '#2e2070'], [975, 780, 240, '#241a5e'],
+    ].map(([x, h, w, c], i) => (
+      <g key={i}>
+        <rect x={x as number} y={FLOOR - 140 - (h as number)} width={w as number} height={h as number} fill={c as string} {...OUT} />
+        {Array.from({length: 12}, (_, j) => (
+          <rect
+            key={j}
+            x={(x as number) + 28 + (j % 3) * ((w as number) / 3.4)}
+            y={FLOOR - 90 - (h as number) + Math.floor(j / 3) * 150}
+            width={42}
+            height={58}
+            fill={(j + i) % 3 === 0 ? '#39406e' : GOLD_LIGHT}
+            opacity={0.95}
+          />
+        ))}
+      </g>
+    ))}
+    {/* water tank */}
+    <g transform={`translate(905 ${FLOOR - 140})`}>
+      <path d="M-110 0 L-70 -300 M110 0 L70 -300 M-92 -150 H92" stroke={INK} strokeWidth={17} strokeLinecap="round" />
+      <rect x={-140} y={-520} width={280} height={230} rx={36} fill="#ff7a1a" {...OUT} />
+      <polygon points="-155,-520 0,-640 155,-520" fill={RED} {...OUT} />
+      <path d="M-140 -445 H140 M-140 -370 H140" stroke={INK} strokeWidth={7} opacity={0.4} />
+    </g>
+    {/* string lights */}
+    <path d="M-30 300 Q 540 470 1110 300" fill="none" stroke={INK} strokeWidth={6} />
+    {Array.from({length: 13}, (_, i) => {
+      const t = (i + 0.5) / 13;
+      const x = lerp(-30, 1110, t);
+      const y = 300 + Math.sin(t * Math.PI) * 128;
+      const colors = [GOLD_LIGHT, PINK, TEAL, RED];
+      return <circle key={i} cx={x} cy={y + 26} r={21} fill={colors[i % 4]} opacity={0.75 + 0.25 * Math.sin(time * 5 + i * 2)} {...OUT_THIN} />;
+    })}
+    <rect x={-260} y={FLOOR - 140} width={1600} height={760} fill="#6b5cff" {...OUT} />
+    <rect x={-260} y={FLOOR - 140} width={1600} height={74} fill="#8f7dff" {...OUT} />
+    {Array.from({length: 8}, (_, i) => (
+      <rect key={i} x={-180 + i * 190} y={FLOOR - 128} width={92} height={50} fill="#a794ff" {...OUT_THIN} />
+    ))}
+    <path d={`M-260 ${FLOOR + 190} H1340 M-260 ${FLOOR + 400} H1340`} stroke={INK} strokeWidth={6} opacity={0.3} />
+  </g>
+);
+
+const CinemaBg: React.FC<{time: number}> = ({time}) => (
+  <g>
+    <rect x={-260} y={-260} width={1600} height={1820} fill="#2a1160" />
+    <rect x={-260} y={-260} width={1600} height={1820} fill="url(#wpStars)" opacity={0.5} />
+    {/* marquee */}
+    <g transform="translate(540 300)">
+      <rect x={-430} y={-150} width={860} height={230} rx={44} fill={RED} {...OUT} />
+      {Array.from({length: 12}, (_, i) => (
+        <circle
+          key={i}
+          cx={-385 + i * 70}
+          cy={-118}
+          r={19}
+          fill={(i + Math.floor(time * 3)) % 2 === 0 ? GOLD_LIGHT : '#fff7ae'}
+          {...OUT_THIN}
+        />
+      ))}
+      <text x={0} y={28} textAnchor="middle" fontFamily="'Noto Sans Devanagari','Arial Black',sans-serif" fontSize={104} fontWeight={900} fill="#ffffff" stroke={INK} strokeWidth={3}>
+        सिनेमा
+      </text>
+    </g>
+    {/* screen + curtains */}
+    <g transform="translate(540 900)">
+      <rect x={-420} y={-330} width={840} height={600} rx={30} fill="#ffffff" {...OUT} />
+      <rect x={-420} y={-330} width={840} height={600} rx={30} fill="#bdeaff" opacity={0.65} />
+      <Rainbow cx={0} cy={230} r={330} />
+      <Sun x={255} y={-180} r={72} time={time} />
+      <Cloud x={-220} y={-170} s={0.72} />
+      <path d="M-420 -330 h120 q-44 300 0 600 h-120 Z" fill="#c2182e" {...OUT} />
+      <path d="M420 -330 h-120 q44 300 0 600 h120 Z" fill="#c2182e" {...OUT} />
+      <path d="M-420 -330 h840 v64 h-840 Z" fill="#e8323e" {...OUT} />
+    </g>
+    <rect x={-260} y={FLOOR - 60} width={1600} height={680} fill="#3d1a78" {...OUT} />
+    {/* popcorn */}
+    <g transform={`translate(150 ${FLOOR + 90})`}>
+      <polygon points="-78,-40 78,-40 56,190 -56,190" fill="#ffffff" {...OUT} />
+      <polygon points="-78,-40 -26,-40 -34,190 -56,190" fill={RED} />
+      <polygon points="26,-40 78,-40 56,190 34,190" fill={RED} />
+      {[-52, -16, 22, 54].map((x, i) => (
+        <circle key={i} cx={x} cy={-66 - (i % 2) * 26} r={36} fill="#fff3d6" {...OUT} />
+      ))}
+    </g>
+    <Cheese x={950} y={FLOOR + 210} s={0.85} rot={-8} />
+  </g>
+);
+
+const Background: React.FC<{location: string; time: number}> = ({location, time}) => {
+  switch (location) {
+    case 'bedroom':
+      return <BedroomBg time={time} />;
+    case 'kitchen':
+      return <KitchenBg time={time} />;
+    case 'classroom':
+      return <ClassroomBg time={time} />;
+    case 'basketball':
+      return <BasketballBg time={time} />;
+    case 'park':
+      return <ParkBg time={time} />;
+    case 'rooftop':
+      return <RooftopBg time={time} />;
+    case 'cinema':
+      return <CinemaBg time={time} />;
+    case 'street':
+    default:
+      return <StreetBg time={time} />;
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Warped shadow gag: dark-blue cat silhouette that stretches and skews
+// comically, independent of the hero (classic cartoon shadow play).
+// ---------------------------------------------------------------------------
+
+const WarpedShadow: React.FC<{x: number; floorY: number; time: number; strength: number; facing: number}> = ({
+  x, floorY, time, strength, facing,
+}) => {
+  const stretch = 1 + strength * (0.55 + 0.5 * Math.sin(time * 2.3));
+  const skew = strength * 26 * Math.sin(time * 1.7 + 1.2) * facing;
+  const squash = 1 - strength * 0.28 * (0.5 + 0.5 * Math.cos(time * 3.1));
+  return (
+    <g
+      transform={`translate(${x + 130 * facing} ${floorY + 26}) skewX(${skew}) scale(${stretch * facing} ${squash})`}
+      fill={BLUE_DEEP}
+      opacity={0.42}
     >
-      {/* Tail: segmented curve up the back-right, cream tip */}
-      <group position={[0.34, 0.78, -0.34]} rotation={[0, 0, tailWag]}>
-        <Sph p={[0.1, 0.05, -0.05]} s={[0.13, 0.13, 0.13]} c={BLUE} />
-        <Sph p={[0.24, 0.28, -0.08]} s={[0.12, 0.12, 0.12]} c={BLUE} />
-        <Sph p={[0.3, 0.55, -0.08]} s={[0.11, 0.11, 0.11]} c={BLUE_LIGHT} />
-        <Sph p={[0.28, 0.82, -0.06]} s={[0.13, 0.15, 0.13]} c={CREAM} />
-      </group>
-
-      {/* Legs + big white feet */}
-      <group position={[-0.27, 0.62 + legLiftL, 0]}>
-        <Limb
-          p={[0, 0, 0]}
-          r={legL}
-          len={0.5}
-          radius={0.16}
-          c={BLUE}
-          pawC="#ffffff"
-          pawScale={[0.21, 0.13, 0.3]}
-          pawForward={0.1}
-        />
-      </group>
-      <group position={[0.27, 0.62 + legLiftR, 0]}>
-        <Limb
-          p={[0, 0, 0]}
-          r={legR}
-          len={0.5}
-          radius={0.16}
-          c={BLUE}
-          pawC="#ffffff"
-          pawScale={[0.21, 0.13, 0.3]}
-          pawForward={0.1}
-        />
-      </group>
-
-      {/* Soft round body */}
-      <Sph p={[0, 1.02, 0]} s={[0.58, 0.62, 0.5]} c={BLUE} hi />
-      <Sph p={[-0.2, 1.3, 0.34]} s={[0.2, 0.26, 0.16]} c={BLUE_LIGHT} opacity={0.55} />
-      {/* Cream belly */}
-      <Sph p={[0, 0.92, 0.34]} s={[0.38, 0.46, 0.26]} c={CREAM} hi />
-      {/* Chest fur tuft */}
-      <Cone p={[0, 1.42, 0.42]} r={[Math.PI, 0, 0]} s={[0.17, 0.34, 0.1]} c={CREAM} mat="lambert" />
-      <Cone p={[-0.16, 1.36, 0.4]} r={[Math.PI, 0, 0.4]} s={[0.12, 0.26, 0.08]} c={CREAM} mat="lambert" />
-      <Cone p={[0.16, 1.36, 0.4]} r={[Math.PI, 0, -0.4]} s={[0.12, 0.26, 0.08]} c={CREAM} mat="lambert" />
-      {/* Body stripes */}
-      <Tor radius={0.55} tube={0.045} r={[Math.PI / 2.25, 0, 0]} p={[0, 1.22, -0.02]} s={[1, 1, 0.9]} c={BLUE_DARK} mat="basic" opacity={0.75} />
-
-      {/* Arms + white paws with toe beans */}
-      <Limb p={[-0.52, 1.32, 0.06]} r={armL} len={0.52} radius={0.145} c={BLUE} pawC="#ffffff" pawScale={[0.19, 0.17, 0.19]} />
-      <Limb p={[0.52, 1.32, 0.06]} r={armR} len={0.52} radius={0.145} c={BLUE} pawC="#ffffff" pawScale={[0.19, 0.17, 0.19]} />
-
-      {/* Head */}
-      <group position={[0, 1.92, 0]} rotation={[sleeping ? 0.14 : 0, lookSide * 0.14, headTilt]}>
-        {/* Ears: big triangles, pink inners, fur tufts */}
-        {([-1, 1] as const).map((side) => (
-          <group
-            key={side}
-            position={[side * 0.42, 0.44, -0.04]}
-            rotation={[0, 0, side * (-0.28 - earDroop) + earWiggle * side]}
-          >
-            <Cone s={[0.3, 0.62, 0.17]} c={BLUE} mat="lambert" />
-            <Cone p={[0, -0.05, 0.1]} s={[0.18, 0.42, 0.08]} c={PINK} mat="lambert" />
-            <Cone p={[side * 0.05, 0.34, 0]} r={[0, 0, side * -0.35]} s={[0.07, 0.24, 0.05]} c={BLUE_LIGHT} mat="lambert" />
-          </group>
-        ))}
-        {/* Skull: big soft sphere, slightly wide */}
-        <Sph s={[0.64, 0.58, 0.56]} c={BLUE} hi />
-        <Sph p={[-0.24, 0.3, 0.4]} s={[0.24, 0.2, 0.14]} c={BLUE_LIGHT} opacity={0.5} />
-        {/* Forehead stripes */}
-        {[-0.2, 0, 0.2].map((x) => (
-          <Box key={x} p={[x, 0.48, 0.42]} r={[0.5, 0, x * 0.8]} s={[0.07, 0.2, 0.05]} c={BLUE_DARK} mat="basic" opacity={0.8} />
-        ))}
-        {/* Head-top fur tuft */}
-        <Cone p={[0, 0.62, 0.05]} r={[0, 0, 0.15]} s={[0.11, 0.3, 0.08]} c={BLUE_LIGHT} mat="lambert" />
-        <Cone p={[-0.14, 0.58, 0.02]} r={[0, 0, 0.5]} s={[0.09, 0.24, 0.07]} c={BLUE} mat="lambert" />
-        <Cone p={[0.14, 0.58, 0.02]} r={[0, 0, -0.4]} s={[0.09, 0.24, 0.07]} c={BLUE} mat="lambert" />
-        {/* Cheek fur tufts: clusters of flattened cones */}
-        {([-1, 1] as const).map((side) => (
-          <group key={side} position={[side * 0.58, -0.18, 0.12]}>
-            <Cone r={[0, 0, side * 1.85]} s={[0.13, 0.36, 0.09]} c={BLUE} mat="lambert" />
-            <Cone p={[side * 0.03, -0.17, 0.02]} r={[0, 0, side * 2.25]} s={[0.11, 0.3, 0.08]} c={BLUE_LIGHT} mat="lambert" />
-            <Cone p={[0, 0.16, 0]} r={[0, 0, side * 1.45]} s={[0.1, 0.28, 0.08]} c={BLUE} mat="lambert" />
-          </group>
-        ))}
-
-        {/* Cream muzzle: two plump cheeks + chin */}
-        <Sph p={[-0.2, -0.26, 0.42]} s={[0.27, 0.21, 0.2]} c={CREAM} hi />
-        <Sph p={[0.2, -0.26, 0.42]} s={[0.27, 0.21, 0.2]} c={CREAM} hi />
-        <Sph p={[0, -0.42, 0.4]} s={[0.24, 0.16, 0.17]} c={CREAM} />
-        {/* Blush */}
-        <Sph p={[-0.47, -0.12, 0.42]} s={[0.13, 0.08, 0.05]} c="#ff7fae" mat="basic" opacity={0.65} />
-        <Sph p={[0.47, -0.12, 0.42]} s={[0.13, 0.08, 0.05]} c="#ff7fae" mat="basic" opacity={0.65} />
-
-        {/* Huge glossy red nose */}
-        <Sph p={[0, -0.1, 0.58]} s={[0.21, 0.16, 0.15]} c={RED} hi emissive="#5c0a10" />
-        <Shine p={[-0.08, -0.02, 0.71]} s={[0.07, 0.045, 0.03]} />
-        <Shine p={[0.09, -0.16, 0.7]} s={[0.035, 0.025, 0.02]} opacity={0.7} />
-        {/* Philtrum */}
-        <Box p={[0, -0.26, 0.6]} s={[0.025, 0.12, 0.02]} c="#c9a877" mat="basic" />
-
-        {/* Mouth */}
-        {scared && !dizzy ? (
-          <group position={[0, -0.42, 0.55]}>
-            <Sph s={[0.11, 0.14, 0.05]} c="#7c1d2e" mat="basic" />
-            <Sph p={[0, -0.06, 0.03]} s={[0.07, 0.05, 0.03]} c="#ff8fab" mat="basic" />
-          </group>
-        ) : sleeping ? (
-          <Tor radius={0.09} tube={0.022} arc={Math.PI * 0.8} r={[0, 0, Math.PI * 1.1]} p={[0, -0.36, 0.56]} c="#8a5a3b" mat="basic" />
-        ) : (
-          <group position={[0, -0.4, 0.52]}>
-            {/* Wide toothy grin: dark mouth, white teeth row, tongue */}
-            <Sph s={[0.3, 0.17 * grinOpen + 0.05, 0.07]} c="#7c1d2e" mat="basic" />
-            {[-0.18, -0.06, 0.06, 0.18].map((x) => (
-              <Box
-                key={x}
-                p={[x, 0.1 * grinOpen, 0.045]}
-                s={[0.105, 0.13 * grinOpen + 0.03, 0.04]}
-                c="#ffffff"
-                mat="basic"
-              />
-            ))}
-            {/* Fangs */}
-            <Cone p={[-0.26, 0.02, 0.04]} r={[Math.PI, 0, 0]} s={[0.045, 0.13, 0.03]} c="#ffffff" mat="basic" />
-            <Cone p={[0.26, 0.02, 0.04]} r={[Math.PI, 0, 0]} s={[0.045, 0.13, 0.03]} c="#ffffff" mat="basic" />
-            <Sph p={[0, -0.11 * grinOpen, 0.04]} s={[0.17, 0.07 * grinOpen + 0.02, 0.04]} c="#ff8fab" mat="basic" />
-            <Shine p={[-0.12, 0.13 * grinOpen, 0.075]} s={[0.06, 0.025, 0.015]} opacity={0.85} />
-          </group>
-        )}
-
-        {/* Eyes + brows */}
-        <CatEye p={[-0.25, 0.14, 0.48]} blink={blink} dizzy={dizzy} scared={scared} frame={frame} lookSide={lookSide} side={-1} />
-        <CatEye p={[0.25, 0.14, 0.48]} blink={blink} dizzy={dizzy} scared={scared} frame={frame} lookSide={lookSide} side={1} />
-        {determined && !blink ? (
-          <>
-            <Box p={[-0.25, 0.4, 0.52]} r={[0, 0, -0.5]} s={[0.24, 0.055, 0.04]} c={BLUE_DARK} mat="basic" />
-            <Box p={[0.25, 0.4, 0.52]} r={[0, 0, 0.5]} s={[0.24, 0.055, 0.04]} c={BLUE_DARK} mat="basic" />
-          </>
-        ) : scared ? (
-          <>
-            <Box p={[-0.25, 0.44, 0.52]} r={[0, 0, 0.35]} s={[0.22, 0.05, 0.04]} c={BLUE_DARK} mat="basic" />
-            <Box p={[0.25, 0.44, 0.52]} r={[0, 0, -0.35]} s={[0.22, 0.05, 0.04]} c={BLUE_DARK} mat="basic" />
-          </>
-        ) : null}
-
-        {/* Whiskers */}
-        {([-1, 1] as const).map((side) =>
-          [-0.14, 0, 0.14].map((dy, i) => (
-            <Cyl
-              key={`${side}-${i}`}
-              p={[side * 0.62, -0.22 + dy, 0.42]}
-              r={[0, 0, Math.PI / 2 + side * (dy * 1.6)]}
-              s={[0.011, 0.55, 0.011]}
-              c="#ffffff"
-              mat="basic"
-              opacity={0.9}
-            />
-          )),
-        )}
-        {/* Sleeping Zzz */}
-        {sleeping ? (
-          <group position={[0.62, 0.55 + Math.sin(frame * 0.08) * 0.06, 0.3]}>
-            {[0, 1, 2].map((i) => (
-              <group key={i} position={[i * 0.16, i * 0.2, 0]} scale={0.7 + i * 0.35}>
-                <Box p={[0, 0.09, 0]} s={[0.18, 0.045, 0.03]} c="#bfe3ff" mat="basic" />
-                <Box r={[0, 0, -0.85]} s={[0.045, 0.24, 0.03]} c="#bfe3ff" mat="basic" />
-                <Box p={[0, -0.09, 0]} s={[0.18, 0.045, 0.03]} c="#bfe3ff" mat="basic" />
-              </group>
-            ))}
-          </group>
-        ) : null}
-      </group>
-      {/* t referenced for future timing tweaks */}
-      <group position={[0, -10, 0]} scale={0.001 + t * 0} />
-    </group>
+      {/* flattened silhouette: body, head, ears, tail, waving arm */}
+      <ellipse cx={0} cy={-16} rx={215} ry={52} />
+      <ellipse cx={150} cy={-58} rx={108} ry={66} />
+      <polygon points="88,-104 66,-196 140,-128" />
+      <polygon points="196,-112 228,-198 238,-104" />
+      <path d="M-205 -30 Q -330 -120 -300 -215 Q -262 -120 -168 -66 Z" />
+      <path d={`M120 -92 Q 235 ${-190 - 60 * Math.sin(time * 4.2)} 300 ${-150 - 80 * Math.sin(time * 4.2)} L 322 -112 Q 240 -120 168 -52 Z`} />
+      <ellipse cx={-95} cy={22} rx={86} ry={26} />
+      <ellipse cx={95} cy={26} rx={86} ry={26} />
+    </g>
   );
 };
 
 // ---------------------------------------------------------------------------
-// Glossy cockroach buddies
+// Blue cat hero (~850px tall, origin at feet centre)
 // ---------------------------------------------------------------------------
 
-type RoachMode = 'scuttle' | 'dance' | 'stack' | 'hide' | 'wave' | 'ride';
+interface Pose {
+  bounceY: number;
+  lean: number;
+  armL: number; // degrees, 0 = down
+  armR: number;
+  legSwing: number; // degrees
+  squashX: number;
+  squashY: number;
+  headTilt: number;
+  facing: number;
+}
+
+const Glove: React.FC<{x: number; y: number; s?: number}> = ({x, y, s = 1}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} fill="#ffffff" {...OUT}>
+    <circle cx={0} cy={0} r={46} />
+    <circle cx={-38} cy={-30} r={24} />
+    <circle cx={-4} cy={-46} r={25} />
+    <circle cx={32} cy={-34} r={24} />
+    <circle cx={46} cy={8} r={22} />
+  </g>
+);
+
+const BandagedFoot: React.FC<{x: number; y: number; flip?: number}> = ({x, y, flip = 1}) => (
+  <g transform={`translate(${x} ${y}) scale(${flip} 1)`}>
+    <ellipse cx={26} cy={0} rx={92} ry={42} fill={CREAM} {...OUT} />
+    <path d="M-34 -34 Q -6 0 -34 34 M6 -40 Q 34 0 6 40 M46 -36 Q 72 0 46 36" fill="none" stroke="#d9b98a" strokeWidth={11} />
+    <path d="M-34 -34 Q -6 0 -34 34 M6 -40 Q 34 0 6 40 M46 -36 Q 72 0 46 36" fill="none" stroke={INK} strokeWidth={3} opacity={0.35} />
+  </g>
+);
+
+const CatFace: React.FC<{expression: string; time: number; lookX: number; blink: boolean}> = ({
+  expression, time, lookX, blink,
+}) => {
+  const scared = expression === 'scared';
+  const dizzy = expression === 'dizzy';
+  const sleeping = expression === 'sleeping';
+  const happy = expression === 'happy';
+  const determined = expression === 'determined';
+  const pupilY = scared ? -8 : 4;
+  return (
+    <g>
+      {/* eyes */}
+      {sleeping || blink ? (
+        <g fill="none" {...OUT}>
+          <path d="M-128 -668 Q -82 -632 -36 -668" />
+          <path d="M36 -668 Q 82 -632 128 -668" />
+        </g>
+      ) : dizzy ? (
+        <g fill="none" stroke={INK} strokeWidth={10} strokeLinecap="round">
+          {[-82, 82].map((cx) => (
+            <path
+              key={cx}
+              d={`M ${cx} -668 m -34 0 a34 34 0 1 1 34 34 a24 24 0 1 0 -24 -24 a14 14 0 1 1 14 14`}
+              transform={`rotate(${(time * 260) % 360} ${cx} -668)`}
+            />
+          ))}
+        </g>
+      ) : (
+        <g>
+          <ellipse cx={-82} cy={-668} rx={56} ry={scared ? 78 : 68} fill="#ffffff" {...OUT} />
+          <ellipse cx={82} cy={-668} rx={56} ry={scared ? 78 : 68} fill="#ffffff" {...OUT} />
+          <circle cx={-82 + lookX * 22} cy={-668 + pupilY} r={scared ? 17 : 23} fill={INK} />
+          <circle cx={82 + lookX * 22} cy={-668 + pupilY} r={scared ? 17 : 23} fill={INK} />
+          <circle cx={-90 + lookX * 22} cy={-678 + pupilY} r={8} fill="#ffffff" />
+          <circle cx={74 + lookX * 22} cy={-678 + pupilY} r={8} fill="#ffffff" />
+        </g>
+      )}
+      {/* brows */}
+      {determined ? (
+        <g stroke={INK} strokeWidth={15} strokeLinecap="round">
+          <path d="M-140 -756 L-34 -722" />
+          <path d="M140 -756 L34 -722" />
+        </g>
+      ) : scared ? (
+        <g fill="none" stroke={INK} strokeWidth={13} strokeLinecap="round">
+          <path d="M-138 -762 Q -82 -796 -30 -766" />
+          <path d="M30 -766 Q 82 -796 138 -762" />
+        </g>
+      ) : null}
+      {/* muzzle + huge red nose */}
+      <ellipse cx={0} cy={-566} rx={128} ry={82} fill={CREAM} {...OUT} />
+      <ellipse cx={0} cy={-612} rx={64} ry={52} fill={RED} {...OUT} />
+      <ellipse cx={-24} cy={-634} rx={22} ry={14} fill="#ffffff" opacity={0.85} transform="rotate(-24 -24 -634)" />
+      {/* mouth */}
+      {scared ? (
+        <ellipse cx={0} cy={-512} rx={36} ry={48} fill="#7a1020" {...OUT} />
+      ) : sleeping ? (
+        <ellipse cx={0} cy={-520} rx={20} ry={26} fill="#7a1020" {...OUT_THIN} />
+      ) : dizzy ? (
+        <path d="M-62 -516 q31 -30 62 0 q31 30 62 0" fill="none" {...OUT} />
+      ) : (
+        <g>
+          <path
+            d={happy ? 'M-104 -548 Q 0 -430 104 -548 Q 0 -492 -104 -548 Z' : 'M-88 -544 Q 0 -452 88 -544 Q 0 -500 -88 -544 Z'}
+            fill="#7a1020"
+            {...OUT}
+          />
+          <path d="M-88 -544 Q 0 -496 88 -544 L 74 -512 Q 0 -472 -74 -512 Z" fill="#ffffff" {...OUT_THIN} />
+          <path d="M-44 -506 h2 M0 -498 h2 M44 -506 h2" stroke={INK} strokeWidth={5} />
+          <ellipse cx={0} cy={-478} rx={40} ry={20} fill="#ff7d9c" {...OUT_THIN} />
+        </g>
+      )}
+      {/* blush + whiskers */}
+      <circle cx={-168} cy={-578} r={34} fill={PINK} opacity={0.8} />
+      <circle cx={168} cy={-578} r={34} fill={PINK} opacity={0.8} />
+      <g stroke={INK} strokeWidth={7} strokeLinecap="round">
+        <path d="M-118 -596 L-238 -624" />
+        <path d="M-124 -566 L-244 -562" />
+        <path d="M-118 -536 L-230 -498" />
+        <path d="M118 -596 L238 -624" />
+        <path d="M124 -566 L244 -562" />
+        <path d="M118 -536 L230 -498" />
+      </g>
+    </g>
+  );
+};
+
+const BlueCat: React.FC<{
+  x: number;
+  floorY: number;
+  scale: number;
+  pose: Pose;
+  expression: string;
+  time: number;
+  blink: boolean;
+  spin: number;
+  popScale: number;
+}> = ({x, floorY, scale, pose, expression, time, blink, spin, popScale}) => {
+  const tailWave = Math.sin(time * 3.4) * 46;
+  const earDroop = expression === 'scared' ? 26 : 0;
+  const lookX = Math.sin(time * 0.9) * 0.7 + pose.facing * 0.3;
+  return (
+    <g
+      transform={`translate(${x} ${floorY + pose.bounceY}) rotate(${spin}) scale(${scale * popScale * pose.squashX * pose.facing} ${scale * popScale * pose.squashY}) rotate(${pose.lean})`}
+    >
+      {/* tail */}
+      <path
+        d={`M-118 -215 Q -300 ${-300 + tailWave} -268 ${-520 + tailWave}`}
+        fill="none"
+        stroke={INK}
+        strokeWidth={70}
+        strokeLinecap="round"
+      />
+      <path
+        d={`M-118 -215 Q -300 ${-300 + tailWave} -268 ${-520 + tailWave}`}
+        fill="none"
+        stroke={BLUE}
+        strokeWidth={52}
+        strokeLinecap="round"
+      />
+      <circle cx={-268} cy={-520 + tailWave} r={40} fill={CREAM} {...OUT} />
+      {/* legs + bandaged feet */}
+      <g transform={`rotate(${pose.legSwing} -62 -190)`}>
+        <rect x={-102} y={-205} width={80} height={168} rx={38} fill={BLUE} {...OUT} />
+        <BandagedFoot x={-62} y={-34} />
+      </g>
+      <g transform={`rotate(${-pose.legSwing} 62 -190)`}>
+        <rect x={22} y={-205} width={80} height={168} rx={38} fill={BLUE_DARK} {...OUT} />
+        <BandagedFoot x={62} y={-34} />
+      </g>
+      {/* body */}
+      <ellipse cx={0} cy={-330} rx={172} ry={196} fill={BLUE} {...OUT} />
+      <ellipse cx={0} cy={-292} rx={112} ry={142} fill={CREAM} {...OUT} />
+      {/* arms + white gloves */}
+      <g transform={`rotate(${pose.armL} -148 -452)`}>
+        <rect x={-188} y={-470} width={78} height={212} rx={38} fill={BLUE} {...OUT} />
+        <Glove x={-149} y={-238} />
+      </g>
+      <g transform={`rotate(${pose.armR} 148 -452)`}>
+        <rect x={110} y={-470} width={78} height={212} rx={38} fill={BLUE} {...OUT} />
+        <Glove x={149} y={-238} />
+      </g>
+      {/* head */}
+      <g transform={`rotate(${pose.headTilt} 0 -640)`}>
+        <polygon points="-150,-742 -196,-922 -34,-806" fill={BLUE} {...OUT} transform={`rotate(${-earDroop} -120 -790)`} />
+        <polygon points="150,-742 196,-922 34,-806" fill={BLUE} {...OUT} transform={`rotate(${earDroop} 120 -790)`} />
+        <polygon points="-138,-770 -164,-872 -62,-800" fill={PINK} {...OUT_THIN} transform={`rotate(${-earDroop} -120 -790)`} />
+        <polygon points="138,-770 164,-872 62,-800" fill={PINK} {...OUT_THIN} transform={`rotate(${earDroop} 120 -790)`} />
+        <ellipse cx={0} cy={-648} rx={208} ry={188} fill={BLUE} {...OUT} />
+        {/* cheek tufts + forehead stripes */}
+        <polygon points="-204,-610 -262,-566 -198,-528" fill={BLUE} {...OUT} />
+        <polygon points="204,-610 262,-566 198,-528" fill={BLUE} {...OUT} />
+        <path d="M-52 -822 v44 M0 -834 v50 M52 -822 v44" stroke={BLUE_DEEP} strokeWidth={15} strokeLinecap="round" />
+        <CatFace expression={expression} time={time} lookX={lookX} blink={blink} />
+      </g>
+      {expression === 'sleeping' ? (
+        <g fontFamily="'Arial Black',sans-serif" fontWeight={900} fill={PURPLE_DEEP}>
+          {[0, 1, 2].map((i) => {
+            const t = (time * 0.55 + i / 3) % 1;
+            return (
+              <text key={i} x={215 + t * 90} y={-760 - t * 190} fontSize={54 + t * 58} opacity={1 - t}>
+                Z
+              </text>
+            );
+          })}
+        </g>
+      ) : null}
+    </g>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Flat cockroaches + teacup
+// ---------------------------------------------------------------------------
 
 const ROACH_COLORS = [
-  {body: '#8a4b2a', belly: '#f2c894', wing: '#c98a5a'},
-  {body: '#6d3bbf', belly: '#d9c2ff', wing: '#9a6fe0'},
-  {body: '#5a6274', belly: '#cfd6e4', wing: '#8b94a8'},
+  {body: '#b5651d', belly: '#e8a34d', wing: '#ffd9a0'},
+  {body: '#7b4de8', belly: '#b79cff', wing: '#d9ccff'},
+  {body: '#5d6b7a', belly: '#a7b6c4', wing: '#d7e6f2'},
 ];
 
 const Cockroach: React.FC<{
-  frame: number;
-  color: (typeof ROACH_COLORS)[number];
-  phase: number;
-  mode: RoachMode;
-  flip: number;
-}> = ({frame, color, phase, mode, flip}) => {
-  const dance = mode === 'dance' || mode === 'stack';
-  const hop = dance
-    ? Math.abs(Math.sin(frame * 0.32 + phase)) * 0.16
-    : mode === 'scuttle' || mode === 'ride'
-      ? Math.abs(Math.sin(frame * 0.55 + phase)) * 0.045
-      : Math.abs(Math.sin(frame * 0.12 + phase)) * 0.02;
-  const duck =
-    mode === 'hide' ? Math.max(0, Math.sin(frame * 0.09 + phase)) * 0.55 : 0;
-  const spin = mode === 'dance' ? Math.sin(frame * 0.16 + phase) * 0.5 : 0;
-  const wiggle = Math.sin(frame * 0.3 + phase) * 0.16;
-  const armWave = mode === 'wave' || mode === 'ride' ? Math.sin(frame * 0.55 + phase) * 0.55 : 0;
-  const legSwing = Math.sin(frame * (mode === 'scuttle' ? 0.9 : 0.35) + phase);
-
+  x: number;
+  floorY: number;
+  scale: number;
+  idx: number;
+  time: number;
+  facing: number;
+  bounce: number;
+  spin: number;
+  duck: number; // 0..1 squash down
+  wave: boolean;
+}> = ({x, floorY, scale, idx, time, facing, bounce, spin, duck, wave}) => {
+  const c = ROACH_COLORS[idx % 3];
+  const scuttle = Math.sin(time * 17 + idx * 2.4) * 17;
+  const antenna = Math.sin(time * 6.5 + idx * 2.1) * 15;
+  const sy = scale * (1 - duck * 0.48);
   return (
-    <group
-      position={[0, hop - duck * 0.22, 0]}
-      rotation={[0, flip * 0.25 + spin, dance ? Math.sin(frame * 0.32 + phase) * 0.1 : 0]}
-      scale={[1 + duck * 0.25, 1 - duck * 0.45, 1]}
-    >
-      {/* Six scuttling legs */}
-      {([-1, 1] as const).map((side) =>
-        [0, 1, 2].map((i) => (
-          <Cyl
-            key={`${side}-${i}`}
-            p={[side * 0.3, 0.16, 0.16 - i * 0.17]}
-            r={[
-              (i - 1) * 0.5 + legSwing * (i % 2 === 0 ? 0.35 : -0.35),
-              0,
-              side * 1.05,
-            ]}
-            s={[0.028, 0.42, 0.028]}
-            c={INK}
-            mat="lambert"
-          />
-        )),
+    <g transform={`translate(${x} ${floorY + bounce}) rotate(${spin}) scale(${scale * facing * (1 + duck * 0.22)} ${sy})`}>
+      {/* legs */}
+      <g stroke={INK} strokeWidth={13} strokeLinecap="round">
+        {[-64, 0, 64].map((lx, i) => (
+          <path key={lx} d={`M${lx} -52 L ${lx - 42 + (i % 2 === 0 ? scuttle : -scuttle)} 4`} />
+        ))}
+        {[-64, 0, 64].map((lx, i) => (
+          <path key={`r${lx}`} d={`M${lx} -52 L ${lx + 42 + (i % 2 === 0 ? -scuttle : scuttle)} 4`} />
+        ))}
+      </g>
+      {/* wings */}
+      <ellipse cx={-88} cy={-168} rx={52} ry={104} fill={c.wing} opacity={0.75} {...OUT_THIN} transform="rotate(24 -88 -168)" />
+      <ellipse cx={88} cy={-168} rx={52} ry={104} fill={c.wing} opacity={0.75} {...OUT_THIN} transform="rotate(-24 88 -168)" />
+      {/* body */}
+      <ellipse cx={0} cy={-128} rx={104} ry={128} fill={c.body} {...OUT} />
+      <ellipse cx={0} cy={-96} rx={66} ry={84} fill={c.belly} {...OUT} />
+      <path d="M-62 -128 H62 M-66 -88 H66 M-56 -48 H56" stroke={INK} strokeWidth={6} opacity={0.4} />
+      {/* arms */}
+      <path d="M-92 -168 Q -152 -140 -158 -84" fill="none" stroke={INK} strokeWidth={15} strokeLinecap="round" />
+      {wave ? (
+        <g transform={`rotate(${Math.sin(time * 9 + idx) * 34} 92 -168)`}>
+          <path d="M92 -168 Q 158 -216 166 -282" fill="none" stroke={INK} strokeWidth={15} strokeLinecap="round" />
+          <circle cx={168} cy={-290} r={24} fill={c.body} {...OUT_THIN} />
+        </g>
+      ) : (
+        <path d="M92 -168 Q 152 -140 158 -84" fill="none" stroke={INK} strokeWidth={15} strokeLinecap="round" />
       )}
-      {/* Oval glossy body, tilted upright like the show */}
-      <group position={[0, 0.52, 0]} rotation={[0.32, 0, 0]}>
-        <Sph s={[0.34, 0.46, 0.3]} c={color.body} hi />
-        {/* Shell highlight stripe (gloss) */}
-        <Sph p={[-0.13, 0.16, 0.24]} r={[0, 0, 0.5]} s={[0.07, 0.3, 0.05]} c="#ffffff" mat="basic" opacity={0.55} />
-        <Shine p={[-0.16, 0.34, 0.26]} s={[0.06, 0.04, 0.025]} />
-        {/* Belly */}
-        <Sph p={[0, -0.08, 0.2]} s={[0.24, 0.34, 0.16]} c={color.belly} />
-        {[-0.2, -0.02, 0.16].map((y) => (
-          <Tor key={y} radius={0.23} tube={0.018} r={[Math.PI / 2.15, 0, 0]} p={[0, y, 0.13]} s={[1, 1, 0.75]} c={color.body} mat="basic" opacity={0.65} />
-        ))}
-        {/* Translucent wings */}
-        <Sph p={[-0.3, 0.18, -0.16]} r={[0.2, 0.5, 0.75]} s={[0.1, 0.4, 0.2]} c={color.wing} opacity={0.5} />
-        <Sph p={[0.3, 0.18, -0.16]} r={[0.2, -0.5, -0.75]} s={[0.1, 0.4, 0.2]} c={color.wing} opacity={0.5} />
-      </group>
-      {/* Head */}
-      <group position={[0, 1.02, 0.14]} rotation={[0, 0, wiggle * 0.5]}>
-        <Sph s={[0.3, 0.27, 0.26]} c={color.body} hi />
-        <Sph p={[0, -0.12, 0.16]} s={[0.2, 0.15, 0.13]} c={color.belly} />
-        {/* Big eyes */}
-        {([-1, 1] as const).map((side) => (
-          <group key={side} position={[side * 0.13, 0.08, 0.2]}>
-            <Sph s={[0.105, 0.14, 0.07]} c="#ffffff" />
-            <Sph p={[flip * 0.02, 0.01, 0.055]} s={[0.05, 0.07, 0.035]} c="#181226" mat="basic" />
-            <Sph p={[flip * 0.02 - 0.025, 0.05, 0.085]} s={[0.024, 0.024, 0.015]} c="#ffffff" mat="basic" />
-          </group>
-        ))}
-        {/* Tooth grin */}
-        <Sph p={[0, -0.16, 0.24]} s={[0.15, 0.08, 0.04]} c="#5c1a24" mat="basic" />
-        {[-0.07, 0.07].map((x) => (
-          <Box key={x} p={[x, -0.12, 0.27]} s={[0.11, 0.07, 0.03]} c="#ffffff" mat="basic" />
-        ))}
-        <Sph p={[-0.24, -0.06, 0.18]} s={[0.07, 0.045, 0.03]} c="#ff7fae" mat="basic" opacity={0.65} />
-        <Sph p={[0.24, -0.06, 0.18]} s={[0.07, 0.045, 0.03]} c="#ff7fae" mat="basic" opacity={0.65} />
-        {/* Antennae with gold tips */}
-        {([-1, 1] as const).map((side) => (
-          <group
-            key={side}
-            position={[side * 0.12, 0.24, 0.02]}
-            rotation={[0, 0, side * (-0.35 + wiggle)]}
-          >
-            <Cyl p={[side * 0.08, 0.16, 0]} r={[0, 0, side * -0.45]} s={[0.02, 0.38, 0.02]} c={INK} mat="lambert" />
-            <Cyl p={[side * 0.24, 0.4, 0]} r={[0, 0, side * -1.0]} s={[0.016, 0.3, 0.016]} c={INK} mat="lambert" />
-            <Sph p={[side * 0.38, 0.5, 0]} s={[0.055, 0.055, 0.055]} c={GOLD} emissive="#6b4200" />
-            <Shine p={[side * 0.36, 0.54, 0.045]} s={[0.02, 0.014, 0.01]} />
-          </group>
-        ))}
-      </group>
-      {/* Arms */}
-      <Limb
-        p={[-0.3, 0.72, 0.12]}
-        r={dance || mode === 'wave' || mode === 'ride' ? [0, 0, 2.4 + armWave] : [legSwing * 0.5, 0, 0.7]}
-        len={0.34}
-        radius={0.055}
-        c={color.body}
-        pawC={color.belly}
-        pawScale={[0.075, 0.07, 0.075]}
-      />
-      <Limb
-        p={[0.3, 0.72, 0.12]}
-        r={dance || mode === 'wave' || mode === 'ride' ? [0, 0, -2.4 - armWave] : [-legSwing * 0.5, 0, -0.7]}
-        len={0.34}
-        radius={0.055}
-        c={color.body}
-        pawC={color.belly}
-        pawScale={[0.075, 0.07, 0.075]}
-      />
-    </group>
+      {/* head */}
+      <circle cx={0} cy={-288} r={88} fill={c.body} {...OUT} />
+      <path d={`M-34 -362 Q ${-96 + antenna} -470 ${-128 + antenna * 1.6} -512`} fill="none" stroke={INK} strokeWidth={11} strokeLinecap="round" />
+      <path d={`M34 -362 Q ${96 - antenna} -470 ${128 - antenna * 1.6} -512`} fill="none" stroke={INK} strokeWidth={11} strokeLinecap="round" />
+      <circle cx={-128 + antenna * 1.6} cy={-516} r={17} fill={GOLD_LIGHT} {...OUT_THIN} />
+      <circle cx={128 - antenna * 1.6} cy={-516} r={17} fill={GOLD_LIGHT} {...OUT_THIN} />
+      <ellipse cx={-36} cy={-300} rx={31} ry={40} fill="#ffffff" {...OUT_THIN} />
+      <ellipse cx={36} cy={-300} rx={31} ry={40} fill="#ffffff" {...OUT_THIN} />
+      <circle cx={-30} cy={-292} r={13} fill={INK} />
+      <circle cx={42} cy={-292} r={13} fill={INK} />
+      <circle cx={-35} cy={-298} r={5} fill="#ffffff" />
+      <circle cx={37} cy={-298} r={5} fill="#ffffff" />
+      <path d="M-46 -238 Q 0 -196 46 -238 Q 0 -218 -46 -238 Z" fill="#ffffff" {...OUT_THIN} />
+      <circle cx={-66} cy={-252} r={19} fill={PINK} opacity={0.85} />
+      <circle cx={66} cy={-252} r={19} fill={PINK} opacity={0.85} />
+    </g>
   );
 };
 
-/** Giant teacup the cockroaches ride in (reference montage prop). */
-const Teacup: React.FC<{frame: number}> = ({frame}) => {
-  const rock = Math.sin(frame * 0.16) * 0.07;
-  const bob = Math.abs(Math.sin(frame * 0.16)) * 0.05;
+const Teacup: React.FC<{x: number; floorY: number; time: number; children: React.ReactNode}> = ({
+  x, floorY, time, children,
+}) => {
+  const bob = Math.sin(time * 2.6) * 13;
+  const tilt = Math.sin(time * 2.1) * 5;
   return (
-    <group position={[0, bob, 0]} rotation={[0, Math.sin(frame * 0.05) * 0.2, rock]}>
-      {/* Saucer */}
-      <Cyl p={[0, 0.05, 0]} s={[0.85, 0.09, 0.85]} c="#ff5e8a" mat="lambert" />
-      <Cyl p={[0, 0.11, 0]} s={[0.62, 0.05, 0.62]} c="#ffd6e8" mat="lambert" />
-      {/* Cup body: tapered cylinder via lathe-like stacked rings */}
-      <mesh position={[0, 0.45, 0]}>
-        <cylinderGeometry args={[0.72, 0.45, 0.68, 24, 1, true]} />
-        <meshLambertMaterial color="#12b5a5" side={THREE.DoubleSide} />
-      </mesh>
-      <Cyl p={[0, 0.14, 0]} s={[0.46, 0.06, 0.46]} c="#0d8f83" mat="lambert" />
-      {/* Gold rim + tea surface */}
-      <Tor radius={0.72} tube={0.05} r={[Math.PI / 2, 0, 0]} p={[0, 0.79, 0]} c={GOLD} emissive="#6b4200" />
-      <mesh geometry={geos().circle} position={[0, 0.76, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.68, 0.68, 1]}>
-        <Mat c="#8a4b2a" mat="basic" />
-      </mesh>
-      <Shine p={[-0.3, 0.78, 0.3]} s={[0.22, 0.02, 0.08]} r={[0, 0.6, 0]} opacity={0.5} />
-      {/* Handle */}
-      <Tor radius={0.3} tube={0.07} arc={Math.PI * 1.15} r={[0, 0, -Math.PI * 0.58]} p={[0.82, 0.48, 0]} c="#12b5a5" />
-      {/* Polka dots + shine stripe */}
-      {[-0.45, 0, 0.45].map((x, i) => (
-        <Sph key={x} p={[x, 0.42 + (i % 2) * 0.16, 0.58 - Math.abs(x) * 0.35]} s={[0.09, 0.09, 0.04]} c={i === 1 ? GOLD_LIGHT : '#ffffff'} mat="basic" opacity={0.9} />
-      ))}
-      <Shine p={[-0.42, 0.55, 0.5]} s={[0.07, 0.2, 0.03]} opacity={0.65} />
-      {/* Steam curls */}
-      {[0, 1].map((i) => (
-        <Tor
-          key={i}
-          radius={0.14}
-          tube={0.03}
-          arc={Math.PI * 1.2}
-          p={[-0.25 + i * 0.5, 1.15 + Math.sin(frame * 0.12 + i * 2) * 0.07, 0]}
-          r={[0, 0, frame * 0.05 + i]}
-          c="#ffffff"
-          mat="basic"
-          opacity={0.55}
-        />
-      ))}
-    </group>
+    <g transform={`translate(${x} ${floorY + bob}) rotate(${tilt})`}>
+      {children}
+      <path d="M-168 -150 h336 q-14 168 -120 196 h-96 q-106 -28 -120 -196 Z" fill={TEAL} {...OUT} />
+      <ellipse cx={0} cy={-150} rx={168} ry={34} fill="#8a4b16" {...OUT} />
+      <ellipse cx={0} cy={-156} rx={140} ry={24} fill="#b5651d" />
+      <path d="M168 -118 q104 8 88 82 q-14 66 -104 52" fill="none" stroke={TEAL} strokeWidth={34} />
+      <path d="M168 -118 q104 8 88 82 q-14 66 -104 52" fill="none" stroke={INK} strokeWidth={5} opacity={0.35} />
+      <circle cx={-84} cy={-52} r={26} fill={PINK} {...OUT_THIN} />
+      <circle cx={26} cy={-16} r={26} fill={GOLD_LIGHT} {...OUT_THIN} />
+      <circle cx={96} cy={-70} r={20} fill="#ffffff" {...OUT_THIN} />
+      <ellipse cx={0} cy={62} rx={150} ry={26} fill={PINK} {...OUT} />
+      <path
+        d={`M-60 -212 q${22 * Math.sin(time * 3.2)} -52 0 -96 M44 -212 q${22 * Math.cos(time * 2.8)} -52 0 -96`}
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth={13}
+        strokeLinecap="round"
+        opacity={0.85}
+      />
+    </g>
   );
 };
 
 // ---------------------------------------------------------------------------
-// Partner characters (Mom / Ben / Teacher / Bully / Girl), soft 3D humans
+// Flat partner characters + crowd
 // ---------------------------------------------------------------------------
 
-const PARTNER_STYLE: Record<
-  string,
-  {skin: string; hair: string; top: string; bottom: string; dress?: boolean; bow?: boolean; glasses?: boolean; shades?: boolean; chain?: boolean; bun?: boolean}
-> = {
-  mom: {skin: '#ffd9b3', hair: '#5a3421', top: '#ff5e8a', bottom: '#7b2ff7', dress: true, bow: true, bun: true},
-  ben: {skin: '#ffcf9e', hair: '#2b2118', top: '#12b5a5', bottom: '#2f4bd8', glasses: true},
-  teacher: {skin: '#f2c094', hair: '#3a3a44', top: '#5a3ec8', bottom: '#2a2a3a', glasses: true, bun: true},
-  bully: {skin: '#e8a877', hair: '#17171f', top: '#e8323e', bottom: '#23233a', shades: true, chain: true},
-  girl: {skin: '#ffe0c2', hair: '#8a4b2a', top: '#ffb703', bottom: '#ff5e8a', dress: true, bow: true},
+const PARTNER_STYLE: Record<string, {body: string; hair: string; skin: string}> = {
+  mom: {body: '#ff5d8f', hair: '#5a2d0c', skin: '#ffd9b3'},
+  ben: {body: '#37c94e', hair: '#2b2b3d', skin: '#ffd9b3'},
+  teacher: {body: '#5b2ee5', hair: '#2b2b3d', skin: '#f2c79b'},
+  bully: {body: '#f0303c', hair: '#191932', skin: '#ffd9b3'},
+  girl: {body: '#ffc61a', hair: '#8a4b16', skin: '#ffe3c2'},
 };
 
 const Partner: React.FC<{
-  frame: number;
+  x: number;
+  floorY: number;
   variant: string;
   action: string;
   expression: string;
-  phase?: number;
-}> = ({frame, variant, action, expression, phase = 0}) => {
-  const st = PARTNER_STYLE[variant] ?? PARTNER_STYLE.girl;
-  const f = frame + phase;
-  const scared = expression === 'scared' || action === 'shock';
-  const happy = expression === 'happy' || action === 'laugh' || action === 'cheer' || action === 'wave';
-  const bounce =
-    action === 'cheer' || action === 'laugh' || action === 'wave'
-      ? Math.abs(Math.sin(f * 0.3)) * 0.16
-      : Math.abs(Math.sin(f * 0.12)) * 0.03;
-  let armL: V3 = [0, 0, 0.45 + Math.sin(f * 0.1) * 0.06];
-  let armR: V3 = [0, 0, -0.45 - Math.cos(f * 0.1) * 0.06];
-  if (action === 'cheer' || action === 'wave') {
-    armL = [0, 0, 2.5 + Math.sin(f * 0.3) * 0.2];
-    armR = [0, 0, -2.6 + Math.sin(f * 0.55) * 0.45];
-  } else if (action === 'laugh') {
-    armL = [-0.6, 0, 0.9];
-    armR = [-0.6, 0, -0.9];
-  } else if (scared) {
-    armL = [0, 0, 2.25 + Math.sin(f * 0.8) * 0.4];
-    armR = [0, 0, -2.25 - Math.cos(f * 0.8) * 0.4];
-  } else if (action === 'point') {
-    armR = [-1.35, 0, -0.25];
-  } else if (action === 'hold') {
-    armL = [-1.1, 0, 0.4];
-    armR = [-1.1, 0, -0.4];
-  }
-  const blink = f % 82 < 3;
+  time: number;
+  facing: number;
+}> = ({x, floorY, variant, action, expression, time, facing}) => {
+  const st = PARTNER_STYLE[variant] ?? PARTNER_STYLE.ben;
+  const bounce = action === 'cheer' || action === 'laugh'
+    ? -Math.abs(Math.sin(time * 6.4)) * 54
+    : Math.sin(time * 2.4) * 9;
+  const shake = action === 'laugh' ? Math.sin(time * 17) * 5 : 0;
+  const armL = action === 'cheer' ? 158 : action === 'shock' ? 128 : action === 'hold' ? 72 : 14;
+  const armR = action === 'cheer'
+    ? -158
+    : action === 'shock'
+      ? -128
+      : action === 'point'
+        ? -96
+        : action === 'hold'
+          ? -72
+          : action === 'wave'
+            ? -152 + Math.sin(time * 9) * 26
+            : -14;
+  const scared = expression === 'scared';
+  const dizzy = expression === 'dizzy';
   return (
-    <group position={[0, bounce, 0]} rotation={[action === 'laugh' ? 0.12 : 0, 0, Math.sin(f * 0.08) * 0.03]}>
-      {/* Legs + shoes */}
-      {([-1, 1] as const).map((side) => (
-        <group key={side}>
-          <Limb p={[side * 0.2, 0.72, 0]} r={[0, 0, side * 0.08]} len={0.62} radius={0.13} c={st.dress ? st.skin : st.bottom} />
-          <Sph p={[side * 0.24, 0.09, 0.1]} s={[0.17, 0.1, 0.26]} c={variant === 'bully' ? '#ffffff' : RED} />
-        </group>
-      ))}
-      {/* Body: dress cone or rounded torso */}
-      {st.dress ? (
-        <>
-          <Cone p={[0, 1.02, 0]} s={[0.62, 1.05, 0.5]} c={st.top} mat="lambert" />
-          <Tor radius={0.6} tube={0.05} r={[Math.PI / 2, 0, 0]} p={[0, 0.52, 0]} s={[1, 0.82, 1]} c={GOLD_LIGHT} mat="basic" />
-          <Sph p={[0, 1.42, 0]} s={[0.42, 0.36, 0.34]} c={st.top} />
-        </>
-      ) : (
-        <>
-          <Sph p={[0, 1.14, 0]} s={[0.5, 0.56, 0.4]} c={st.top} hi />
-          <Box p={[0, 0.78, 0]} s={[0.72, 0.3, 0.52]} c={st.bottom} mat="lambert" />
-          <Shine p={[-0.22, 1.38, 0.36]} s={[0.09, 0.16, 0.03]} opacity={0.45} />
-        </>
-      )}
-      {st.chain ? (
-        <Tor radius={0.3} tube={0.045} arc={Math.PI} r={[0.25, 0, Math.PI]} p={[0, 1.52, 0.3]} c={GOLD} emissive="#6b4200" />
+    <g transform={`translate(${x} ${floorY + bounce}) scale(${facing} 1) rotate(${shake})`}>
+      <g transform={`rotate(${Math.sin(time * 2.4) * 4} -46 -150)`}>
+        <rect x={-82} y={-168} width={72} height={150} rx={34} fill="#2b3a8f" {...OUT} />
+        <ellipse cx={-30} cy={-18} rx={66} ry={32} fill={INK} {...OUT} />
+      </g>
+      <g transform={`rotate(${-Math.sin(time * 2.4) * 4} 46 -150)`}>
+        <rect x={10} y={-168} width={72} height={150} rx={34} fill="#2b3a8f" {...OUT} />
+        <ellipse cx={62} cy={-18} rx={66} ry={32} fill={INK} {...OUT} />
+      </g>
+      <path d="M-128 -452 Q 0 -512 128 -452 L 108 -150 Q 0 -112 -108 -150 Z" fill={st.body} {...OUT} />
+      <g transform={`rotate(${armL} -116 -428)`}>
+        <rect x={-150} y={-446} width={66} height={196} rx={32} fill={st.body} {...OUT} />
+        <circle cx={-117} cy={-232} r={38} fill={st.skin} {...OUT} />
+      </g>
+      <g transform={`rotate(${armR} 116 -428)`}>
+        <rect x={84} y={-446} width={66} height={196} rx={32} fill={st.body} {...OUT} />
+        <circle cx={117} cy={-232} r={38} fill={st.skin} {...OUT} />
+      </g>
+      {variant === 'bully' ? (
+        <path d="M-72 -470 Q 0 -388 72 -470" fill="none" stroke={GOLD} strokeWidth={20} />
       ) : null}
-      {/* Arms */}
-      <Limb p={[-0.46, 1.44, 0.04]} r={armL} len={0.52} radius={0.12} c={st.top} pawC={st.skin} pawScale={[0.14, 0.13, 0.14]} />
-      <Limb p={[0.46, 1.44, 0.04]} r={armR} len={0.52} radius={0.12} c={st.top} pawC={st.skin} pawScale={[0.14, 0.13, 0.14]} />
-      {/* Head */}
-      <group position={[0, 2.02, 0]} rotation={[0, 0, Math.sin(f * 0.09) * 0.04]}>
-        <Sph s={[0.47, 0.5, 0.44]} c={st.skin} hi />
-        {/* Hair cap + bun / spikes */}
-        <Sph p={[0, 0.2, -0.1]} s={[0.5, 0.38, 0.46]} c={st.hair} />
-        <Sph p={[0, 0.38, 0.18]} s={[0.44, 0.2, 0.3]} c={st.hair} />
-        {st.bun ? <Sph p={[0, 0.56, -0.18]} s={[0.2, 0.2, 0.2]} c={st.hair} /> : null}
-        {variant === 'bully'
-          ? [-0.25, 0, 0.25].map((x) => (
-              <Cone key={x} p={[x, 0.58, 0]} r={[0, 0, x * -0.9]} s={[0.13, 0.34, 0.13]} c={st.hair} mat="lambert" />
-            ))
-          : null}
-        {st.bow ? (
-          <group position={[0.34, 0.48, 0.22]} rotation={[0, 0, 0.3]}>
-            <Cone r={[0, 0, 1.35]} p={[-0.13, 0, 0]} s={[0.11, 0.24, 0.06]} c={RED} mat="lambert" />
-            <Cone r={[0, 0, -1.35]} p={[0.13, 0, 0]} s={[0.11, 0.24, 0.06]} c={RED} mat="lambert" />
-            <Sph s={[0.08, 0.08, 0.06]} c={GOLD} />
-          </group>
-        ) : null}
-        {/* Eyes */}
-        {st.shades ? (
-          <group position={[0, 0.06, 0.42]}>
-            <Box s={[0.72, 0.2, 0.08]} c="#14141f" mat="lambert" />
-            <Shine p={[-0.18, 0.04, 0.05]} s={[0.14, 0.035, 0.02]} opacity={0.8} />
-            <Shine p={[0.2, 0.04, 0.05]} s={[0.1, 0.03, 0.02]} opacity={0.6} />
-          </group>
-        ) : (
-          ([-1, 1] as const).map((side) => (
-            <group key={side} position={[side * 0.18, 0.05, 0.4]} scale={[1, blink ? 0.12 : 1, 1]}>
-              <Sph s={[0.1, 0.135, 0.06]} c="#ffffff" />
-              <Sph p={[0, 0, 0.045]} s={[0.055, 0.08, 0.035]} c="#241536" mat="basic" />
-              <Sph p={[-0.025, 0.045, 0.075]} s={[0.024, 0.024, 0.015]} c="#ffffff" mat="basic" />
-            </group>
-          ))
-        )}
-        {st.glasses ? (
-          <group position={[0, 0.05, 0.44]}>
-            <Tor radius={0.15} tube={0.022} p={[-0.18, 0, 0]} c={INK} mat="basic" />
-            <Tor radius={0.15} tube={0.022} p={[0.18, 0, 0]} c={INK} mat="basic" />
-            <Box s={[0.14, 0.035, 0.03]} c={INK} mat="basic" />
-          </group>
-        ) : null}
-        {/* Nose, blush, mouth */}
-        <Sph p={[0, -0.1, 0.44]} s={[0.055, 0.07, 0.05]} c="#e8a877" />
-        <Sph p={[-0.32, -0.14, 0.36]} s={[0.1, 0.06, 0.04]} c="#ff7fae" mat="basic" opacity={0.6} />
-        <Sph p={[0.32, -0.14, 0.36]} s={[0.1, 0.06, 0.04]} c="#ff7fae" mat="basic" opacity={0.6} />
-        {scared ? (
-          <Sph p={[0, -0.3, 0.4]} s={[0.09, 0.12, 0.04]} c="#7c1d2e" mat="basic" />
-        ) : (
-          <group position={[0, -0.28, 0.4]}>
-            <Sph s={[0.19, happy ? 0.13 : 0.09, 0.045]} c="#7c1d2e" mat="basic" />
-            <Box p={[0, 0.055, 0.03]} s={[0.3, 0.07, 0.03]} c="#ffffff" mat="basic" />
-            {happy ? <Sph p={[0, -0.07, 0.025]} s={[0.11, 0.05, 0.03]} c="#ff8fab" mat="basic" /> : null}
-          </group>
-        )}
-      </group>
-    </group>
-  );
-};
-
-const CROWD_COLORS = ['#ff5e8a', '#12b5a5', '#ffb703', '#7b2ff7', '#2f7fe8', '#e8323e'];
-const MiniKid: React.FC<{frame: number; i: number}> = ({frame, i}) => {
-  const bounce = Math.abs(Math.sin(frame * 0.28 + i * 1.3)) * 0.18;
-  const c = CROWD_COLORS[i % CROWD_COLORS.length];
-  return (
-    <group position={[0, bounce, 0]} rotation={[0, 0, Math.sin(frame * 0.28 + i) * 0.07]}>
-      <Sph p={[0, 0.62, 0]} s={[0.42, 0.52, 0.34]} c={c} />
-      <Limb p={[-0.4, 0.92, 0]} r={[0, 0, 2.45 + Math.sin(frame * 0.3 + i) * 0.3]} len={0.44} radius={0.1} c={c} pawC="#ffd9b3" pawScale={[0.11, 0.1, 0.11]} />
-      <Limb p={[0.4, 0.92, 0]} r={[0, 0, -2.45 - Math.cos(frame * 0.3 + i) * 0.3]} len={0.44} radius={0.1} c={c} pawC="#ffd9b3" pawScale={[0.11, 0.1, 0.11]} />
-      <Sph p={[0, 1.42, 0]} s={[0.4, 0.42, 0.38]} c="#ffd9b3" />
-      <Sph p={[0, 1.66, -0.08]} s={[0.42, 0.26, 0.4]} c={i % 2 ? '#2b2118' : '#8a4b2a'} />
-      {([-1, 1] as const).map((side) => (
-        <group key={side} position={[side * 0.15, 1.44, 0.34]}>
-          <Sph s={[0.085, 0.11, 0.05]} c="#ffffff" />
-          <Sph p={[0, 0, 0.04]} s={[0.045, 0.065, 0.03]} c="#241536" mat="basic" />
-          <Sph p={[-0.02, 0.04, 0.065]} s={[0.02, 0.02, 0.012]} c="#ffffff" mat="basic" />
-        </group>
-      ))}
-      <Sph p={[0, 1.2, 0.34]} s={[0.15, 0.1, 0.04]} c="#7c1d2e" mat="basic" />
-      <Box p={[0, 1.26, 0.37]} s={[0.24, 0.06, 0.025]} c="#ffffff" mat="basic" />
-    </group>
-  );
-};
-
-// ---------------------------------------------------------------------------
-// Set dressing helpers + 8 locations (purple/gold cinematic palette)
-// ---------------------------------------------------------------------------
-
-const Backdrop: React.FC<{top: string; mid: string; bottom: string}> = ({top, mid, bottom}) => {
-  const tex = useMemo(() => gradientTexture(top, mid, bottom), [top, mid, bottom]);
-  return <PlaneMesh p={[0, 3.4, -4.6]} s={[18, 10.5, 1]} map={tex} />;
-};
-
-const Ground: React.FC<{c: string; accent?: string}> = ({c, accent}) => (
-  <group>
-    <Box p={[0, -0.16, -0.6]} s={[18, 0.32, 9]} c={c} />
-    {accent ? <Box p={[0, 0.012, 1.55]} s={[18, 0.03, 0.5]} c={accent} /> : null}
-    {/* Soft stage pool of light under the action */}
-    <Glow p={[0, 1.5, -2.2]} s={7.5} c="#ffe9b8" opacity={0.16} />
-  </group>
-);
-
-const CloudPuff: React.FC<{p: V3; s?: number; c?: string}> = ({p, s = 1, c = '#ffffff'}) => (
-  <group position={p} scale={[s, s, s]}>
-    <Sph s={[0.62, 0.36, 0.3]} c={c} mat="basic" />
-    <Sph p={[-0.45, -0.08, 0]} s={[0.42, 0.28, 0.26]} c={c} mat="basic" />
-    <Sph p={[0.45, -0.06, 0]} s={[0.46, 0.3, 0.26]} c={c} mat="basic" />
-    <Sph p={[0.05, 0.2, 0]} s={[0.4, 0.3, 0.26]} c={c} mat="basic" />
-  </group>
-);
-
-const SunBall: React.FC<{frame: number; p?: V3}> = ({frame, p = [3.1, 4.6, -4.2]}) => (
-  <group position={p}>
-    <Glow p={[0, 0, -0.1]} s={3.4} c="#ffd93b" opacity={0.55} />
-    <group rotation={[0, 0, frame * 0.008]}>
-      {Array.from({length: 8}, (_, i) => (
-        <Cone
-          key={i}
-          p={[Math.cos((i / 8) * Math.PI * 2) * 0.85, Math.sin((i / 8) * Math.PI * 2) * 0.85, -0.05]}
-          r={[0, 0, (i / 8) * Math.PI * 2 - Math.PI / 2]}
-          s={[0.14, 0.5, 0.08]}
-          c="#ffb703"
-        />
-      ))}
-    </group>
-    <Sph s={[0.58, 0.58, 0.3]} c="#ffd93b" mat="basic" hi />
-    <Sph p={[-0.18, 0.08, 0.27]} s={[0.06, 0.09, 0.04]} c={INK} mat="basic" />
-    <Sph p={[0.18, 0.08, 0.27]} s={[0.06, 0.09, 0.04]} c={INK} mat="basic" />
-    <Tor radius={0.2} tube={0.035} arc={Math.PI * 0.8} r={[0, 0, Math.PI * 1.1]} p={[0, -0.05, 0.28]} c={INK} mat="basic" />
-    <Sph p={[-0.34, -0.08, 0.24]} s={[0.1, 0.06, 0.04]} c="#ff7fae" mat="basic" opacity={0.8} />
-    <Sph p={[0.34, -0.08, 0.24]} s={[0.1, 0.06, 0.04]} c="#ff7fae" mat="basic" opacity={0.8} />
-  </group>
-);
-
-const RainbowArcs: React.FC<{p: V3; r?: number}> = ({p, r = 4.6}) => (
-  <group position={p}>
-    {['#ff595e', '#ff924c', '#ffca3a', '#8ac926', '#1982c4', '#7b2ff7'].map((c, i) => (
-      <Tor
-        key={c}
-        radius={r - i * 0.34}
-        tube={0.17}
-        arc={Math.PI}
-        c={c}
-        mat="basic"
-        opacity={0.88}
-      />
-    ))}
-  </group>
-);
-
-const LollipopTree: React.FC<{p: V3; s?: number; c?: string; frame: number; phase?: number}> = ({
-  p,
-  s = 1,
-  c = '#2fbf71',
-  frame,
-  phase = 0,
-}) => (
-  <group position={p} scale={[s, s, s]} rotation={[0, 0, Math.sin(frame * 0.05 + phase) * 0.025]}>
-    <Cyl p={[0, 0.8, 0]} s={[0.16, 1.6, 0.16]} c="#7a4a2b" />
-    <Sph p={[0, 2.15, 0]} s={[0.95, 0.95, 0.8]} c={c} mat="basic" hi />
-    <Sph p={[-0.62, 1.75, 0.15]} s={[0.55, 0.55, 0.45]} c={c} mat="basic" />
-    <Sph p={[0.62, 1.8, 0.1]} s={[0.58, 0.58, 0.45]} c={c} mat="basic" />
-    <Sph p={[-0.3, 2.5, 0.55]} s={[0.34, 0.24, 0.16]} c="#ffffff" mat="basic" opacity={0.35} />
-    {[-0.4, 0.25, 0.55].map((x, i) => (
-      <Sph key={x} p={[x, 2.0 + (i % 2) * 0.45, 0.72]} s={[0.11, 0.11, 0.08]} c={i === 1 ? GOLD : RED} mat="basic" />
-    ))}
-  </group>
-);
-
-const House: React.FC<{p: V3; wall: string; roof: string; s?: number}> = ({p, wall, roof, s = 1}) => (
-  <group position={p} scale={[s, s, s]}>
-    <Box p={[0, 1.05, 0]} s={[1.9, 2.1, 1.2]} c={wall} />
-    <Cone p={[0, 2.62, 0]} r={[0, Math.PI / 4, 0]} s={[1.65, 1.15, 1.65]} c={roof} />
-    <Box p={[0, 0.62, 0.63]} s={[0.55, 1.24, 0.08]} c="#5a3421" />
-    <Sph p={[0.17, 0.62, 0.7]} s={[0.05, 0.05, 0.04]} c={GOLD} mat="basic" />
-    {[-0.58, 0.58].map((x) => (
-      <group key={x} position={[x, 1.45, 0.62]}>
-        <Box s={[0.52, 0.62, 0.07]} c="#fff3b0" mat="lambert" emissive="#8a6a1a" />
-        <Box s={[0.56, 0.07, 0.09]} c="#ffffff" />
-        <Box s={[0.07, 0.66, 0.09]} c="#ffffff" />
-      </group>
-    ))}
-    <Glow p={[0, 1.5, 0.9]} s={2.2} c="#ffdf8a" opacity={0.22} />
-  </group>
-);
-
-const StringLights: React.FC<{frame: number; y?: number; z?: number; span?: number}> = ({
-  frame,
-  y = 4.35,
-  z = -2.6,
-  span = 7.6,
-}) => (
-  <group>
-    {Array.from({length: 13}, (_, i) => {
-      const x = -span / 2 + (i / 12) * span;
-      const sag = Math.sin((i / 12) * Math.PI) * -0.42;
-      const tw = 0.65 + Math.sin(frame * 0.16 + i * 1.4) * 0.35;
-      const c = ['#ffd93b', '#ff5e8a', '#12b5a5', '#5aa7ff'][i % 4];
-      return (
-        <group key={i} position={[x, y + sag, z]}>
-          <Cyl p={[0, 0.12, 0]} s={[0.018, 0.24, 0.018]} c={INK} />
-          <Sph s={[0.11 * tw + 0.04, 0.13 * tw + 0.04, 0.11]} c={c} mat="basic" />
-          {i % 3 === 0 ? <Glow p={[0, 0, 0.12]} s={0.85} c={c} opacity={0.4 * tw} /> : null}
-        </group>
-      );
-    })}
-  </group>
-);
-
-const Bunting: React.FC<{y?: number; z?: number}> = ({y = 4.7, z = -3.1}) => (
-  <group>
-    {Array.from({length: 11}, (_, i) => {
-      const x = -3.6 + i * 0.72;
-      const sag = Math.sin((i / 10) * Math.PI) * -0.35;
-      return (
-        <mesh
-          key={i}
-          geometry={geos().triangle}
-          position={[x, y + sag, z]}
-          scale={[0.58, 0.72, 1]}
-        >
-          <Mat c={['#ff595e', '#ffca3a', '#12b5a5', '#ff5e8a', '#5aa7ff'][i % 5]} mat="basic" side={THREE.DoubleSide} />
-        </mesh>
-      );
-    })}
-  </group>
-);
-
-const Balloon: React.FC<{frame: number; p: V3; c: string; phase?: number}> = ({frame, p, c, phase = 0}) => (
-  <group position={[p[0] + Math.sin(frame * 0.06 + phase) * 0.14, p[1] + Math.sin(frame * 0.09 + phase) * 0.16, p[2]]}>
-    <Sph s={[0.42, 0.52, 0.42]} c={c} hi />
-    <Shine p={[-0.15, 0.2, 0.36]} s={[0.09, 0.16, 0.04]} opacity={0.75} />
-    <Cone p={[0, -0.56, 0]} r={[Math.PI, 0, 0]} s={[0.09, 0.14, 0.09]} c={c} mat="lambert" />
-    <Cyl p={[0.05, -1.15, 0]} r={[0, 0, 0.08]} s={[0.014, 1.1, 0.014]} c="#ffffff" mat="basic" opacity={0.8} />
-  </group>
-);
-
-const CheeseWedge: React.FC<{p: V3; s?: number; r?: V3}> = ({p, s = 1, r = [0, 0.5, 0]}) => (
-  <group position={p} rotation={r} scale={[s, s, s]}>
-    <mesh rotation={[Math.PI / 2, 0, 0]}>
-      <cylinderGeometry args={[0.62, 0.62, 0.34, 20, 1, false, 0, Math.PI * 0.62]} />
-      <meshLambertMaterial color="#ffca3a" emissive="#5c3d00" />
-    </mesh>
-    {[
-      [-0.18, 0.12, 0.19],
-      [0.16, -0.05, 0.19],
-      [0.02, 0.3, 0.19],
-    ].map((pos, i) => (
-      <Sph key={i} p={pos as V3} s={[0.09, 0.09, 0.035]} c="#e09f00" mat="basic" />
-    ))}
-    <Shine p={[-0.28, 0.34, 0.16]} s={[0.14, 0.05, 0.03]} opacity={0.7} />
-  </group>
-);
-
-const BananaPeel: React.FC<{p: V3}> = ({p}) => (
-  <group position={p}>
-    {[0, 1, 2, 3].map((i) => {
-      const a = (i / 4) * Math.PI * 2 + 0.4;
-      return (
-        <Cone
-          key={i}
-          p={[Math.cos(a) * 0.26, 0.1, Math.sin(a) * 0.26]}
-          r={[Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25]}
-          s={[0.13, 0.52, 0.06]}
-          c="#ffd93b"
-          mat="lambert"
-        />
-      );
-    })}
-    <Cyl p={[0, 0.16, 0]} s={[0.06, 0.24, 0.06]} c="#8ac926" mat="lambert" />
-  </group>
-);
-
-const LampPost: React.FC<{p: V3}> = ({p}) => (
-  <group position={p}>
-    <Cyl p={[0, 1.5, 0]} s={[0.07, 3, 0.07]} c="#3a2a6e" />
-    <Sph p={[0, 3.18, 0]} s={[0.26, 0.3, 0.26]} c="#fff3b0" mat="lambert" emissive="#9a7414" />
-    <Cone p={[0, 3.52, 0]} s={[0.4, 0.32, 0.4]} c={PURPLE_DEEP} />
-    <Glow p={[0, 3.18, 0.25]} s={1.9} c="#ffdf8a" opacity={0.5} />
-  </group>
-);
-
-const Flowers: React.FC<{count?: number; z?: number}> = ({count = 22, z = 0.9}) => (
-  <group>
-    {Array.from({length: count}, (_, i) => {
-      const x = -4.3 + ((i * 0.83) % 8.6);
-      const zz = z + ((i * 37) % 10) * 0.13 - 0.4;
-      const c = ['#ff5e8a', '#ffd93b', '#ff924c', '#c77dff'][i % 4];
-      return (
-        <group key={i} position={[x, 0, zz]}>
-          <Cyl p={[0, 0.14, 0]} s={[0.025, 0.28, 0.025]} c="#2fbf71" />
-          <Sph p={[0, 0.34, 0]} s={[0.11, 0.11, 0.08]} c={c} mat="basic" />
-          <Sph p={[0, 0.36, 0.06]} s={[0.05, 0.05, 0.04]} c="#fff3b0" mat="basic" />
-        </group>
-      );
-    })}
-  </group>
-);
-
-const Stars: React.FC<{frame: number; count?: number}> = ({frame, count = 26}) => (
-  <group>
-    {Array.from({length: count}, (_, i) => {
-      const x = -5.2 + ((i * 1.37) % 10.4);
-      const y = 3.1 + ((i * 0.71) % 3.4);
-      const tw = 0.5 + Math.sin(frame * 0.14 + i * 2.2) * 0.5;
-      return (
-        <StarMesh
-          key={i}
-          p={[x, y, -4.3]}
-          r={[0, 0, frame * 0.02 + i]}
-          s={[0.07 + tw * 0.07, 0.07 + tw * 0.07, 1]}
-          c={i % 3 === 0 ? GOLD_LIGHT : '#ffffff'}
-          opacity={0.45 + tw * 0.55}
-        />
-      );
-    })}
-  </group>
-);
-
-const LocationSet: React.FC<{location: string; frame: number}> = ({location, frame}) => {
-  switch (location) {
-    case 'bedroom':
-      return (
-        <group>
-          <Backdrop top="#5a2ea6" mid="#9a4fd8" bottom="#ff9ec7" />
-          <Ground c="#6d3bbf" accent="#ffca3a" />
-          {/* Moon window */}
-          <group position={[-3.1, 3.7, -4.35]}>
-            <Box s={[1.7, 2.1, 0.12]} c="#1d2a6e" />
-            <Sph p={[0.3, 0.45, 0.1]} s={[0.34, 0.34, 0.08]} c="#fff3b0" mat="basic" />
-            <Sph p={[0.46, 0.55, 0.12]} s={[0.3, 0.3, 0.08]} c="#1d2a6e" mat="basic" />
-            {[[-0.55, 0.7], [-0.35, 0.15], [-0.6, -0.45], [0.15, -0.65]].map(([x, y], i) => (
-              <StarMesh key={i} p={[x, y, 0.1]} r={[0, 0, frame * 0.04 + i]} s={[0.09, 0.09, 1]} c="#fff3b0" opacity={0.9} />
-            ))}
-            <Box s={[1.82, 0.14, 0.16]} c="#ffffff" />
-            <Box p={[0, 1.08, 0]} s={[1.82, 0.14, 0.16]} c="#ffffff" />
-            <Box p={[0, -1.08, 0]} s={[1.82, 0.14, 0.16]} c="#ffffff" />
-            <Box p={[-0.88, 0, 0]} s={[0.14, 2.24, 0.16]} c="#ffffff" />
-            <Box p={[0.88, 0, 0]} s={[0.14, 2.24, 0.16]} c="#ffffff" />
-          </group>
-          {/* Wardrobe with ajar door */}
-          <group position={[3.05, 0, -3.2]}>
-            <Box p={[0, 1.85, 0]} s={[1.9, 3.7, 0.85]} c="#8a4b2a" />
-            <Box p={[-0.47, 1.85, 0.46]} s={[0.86, 3.45, 0.08]} c="#a85f36" />
-            <group position={[0.92, 1.85, 0.46]} rotation={[0, -0.55 - Math.sin(frame * 0.06) * 0.08, 0]}>
-              <Box p={[-0.43, 0, 0]} s={[0.86, 3.45, 0.08]} c="#a85f36" />
-              <Sph p={[-0.78, 0, 0.09]} s={[0.06, 0.06, 0.05]} c={GOLD} mat="basic" />
-            </group>
-            <Box p={[0, 3.82, 0]} s={[2.05, 0.24, 0.95]} c={GOLD} />
-          </group>
-          {/* Bed */}
-          <group position={[-3.0, 0, -1.7]} rotation={[0, 0.25, 0]}>
-            <Box p={[0, 0.42, 0]} s={[2.5, 0.5, 1.35]} c="#5a3421" />
-            <Box p={[0, 0.78, 0]} s={[2.4, 0.34, 1.28]} c="#ffffff" />
-            <Box p={[0.35, 0.92, 0]} s={[1.65, 0.24, 1.32]} c="#ff5e8a" />
-            <Sph p={[-0.85, 0.98, 0]} s={[0.42, 0.17, 0.5]} c="#fff1d4" mat="basic" />
-            <Box p={[-1.3, 0.95, 0]} s={[0.18, 1.7, 1.35]} c="#7a4a2b" />
-          </group>
-          {/* Rug + toy blocks + lamp */}
-          <mesh geometry={geos().circle} position={[0, 0.03, 0.55]} rotation={[-Math.PI / 2, 0, 0]} scale={[2.5, 1.25, 1]}>
-            <Mat c="#ff8fab" mat="basic" />
-          </mesh>
-          <mesh geometry={geos().circle} position={[0, 0.045, 0.55]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.9, 0.92, 1]}>
-            <Mat c="#ffd6e8" mat="basic" />
-          </mesh>
-          {[
-            [-2.2, '#e8323e'],
-            [-1.85, '#12b5a5'],
-            [-2.02, '#ffb703'],
-          ].map(([x, c], i) => (
-            <Box key={i} p={[x as number, 0.2 + (i === 2 ? 0.38 : 0), 0.95]} r={[0, i * 0.5, 0]} s={[0.38, 0.38, 0.38]} c={c as string} mat="lambert" />
-          ))}
-          <group position={[2.35, 0, -1.5]}>
-            <Cyl p={[0, 0.75, 0]} s={[0.05, 1.5, 0.05]} c={INK} />
-            <Cone p={[0, 1.72, 0]} s={[0.42, 0.55, 0.42]} c="#ffd93b" mat="lambert" emissive="#7a5600" />
-            <Glow p={[0, 1.66, 0.3]} s={2.1} c="#ffdf8a" opacity={0.5} />
-          </group>
-          <StringLights frame={frame} y={5.0} z={-3.6} />
-        </group>
-      );
-    case 'kitchen': {
-      const doorSwing = 0.55 + Math.sin(frame * 0.09) * 0.38;
-      return (
-        <group>
-          <Backdrop top="#0d7a8a" mid="#12b5a5" bottom="#b8f1e4" />
-          <Ground c="#5a3ec8" accent="#ffd93b" />
-          {/* Cabinets + counter */}
-          <group position={[-2.9, 0, -3.35]}>
-            <Box p={[0, 1.0, 0]} s={[2.7, 2.0, 0.9]} c="#ff8fab" />
-            <Box p={[0, 2.08, 0]} s={[2.85, 0.18, 1.0]} c="#ffffff" />
-            {[-0.85, 0, 0.85].map((x) => (
-              <Box key={x} p={[x, 1.05, 0.48]} s={[0.72, 1.7, 0.06]} c="#ff6f9c" />
-            ))}
-            <Box p={[0, 3.85, 0]} s={[2.7, 1.15, 0.75]} c="#ff8fab" />
-            {[-0.85, 0, 0.85].map((x) => (
-              <Box key={x} p={[x, 3.85, 0.4]} s={[0.72, 0.95, 0.06]} c="#ff6f9c" />
-            ))}
-            {/* Cupcakes on counter */}
-            {[-0.8, -0.25, 0.35].map((x, i) => (
-              <group key={x} position={[x, 2.18, 0.25]}>
-                <Cone r={[Math.PI, 0, 0]} s={[0.17, 0.26, 0.17]} c="#e8a877" mat="lambert" />
-                <Sph p={[0, 0.17, 0]} s={[0.18, 0.13, 0.18]} c={['#ff5e8a', '#ffffff', '#7b2ff7'][i]} />
-                <Sph p={[0, 0.32, 0]} s={[0.06, 0.06, 0.06]} c={RED} mat="basic" />
-              </group>
-            ))}
-          </group>
-          {/* Fridge with swinging door + food inside */}
-          <group position={[3.05, 0, -3.15]}>
-            <Box p={[0, 1.95, 0]} s={[1.75, 3.9, 1.05]} c="#dff6ff" />
-            <Box p={[0, 1.95, 0.34]} s={[1.5, 3.6, 0.4]} c="#bfeaff" />
-            {[1.05, 1.95, 2.85].map((y) => (
-              <Box key={y} p={[0, y, 0.52]} s={[1.42, 0.07, 0.3]} c="#ffffff" />
-            ))}
-            <CheeseWedge p={[-0.35, 2.35, 0.55]} s={0.72} r={[0, 0.3, 0]} />
-            <Sph p={[0.42, 3.18, 0.55]} s={[0.2, 0.2, 0.18]} c={RED} />
-            <Sph p={[0.45, 1.38, 0.55]} s={[0.18, 0.24, 0.18]} c="#ff924c" />
-            <Cyl p={[-0.45, 1.42, 0.55]} s={[0.14, 0.5, 0.14]} c="#ffffff" mat="lambert" />
-            <group position={[0.88, 1.95, 0.55]} rotation={[0, -doorSwing, 0]}>
-              <Box p={[-0.85, 0, 0]} s={[1.7, 3.85, 0.12]} c="#aee6ff" mat="lambert" />
-              <Box p={[-1.58, 0.5, 0.12]} s={[0.09, 1.1, 0.09]} c="#5a7a9e" />
-              <Sph p={[-0.45, 1.15, 0.1]} s={[0.17, 0.17, 0.05]} c="#ff5e8a" mat="basic" />
-              <StarMesh p={[-1.15, 0.45, 0.1]} s={[0.2, 0.2, 1]} c={GOLD} />
-              <Shine p={[-1.25, 1.45, 0.08]} s={[0.12, 0.55, 0.03]} opacity={0.55} />
-            </group>
-            <Glow p={[0, 2.2, 0.9]} s={3.2} c="#bfeaff" opacity={0.3} />
-          </group>
-          {/* Window + clock */}
-          <group position={[0.15, 4.15, -4.35]}>
-            <Box s={[2.0, 1.55, 0.12]} c="#bfeaff" />
-            <group position={[0.55, 0.32, 0.15]} scale={[0.42, 0.42, 0.42]}>
-              <SunBall frame={frame} p={[0, 0, 0]} />
-            </group>
-            <Box s={[2.12, 0.13, 0.16]} c="#ffffff" />
-            <Box p={[0, 0.82, 0]} s={[2.12, 0.13, 0.16]} c="#ffffff" />
-            <Box p={[0, -0.82, 0]} s={[2.12, 0.13, 0.16]} c="#ffffff" />
-            <Box p={[-1.02, 0, 0]} s={[0.13, 1.72, 0.16]} c="#ffffff" />
-            <Box p={[1.02, 0, 0]} s={[0.13, 1.72, 0.16]} c="#ffffff" />
-          </group>
-          <group position={[-3.6, 4.7, -4.3]}>
-            <Cyl r={[Math.PI / 2, 0, 0]} s={[0.48, 0.1, 0.48]} c="#ffffff" mat="lambert" />
-            <Tor radius={0.48} tube={0.06} c={RED} mat="basic" />
-            <Box p={[0, 0.14, 0.08]} r={[0, 0, frame * 0.02]} s={[0.05, 0.34, 0.03]} c={INK} mat="basic" />
-            <Box p={[0.12, 0, 0.08]} r={[0, 0, -1.2]} s={[0.05, 0.26, 0.03]} c={INK} mat="basic" />
-          </group>
-          <Bunting y={5.35} z={-3.7} />
-        </group>
-      );
-    }
-    case 'classroom': {
-      const boardTex = textTexture('पलक\nझपकाओ!', '#ffffff', '#14532d');
-      return (
-        <group>
-          <Backdrop top="#3a2a8e" mid="#6d5bd8" bottom="#c9b8ff" />
-          <Ground c="#4a3a8e" accent="#ffca3a" />
-          {/* Blackboard */}
-          <group position={[0, 3.85, -4.35]}>
-            <Box s={[5.4, 2.5, 0.14]} c="#8a4b2a" />
-            <PlaneMesh p={[0, 0, 0.09]} s={[5.05, 2.18, 1]} map={boardTex} />
-            <Box p={[0, -1.38, 0.15]} s={[5.0, 0.12, 0.3]} c="#a85f36" />
-            <Box p={[-1.8, -1.28, 0.28]} s={[0.42, 0.09, 0.12]} c="#ffffff" />
-          </group>
-          {/* Teacher desk + apple */}
-          <group position={[2.75, 0, -2.5]}>
-            <Box p={[0, 0.72, 0]} s={[1.9, 1.15, 0.95]} c="#a85f36" />
-            <Box p={[0, 1.38, 0]} s={[2.05, 0.16, 1.05]} c="#c97a45" />
-            <Sph p={[-0.55, 1.62, 0.15]} s={[0.17, 0.17, 0.17]} c={RED} />
-            <Cyl p={[-0.55, 1.82, 0.15]} r={[0, 0, 0.3]} s={[0.025, 0.16, 0.025]} c="#5a3421" />
-            <Box p={[0.45, 1.55, 0]} r={[0, 0.4, 0]} s={[0.62, 0.14, 0.45]} c="#2f7fe8" mat="lambert" />
-            <Box p={[0.45, 1.68, 0]} r={[0, 0.15, 0]} s={[0.55, 0.12, 0.4]} c="#e8323e" mat="lambert" />
-          </group>
-          {/* Student desks */}
-          {[-3.3, -1.9, 3.5].map((x, i) => (
-            <group key={x} position={[x, 0, -1.15 - (i % 2) * 0.7]} rotation={[0, i === 2 ? -0.2 : 0.18, 0]}>
-              <Box p={[0, 0.68, 0]} s={[1.15, 0.14, 0.75]} c="#ffb703" />
-              <Box p={[-0.45, 0.32, 0]} s={[0.14, 0.64, 0.6]} c="#8a4b2a" />
-              <Box p={[0.45, 0.32, 0]} s={[0.14, 0.64, 0.6]} c="#8a4b2a" />
-              <Box p={[0, 0.82, 0]} r={[0, i * 0.4, 0]} s={[0.5, 0.09, 0.36]} c={['#ff5e8a', '#12b5a5', '#7b2ff7'][i]} mat="lambert" />
-            </group>
-          ))}
-          {/* Windows */}
-          {[-4.1, 4.1].map((x) => (
-            <group key={x} position={[x, 4.1, -4.35]}>
-              <Box s={[1.25, 1.9, 0.12]} c="#bfeaff" />
-              <Box s={[1.36, 0.12, 0.16]} c="#ffffff" />
-              <Box p={[0, 0.98, 0]} s={[1.36, 0.12, 0.16]} c="#ffffff" />
-              <Box p={[0, -0.98, 0]} s={[1.36, 0.12, 0.16]} c="#ffffff" />
-            </group>
-          ))}
-          <Bunting y={5.6} z={-3.8} />
-          <StringLights frame={frame} y={5.15} z={-3.4} />
-        </group>
-      );
-    }
-    case 'basketball':
-      return (
-        <group>
-          <Backdrop top="#160a38" mid="#3a1c8e" bottom="#7b2ff7" />
-          <Stars frame={frame} />
-          <Ground c="#8a4b2a" accent="#ffffff" />
-          {/* Court lines */}
-          <Tor radius={1.5} tube={0.045} r={[Math.PI / 2, 0, 0]} p={[0, 0.04, 0.3]} s={[1, 0.62, 1]} c="#ffffff" mat="basic" opacity={0.9} />
-          <Box p={[0, 0.03, -1.9]} s={[9, 0.03, 0.14]} c="#ffffff" opacity={0.85} />
-          {/* Hoop */}
-          <group position={[2.9, 0, -3.3]}>
-            <Cyl p={[0, 2.1, 0]} s={[0.11, 4.2, 0.11]} c="#3a3a5e" />
-            <Box p={[-0.55, 4.15, 0.25]} s={[1.5, 1.05, 0.1]} c="#ffffff" mat="lambert" opacity={0.92} />
-            <Box p={[-0.55, 4.15, 0.32]} s={[0.72, 0.55, 0.05]} c="#ff924c" mat="basic" />
-            <Tor radius={0.34} tube={0.045} r={[Math.PI / 2, 0, 0]} p={[-0.55, 3.72, 0.62]} c="#e8323e" mat="lambert" />
-            <mesh position={[-0.55, 3.38, 0.62]}>
-              <coneGeometry args={[0.32, 0.62, 10, 3, true]} />
-              <meshBasicMaterial color="#ffffff" wireframe transparent opacity={0.75} />
-            </mesh>
-            <Glow p={[-0.55, 4.0, 0.7]} s={2.4} c="#ffdf8a" opacity={0.35} />
-          </group>
-          {/* Floodlights */}
-          {[-3.9, 4.3].map((x) => (
-            <group key={x} position={[x, 0, -3.6]}>
-              <Cyl p={[0, 2.4, 0]} s={[0.08, 4.8, 0.08]} c="#2a2a44" />
-              <Box p={[0, 4.95, 0.15]} s={[0.95, 0.55, 0.18]} c="#2a2a44" />
-              {[-0.28, 0, 0.28].map((dx) => (
-                <Sph key={dx} p={[dx, 4.95, 0.28]} s={[0.13, 0.13, 0.08]} c="#fff3b0" mat="basic" />
-              ))}
-              <Glow p={[0, 4.9, 0.5]} s={3.0} c="#ffe9b8" opacity={0.55} />
-            </group>
-          ))}
-          {/* Ball */}
-          <group position={[-2.75, 0.42 + Math.abs(Math.sin(frame * 0.22)) * 0.35, -0.9]} rotation={[frame * 0.05, 0, frame * 0.03]}>
-            <Sph s={[0.42, 0.42, 0.42]} c="#ff7b1c" hi />
-            <Tor radius={0.42} tube={0.025} c="#3a2410" mat="basic" />
-            <Tor radius={0.42} tube={0.025} r={[Math.PI / 2, 0, 0]} c="#3a2410" mat="basic" />
-            <Shine p={[-0.16, 0.2, 0.36]} s={[0.09, 0.06, 0.03]} opacity={0.7} />
-          </group>
-          <BlobShadow p={[-2.75, 0.04, -0.9]} s={[1.0, 0.55]} opacity={0.3} />
-          <StringLights frame={frame} y={5.5} z={-3.9} />
-        </group>
-      );
-    case 'park':
-      return (
-        <group>
-          <Backdrop top="#2a6fd8" mid="#5aa7ff" bottom="#c9f2ff" />
-          <RainbowArcs p={[0, 0.4, -4.35]} r={5.0} />
-          <SunBall frame={frame} />
-          <CloudPuff p={[-3.2 + Math.sin(frame * 0.02) * 0.4, 5.0, -4.2]} s={1.15} />
-          <CloudPuff p={[1.8 + Math.cos(frame * 0.017) * 0.4, 5.6, -4.25]} s={0.9} c="#ffe3f2" />
-          <Ground c="#2fbf71" accent="#ffe9b8" />
-          <Box p={[0, 0.025, 0.7]} s={[2.4, 0.05, 5.2]} c="#ffe3b3" />
-          <LollipopTree p={[-3.7, 0, -2.7]} s={1.25} frame={frame} />
-          <LollipopTree p={[3.8, 0, -2.9]} s={1.1} c="#12b5a5" frame={frame} phase={2} />
-          <LollipopTree p={[-4.6, 0, -1.2]} s={0.85} c="#ff8fab" frame={frame} phase={4} />
-          {/* Bench */}
-          <group position={[3.15, 0, -1.35]} rotation={[0, -0.3, 0]}>
-            <Box p={[0, 0.55, 0]} s={[1.9, 0.14, 0.55]} c="#a85f36" />
-            <Box p={[0, 1.05, -0.28]} s={[1.9, 0.55, 0.12]} c="#a85f36" />
-            <Box p={[-0.8, 0.26, 0]} s={[0.14, 0.52, 0.5]} c="#3a3a5e" />
-            <Box p={[0.8, 0.26, 0]} s={[0.14, 0.52, 0.5]} c="#3a3a5e" />
-          </group>
-          <Balloon frame={frame} p={[-3.15, 3.3, -2.2]} c="#ff5e8a" />
-          <Balloon frame={frame} p={[3.45, 3.75, -2.4]} c="#ffb703" phase={2.4} />
-          <Balloon frame={frame} p={[-4.15, 2.6, -1.6]} c="#7b2ff7" phase={4.1} />
-          <Flowers />
-          <Bunting y={5.15} z={-3.5} />
-        </group>
-      );
-    case 'rooftop':
-      return (
-        <group>
-          <Backdrop top="#2a1160" mid="#7b2ff7" bottom="#ff924c" />
-          <Stars frame={frame} count={20} />
-          <Sph p={[-3.6, 5.15, -4.3]} s={[0.5, 0.5, 0.16]} c="#fff3b0" mat="basic" />
-          <Sph p={[-3.38, 5.3, -4.22]} s={[0.44, 0.44, 0.16]} c="#3a1c8e" mat="basic" />
-          {/* Skyline */}
-          {[
-            [-4.4, 2.6, '#241536'],
-            [-3.1, 3.6, '#2e1a52'],
-            [-1.7, 2.2, '#241536'],
-            [1.9, 3.1, '#2e1a52'],
-            [3.3, 2.4, '#241536'],
-            [4.5, 3.9, '#2e1a52'],
-          ].map(([x, h, c], i) => (
-            <group key={i} position={[x as number, 0, -4.15]}>
-              <Box p={[0, (h as number) / 2, 0]} s={[1.15, h as number, 0.5]} c={c as string} />
-              {Array.from({length: 6}, (_, w) => (
-                <Box
-                  key={w}
-                  p={[-0.3 + (w % 2) * 0.6, 0.55 + Math.floor(w / 2) * 0.75, 0.28]}
-                  s={[0.24, 0.34, 0.05]}
-                  c={(w + i) % 3 === 0 ? '#5a4a7a' : '#ffd93b'}
-                  mat="basic"
-                  opacity={0.95}
-                />
-              ))}
-            </group>
-          ))}
-          <Ground c="#4a3a7e" accent="#ffca3a" />
-          {/* Parapet */}
-          <Box p={[0, 0.42, 2.15]} s={[11, 0.85, 0.4]} c="#6d4fc2" />
-          <Box p={[0, 0.9, 2.15]} s={[11, 0.14, 0.52]} c={GOLD} />
-          {/* Water tank + antenna */}
-          <group position={[-3.55, 0, -2.5]}>
-            <Cyl p={[0, 1.7, 0]} s={[0.85, 1.7, 0.85]} c="#c97a45" />
-            <Cone p={[0, 2.95, 0]} s={[1.0, 0.85, 1.0]} c="#8a4b2a" />
-            {[-0.55, 0.55].map((x) => (
-              <Box key={x} p={[x, 0.45, 0]} s={[0.16, 0.9, 0.16]} c="#3a3a5e" />
-            ))}
-          </group>
-          <group position={[3.8, 0, -2.7]}>
-            <Cyl p={[0, 1.9, 0]} s={[0.045, 3.8, 0.045]} c="#cfd6e4" />
-            {[2.7, 3.25, 3.8].map((y, i) => (
-              <Box key={y} p={[0, y, 0]} s={[1.15 - i * 0.28, 0.05, 0.05]} c="#cfd6e4" />
-            ))}
-            <Sph p={[0, 3.95, 0]} s={[0.11, 0.11, 0.11]} c={RED} mat="basic" opacity={0.55 + Math.sin(frame * 0.25) * 0.45} />
-            <Glow p={[0, 3.95, 0.2]} s={0.9} c={RED} opacity={0.45} />
-          </group>
-          <StringLights frame={frame} y={4.55} z={-2.2} span={8.4} />
-          <Balloon frame={frame} p={[2.7, 3.1, -1.9]} c="#ff5e8a" phase={1.2} />
-        </group>
-      );
-    case 'cinema': {
-      const screenTex = textTexture('OGGY', GOLD_LIGHT, '#3a1c8e');
-      return (
-        <group>
-          <Backdrop top="#160a38" mid="#2a1160" bottom="#4a1c7e" />
-          <Ground c="#2e1a52" accent={GOLD} />
-          {/* Screen */}
-          <group position={[0, 4.05, -4.35]}>
-            <Box s={[6.3, 3.3, 0.16]} c={INK} />
-            <PlaneMesh p={[0, 0, 0.1]} s={[5.95, 2.98, 1]} map={screenTex} />
-            <Glow p={[0, 0, 0.45]} s={6.5} c="#8a6fff" opacity={0.3} />
-            <StarMesh p={[-2.2, 0.95, 0.16]} r={[0, 0, frame * 0.05]} s={[0.34, 0.34, 1]} />
-            <StarMesh p={[2.25, -0.85, 0.16]} r={[0, 0, -frame * 0.04]} s={[0.28, 0.28, 1]} c="#ff5e8a" />
-          </group>
-          {/* Curtains */}
-          {([-1, 1] as const).map((side) => (
-            <group key={side} position={[side * 3.85, 0, -3.9]}>
-              {[0, 1, 2].map((i) => (
-                <Cyl
-                  key={i}
-                  p={[side * i * 0.42, 2.9, -i * 0.12]}
-                  s={[0.34, 5.8, 0.3]}
-                  c={i % 2 ? '#b81f2e' : RED}
-                />
-              ))}
-              <Tor radius={0.62} tube={0.07} r={[Math.PI / 2.4, 0, 0]} p={[side * 0.4, 1.55, 0.25]} c={GOLD} emissive="#6b4200" />
-            </group>
-          ))}
-          <Box p={[0, 6.05, -3.9]} s={[9.6, 0.75, 0.5]} c={RED} />
-          <Box p={[0, 5.62, -3.85]} s={[9.6, 0.14, 0.55]} c={GOLD} />
-          {/* Marquee bulbs */}
-          {Array.from({length: 15}, (_, i) => {
-            const x = -4.2 + i * 0.6;
-            const on = Math.sin(frame * 0.35 + i * 1.1) > 0;
-            return (
-              <Sph
-                key={i}
-                p={[x, 6.05, -3.6]}
-                s={[0.11, 0.11, 0.08]}
-                c={on ? GOLD_LIGHT : '#8a6a1a'}
-                mat="basic"
-              />
-            );
-          })}
-          {/* Seat rows at frame edges (keep centre clear) */}
-          {([-1, 1] as const).map((side) =>
-            [0, 1].map((row) => (
-              <group key={`${side}-${row}`} position={[side * (3.15 + row * 0.35), 0, 0.7 + row * 1.05]} rotation={[0, side * -0.22, 0]}>
-                <Box p={[0, 0.52, 0]} s={[1.35, 0.34, 0.95]} c="#c22438" mat="lambert" />
-                <Box p={[0, 1.12, -0.42]} r={[-0.16, 0, 0]} s={[1.35, 1.15, 0.3]} c={RED} mat="lambert" />
-                <Shine p={[-0.35, 1.45, -0.24]} s={[0.3, 0.07, 0.03]} opacity={0.5} />
-              </group>
-            )),
-          )}
-          {/* Popcorn bucket */}
-          <group position={[-2.55, 0, 0.85]} rotation={[0, 0.4, 0]}>
-            <mesh position={[0, 0.42, 0]}>
-              <cylinderGeometry args={[0.42, 0.3, 0.84, 18, 1, true]} />
-              <meshLambertMaterial color="#ffffff" side={THREE.DoubleSide} />
-            </mesh>
-            {[-0.24, 0, 0.24].map((x) => (
-              <Box key={x} p={[x, 0.42, 0.36 - Math.abs(x) * 0.5]} s={[0.15, 0.8, 0.05]} c={RED} />
-            ))}
-            {[
-              [-0.2, 0.92, 0.05],
-              [0.05, 1.0, -0.08],
-              [0.26, 0.9, 0.1],
-              [-0.02, 0.94, 0.22],
-            ].map((pos, i) => (
-              <Sph key={i} p={pos as V3} s={[0.17, 0.15, 0.17]} c="#fff3d6" />
-            ))}
-          </group>
-          <StringLights frame={frame} y={5.35} z={-2.9} />
-        </group>
-      );
-    }
-    case 'street':
-    default:
-      return (
-        <group>
-          <Backdrop top="#2a4fd8" mid="#5aa7ff" bottom="#c9f2ff" />
-          <RainbowArcs p={[-0.6, 0.3, -4.4]} r={5.3} />
-          <SunBall frame={frame} />
-          <CloudPuff p={[-3.4 + Math.sin(frame * 0.02) * 0.4, 5.15, -4.2]} s={1.1} />
-          <CloudPuff p={[1.4 + Math.cos(frame * 0.016) * 0.4, 5.75, -4.25]} s={0.85} c="#ffe3f2" />
-          <House p={[-3.55, 0, -3.55]} wall="#ffd6e8" roof="#7b2ff7" s={1.12} />
-          <House p={[3.65, 0, -3.65]} wall="#fff1d4" roof={RED} s={1.05} />
-          <House p={[0.15, 0, -4.15]} wall="#c9f2ff" roof="#12b5a5" s={0.82} />
-          <Ground c="#3a3a7e" accent={GOLD_LIGHT} />
-          {/* Sidewalk + road dashes */}
-          <Box p={[0, 0.06, -1.55]} s={[13, 0.12, 1.7]} c="#b8c4e8" />
-          {Array.from({length: 7}, (_, i) => (
-            <Box key={i} p={[-4.5 + i * 1.5, 0.03, 1.15]} s={[0.85, 0.04, 0.2]} c="#ffffff" opacity={0.9} />
-          ))}
-          <LollipopTree p={[-4.55, 0, -2.1]} s={0.95} frame={frame} phase={1} />
-          <LollipopTree p={[4.65, 0, -2.2]} s={0.9} c="#ff8fab" frame={frame} phase={3} />
-          <LampPost p={[-2.85, 0, -2.35]} />
-          <LampPost p={[2.95, 0, -2.45]} />
-          <Balloon frame={frame} p={[-3.5, 3.55, -2.3]} c="#12b5a5" phase={0.7} />
-          <Balloon frame={frame} p={[3.75, 3.95, -2.5]} c="#ff5e8a" phase={2.9} />
-          <Flowers count={14} z={-0.75} />
-          <Bunting y={5.3} z={-3.4} />
-          <StringLights frame={frame} y={4.8} z={-3.0} />
-        </group>
-      );
-  }
-};
-
-// ---------------------------------------------------------------------------
-// Opening title card: giant gold 3D "OGGY" on deep purple patterned bg
-// ---------------------------------------------------------------------------
-
-function goldTextTexture() {
-  return cachedTexture('gold-subtitle', () =>
-    makeTexture(1024, 256, (ctx) => {
-      ctx.clearRect(0, 0, 1024, 256);
-      ctx.font = "900 118px 'Noto Sans Devanagari', 'Arial Black', sans-serif";
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 22;
-      ctx.strokeStyle = '#2a1160';
-      ctx.strokeText('और कॉकरोच!', 512, 132);
-      const g = ctx.createLinearGradient(0, 30, 0, 226);
-      g.addColorStop(0, '#ffe98a');
-      g.addColorStop(0.55, '#f6b81f');
-      g.addColorStop(1, '#e07b00');
-      ctx.fillStyle = g;
-      ctx.fillText('और कॉकरोच!', 512, 132);
-    }),
-  );
-}
-
-const LetterShape: React.FC<{kind: 'O' | 'G' | 'Y'; c: string; emissive?: string}> = ({
-  kind,
-  c,
-  emissive,
-}) => {
-  if (kind === 'O') {
-    return <Tor radius={0.47} tube={0.215} c={c} emissive={emissive} />;
-  }
-  if (kind === 'G') {
-    return (
-      <group>
-        <Tor radius={0.47} tube={0.215} arc={Math.PI * 1.54} r={[0, 0, 0.72]} c={c} emissive={emissive} />
-        <Box p={[0.3, -0.04, 0]} s={[0.58, 0.21, 0.4]} c={c} mat="lambert" emissive={emissive} />
-        <Box p={[0.52, -0.3, 0]} s={[0.21, 0.58, 0.4]} c={c} mat="lambert" emissive={emissive} />
-      </group>
-    );
-  }
-  return (
-    <group>
-      <Box p={[-0.29, 0.34, 0]} r={[0, 0, 0.62]} s={[0.36, 1.0, 0.42]} c={c} mat="lambert" emissive={emissive} />
-      <Box p={[0.29, 0.34, 0]} r={[0, 0, -0.62]} s={[0.36, 1.0, 0.42]} c={c} mat="lambert" emissive={emissive} />
-      <Box p={[0, -0.4, 0]} s={[0.36, 0.9, 0.42]} c={c} mat="lambert" emissive={emissive} />
-      <Sph p={[0, 0.02, 0]} s={[0.24, 0.24, 0.22]} c={c} emissive={emissive} />
-    </group>
-  );
-};
-
-const GoldLetter: React.FC<{
-  kind: 'O' | 'G' | 'Y';
-  p: V3;
-  frame: number;
-  fps: number;
-  delay: number;
-}> = ({kind, p, frame, fps, delay}) => {
-  const pop = spring({
-    frame: Math.max(0, frame - delay),
-    fps,
-    config: {damping: 8, stiffness: 170, mass: 0.9},
-  });
-  const bob = Math.sin(frame * 0.14 + delay) * 0.07;
-  const scale = 1.18 * (0.2 + 0.8 * pop);
-  return (
-    <group
-      position={[p[0], p[1] + bob, p[2]]}
-      rotation={[0, Math.sin(frame * 0.07 + delay) * 0.13, Math.sin(frame * 0.11 + delay) * 0.04]}
-      scale={[scale, scale, scale]}
-    >
-      {/* Extruded purple shadow layer */}
-      <group position={[0.09, -0.1, -0.2]} scale={[1.05, 1.05, 1]}>
-        <LetterShape kind={kind} c="#1d0a45" />
-      </group>
-      {/* Chunky metallic gold body */}
-      <LetterShape kind={kind} c={GOLD} emissive="#7a4a00" />
-      {/* Front bevel highlight */}
-      <group position={[0, 0, 0.17]} scale={[0.92, 0.92, 0.5]}>
-        <LetterShape kind={kind} c={GOLD_LIGHT} emissive="#8a5c00" />
-      </group>
-      {/* White shine stripe sweeping the face */}
-      <Box
-        p={[-0.28 + Math.sin(frame * 0.09 + delay) * 0.18, 0.18, 0.34]}
-        r={[0, 0, -0.55]}
-        s={[0.13, 0.95, 0.03]}
-        c="#ffffff"
-        mat="basic"
-        opacity={0.5}
-      />
-      <Shine p={[-0.34, 0.48, 0.36]} s={[0.11, 0.06, 0.03]} />
-    </group>
-  );
-};
-
-const TitleScene: React.FC<{frame: number; fps: number}> = ({frame, fps}) => {
-  const subtitleTex = useMemo(goldTextTexture, []);
-  const catPop = spring({frame: Math.max(0, frame - 6), fps, config: {damping: 9, stiffness: 160, mass: 0.8}});
-  const cupPop = spring({frame: Math.max(0, frame - 14), fps, config: {damping: 9, stiffness: 160, mass: 0.8}});
-  return (
-    <group>
-      <Backdrop top="#1d0a45" mid="#3a1c8e" bottom="#6d1c9e" />
-      {/* Patterned motif: offset rows of blue / lavender dots + stars */}
-      {Array.from({length: 7}, (_, row) =>
-        Array.from({length: 9}, (_, col) => {
-          const x = -5.2 + col * 1.3 + (row % 2) * 0.65;
-          const y = 0.7 + row * 0.95;
-          const tw = 0.6 + Math.sin(frame * 0.12 + row * 1.7 + col) * 0.4;
-          return (row + col) % 4 === 0 ? (
-            <StarMesh
-              key={`${row}-${col}`}
-              p={[x, y, -4.45]}
-              r={[0, 0, frame * 0.03 + col]}
-              s={[0.13 * tw + 0.05, 0.13 * tw + 0.05, 1]}
-              c={GOLD_LIGHT}
-              opacity={0.75}
-            />
-          ) : (
-            <mesh
-              key={`${row}-${col}`}
-              geometry={geos().circle}
-              position={[x, y, -4.45]}
-              scale={[0.14, 0.14, 1]}
-            >
-              <Mat c={(row + col) % 2 ? '#2f7fe8' : '#9a6fe0'} mat="basic" opacity={0.5} />
-            </mesh>
-          );
-        }),
-      )}
-      <Ground c="#2a1160" accent={GOLD} />
-      <Tor radius={2.35} tube={0.06} r={[Math.PI / 2, 0, 0]} p={[0, 0.05, 0.45]} s={[1, 0.55, 1]} c={GOLD} emissive="#6b4200" />
-      <Glow p={[0, 3.3, -1.6]} s={8.5} c="#f6b81f" opacity={0.3} />
-
-      {/* Giant gold OGGY */}
-      <GoldLetter kind="O" p={[-2.12, 3.42, -0.7]} frame={frame} fps={fps} delay={2} />
-      <GoldLetter kind="G" p={[-0.72, 3.42, -0.7]} frame={frame} fps={fps} delay={7} />
-      <GoldLetter kind="G" p={[0.72, 3.42, -0.7]} frame={frame} fps={fps} delay={12} />
-      <GoldLetter kind="Y" p={[2.12, 3.42, -0.7]} frame={frame} fps={fps} delay={17} />
-      <PlaneMesh p={[0.55, 2.02, -0.75]} s={[3.1, 0.78, 1]} map={subtitleTex} opacity={0.99} />
-
-      {/* Cat waving beside the letters */}
-      <BlobShadow p={[-1.3, 0.04, 0.6]} s={[1.9, 0.95]} />
-      <group position={[-1.3, 0.02, 0.55]} scale={[0.98 * catPop, 0.98 * catPop, 0.98 * catPop]}>
-        <CatHero frame={frame} action="wave" expression="happy" />
-      </group>
-
-      {/* Cockroaches popping around the letters */}
-      <group position={[-2.15, 4.32 + Math.abs(Math.sin(frame * 0.3)) * 0.14, -0.25]} scale={[0.6, 0.6, 0.6]}>
-        <Cockroach frame={frame} color={ROACH_COLORS[0]} phase={0.6} mode="dance" flip={1} />
-      </group>
-      <group position={[2.2, 4.38 + Math.abs(Math.cos(frame * 0.28)) * 0.14, -0.25]} scale={[0.6, 0.6, 0.6]}>
-        <Cockroach frame={frame} color={ROACH_COLORS[1]} phase={2.3} mode="wave" flip={-1} />
-      </group>
-      {/* Third roach riding the teacup */}
-      <BlobShadow p={[1.6, 0.04, 0.75]} s={[1.9, 0.95]} />
-      <group position={[1.6, 0.02, 0.7]} scale={[1.08 * cupPop, 1.08 * cupPop, 1.08 * cupPop]}>
-        <Teacup frame={frame} />
-        <group position={[0, 0.55, 0]} scale={[0.68, 0.68, 0.68]}>
-          <Cockroach frame={frame} color={ROACH_COLORS[2]} phase={4.1} mode="ride" flip={-1} />
-        </group>
-      </group>
-
-      <StringLights frame={frame} y={5.65} z={-3.2} span={8.6} />
-      <Sparkles frame={frame} />
-    </group>
-  );
-};
-
-// ---------------------------------------------------------------------------
-// Effects
-// ---------------------------------------------------------------------------
-
-const Sparkles: React.FC<{frame: number}> = ({frame}) => (
-  <group>
-    {Array.from({length: 8}, (_, i) => {
-      const x = -3.6 + ((i * 1.13) % 7.2);
-      const y = 1.1 + ((i * 0.83) % 3.6) + Math.sin(frame * 0.07 + i * 2) * 0.16;
-      const tw = 0.55 + Math.sin(frame * 0.16 + i * 1.7) * 0.45;
-      return (
-        <StarMesh
-          key={i}
-          p={[x, y, -1.4 + (i % 3) * 0.5]}
-          r={[0, 0, frame * 0.045 + i]}
-          s={[0.1 + tw * 0.11, 0.1 + tw * 0.11, 1]}
-          c={i % 3 === 0 ? '#ff9ec7' : '#fff3b0'}
-          opacity={0.5 + tw * 0.5}
-        />
-      );
-    })}
-  </group>
-);
-
-const Petals: React.FC<{frame: number}> = ({frame}) => (
-  <group>
-    {Array.from({length: 14}, (_, i) => {
-      const fall = (((frame * 0.006 + i * 0.173) % 1) + 1) % 1;
-      const x = -4.2 + ((i * 0.71) % 8.4) + Math.sin(frame * 0.05 + i * 2.1) * 0.35;
-      const y = 5.4 - fall * 5.2;
-      return (
-        <Sph
-          key={i}
-          p={[x, y, 0.9 + (i % 3) * 0.35]}
-          r={[frame * 0.06 + i, frame * 0.04, i]}
-          s={[0.13, 0.08, 0.03]}
-          c={i % 3 === 0 ? '#ffd6f2' : PINK}
-          mat="basic"
-          opacity={0.92}
-        />
-      );
-    })}
-  </group>
-);
-
-const Confetti: React.FC<{secondsSince: number}> = ({secondsSince}) => {
-  if (secondsSince > 2.4) {
-    return null;
-  }
-  return (
-    <group>
-      {Array.from({length: 34}, (_, i) => {
-        const x = -3.9 + ((i * 0.53) % 7.8) + Math.sin(secondsSince * 3 + i) * 0.18;
-        const y = 5.6 - secondsSince * (1.5 + (i % 5) * 0.22) - (i % 4) * 0.3;
-        if (y < 0.15) {
-          return null;
-        }
-        return (
-          <Box
-            key={i}
-            p={[x, y, 0.6 + (i % 4) * 0.3]}
-            r={[secondsSince * 4 + i, secondsSince * 3, i]}
-            s={[0.16, 0.09, 0.02]}
-            c={['#ff595e', '#ffca3a', '#12b5a5', '#ff5e8a', '#5aa7ff'][i % 5]}
-            mat="basic"
-            opacity={0.95}
-          />
-        );
-      })}
-    </group>
-  );
-};
-
-const TeleportFx: React.FC<{x: number; z: number; secondsSince: number; frame: number}> = ({
-  x,
-  z,
-  secondsSince,
-  frame,
-}) => {
-  if (secondsSince > 0.75) {
-    return null;
-  }
-  const p = secondsSince / 0.75;
-  return (
-    <group position={[x, 0, z]}>
-      <Tor
-        radius={0.45 + p * 1.35}
-        tube={0.07 * (1 - p) + 0.02}
-        r={[Math.PI / 2, 0, 0]}
-        p={[0, 0.12 + p * 0.5, 0]}
-        c="#ffd93b"
-        mat="basic"
-        opacity={1 - p}
-      />
-      <Tor
-        radius={0.3 + p * 0.9}
-        tube={0.05}
-        p={[0, 1.35, 0.25]}
-        c="#ff9ec7"
-        mat="basic"
-        opacity={(1 - p) * 0.9}
-      />
-      <Glow p={[0, 1.35, 0.45]} s={2.6 * (1 - p) + 0.6} c="#ffe98a" opacity={(1 - p) * 0.65} />
-      {Array.from({length: 6}, (_, i) => {
-        const a = (i / 6) * Math.PI * 2 + frame * 0.06;
-        const r = 0.55 + p * 1.05;
-        return (
-          <HeartMesh
-            key={i}
-            p={[Math.cos(a) * r, 1.15 + Math.sin(a) * 0.75 + p * 0.65, 0.5]}
-            r={[0, 0, Math.sin(frame * 0.2 + i) * 0.3]}
-            s={[0.17 * (1 - p * 0.4), 0.17 * (1 - p * 0.4), 1]}
-            c={i % 2 ? '#ff5e8a' : PINK}
-            opacity={1 - p}
-          />
-        );
-      })}
-      {Array.from({length: 5}, (_, i) => {
-        const a = (i / 5) * Math.PI * 2 - frame * 0.08;
-        return (
-          <StarMesh
-            key={i}
-            p={[Math.cos(a) * (0.5 + p), 2.15 + Math.sin(a) * 0.4, 0.5]}
-            r={[0, 0, frame * 0.15 + i]}
-            s={[0.15, 0.15, 1]}
-            opacity={1 - p}
-          />
-        );
-      })}
-    </group>
-  );
-};
-
-const ImpactStars: React.FC<{x: number; z: number; frame: number; amount: number}> = ({
-  x,
-  z,
-  frame,
-  amount,
-}) => {
-  if (amount <= 0) {
-    return null;
-  }
-  return (
-    <group position={[x, 2.85, z + 0.35]}>
-      {Array.from({length: 5}, (_, i) => {
-        const a = frame * 0.16 + (i / 5) * Math.PI * 2;
-        return (
-          <StarMesh
-            key={i}
-            p={[Math.cos(a) * 0.72, Math.sin(a) * 0.24, Math.sin(a) * 0.2]}
-            r={[0, 0, frame * 0.2 + i]}
-            s={[0.17, 0.17, 1]}
-            c={i % 2 ? GOLD : '#fff3b0'}
-            opacity={amount}
-          />
-        );
-      })}
-    </group>
-  );
-};
-
-const MotionLines: React.FC<{x: number; z: number; frame: number; dir: number}> = ({
-  x,
-  z,
-  frame,
-  dir,
-}) => (
-  <group position={[x - dir * 0.95, 0, z + 0.15]}>
-    {[0.55, 1.05, 1.55, 2.0].map((y, i) => {
-      const slide = ((frame * 0.09 + i * 0.27) % 1) * 0.85;
-      return (
-        <Box
-          key={y}
-          p={[-dir * slide, y, 0]}
-          s={[0.72 - slide * 0.35, 0.055, 0.03]}
-          c="#ffffff"
-          mat="basic"
-          opacity={0.75 - slide * 0.6}
-        />
-      );
-    })}
-  </group>
-);
-
-// ---------------------------------------------------------------------------
-// Camera rig: shot cuts ~2.6s, cinematic push-in, teleport punch-zoom
-// ---------------------------------------------------------------------------
-
-const SHOT_PATTERNS: Record<string, string[]> = {
-  wide: ['wide', 'medium', 'close', 'medium'],
-  medium: ['medium', 'close', 'medium', 'wide'],
-  close: ['close', 'medium', 'close', 'medium'],
-  push: ['wide', 'medium', 'close', 'close'],
-};
-
-const OggyCamera: React.FC<{
-  frame: number;
-  fps: number;
-  beat: OggyBeat;
-  secondsIntoBeat: number;
-  heroX: number;
-  heroZ: number;
-  focusX: number;
-  twoShot: boolean;
-  secondsSinceTeleport: number | null;
-  title: boolean;
-}> = ({frame, fps, beat, secondsIntoBeat, heroZ, focusX, twoShot, secondsSinceTeleport, title}) => {
-  const camera = useThree((state) => state.camera);
-  const gl = useThree((state) => state.gl);
-  useLayoutEffect(() => {
-    gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.24;
-    gl.shadowMap.enabled = false;
-    if (title) {
-      const p = clamp01(frame / (fps * 2.5));
-      camera.position.set(
-        Math.sin(frame * 0.03) * 0.22,
-        lerp(2.75, 2.3, easeInOut(p)),
-        lerp(8.6, 7.15, easeInOut(p)),
-      );
-      camera.lookAt(0, 2.12, -0.3);
-    } else {
-      const shotLength = 2.6;
-      const shotIndex = Math.floor(secondsIntoBeat / shotLength);
-      const shotProgress = clamp01((secondsIntoBeat - shotIndex * shotLength) / shotLength);
-      const pattern = SHOT_PATTERNS[beat.camera] ?? SHOT_PATTERNS.medium;
-      const shot = pattern[shotIndex % pattern.length];
-      const pushIn = lerp(1.06, 0.93, shotProgress);
-      const angleX = [-0.6, 0.48, -0.28, 0.7][shotIndex % 4];
-      // Hero ~2.55 units with ears, FOV 42: medium ~58% frame, close ~82%.
-      let distance = twoShot ? 7.3 : 5.6;
-      let camY = 1.85;
-      let lookY = 1.42;
-      if (shot === 'close') {
-        distance = twoShot ? 6.1 : 4.05;
-        camY = 1.95;
-        lookY = 1.58;
-      } else if (shot === 'wide') {
-        distance = twoShot ? 9.1 : 8.3;
-        camY = 2.35;
-        lookY = 1.32;
-      }
-      if (beat.id === 'basketball' && shot !== 'wide') {
-        camY = 1.15;
-        lookY = 1.9;
-      }
-      if (beat.id === 'rooftop_edge' && shot === 'close') {
-        camY = 1.25;
-        lookY = 1.65;
-      }
-      if (
-        secondsSinceTeleport !== null &&
-        secondsSinceTeleport >= 0 &&
-        secondsSinceTeleport < 0.45
-      ) {
-        const pt = secondsSinceTeleport;
-        distance *=
-          pt < 0.18 ? lerp(1.1, 0.92, pt / 0.18) : lerp(0.92, 1, (pt - 0.18) / 0.27);
-      }
-      const clampedFocus = Math.max(-1.3, Math.min(1.3, focusX));
-      const driftX = Math.sin(frame * 0.02) * 0.025;
-      const musicBounce = Math.abs(Math.sin((frame / 24) * Math.PI * 2)) * 0.035;
-      const driftY = Math.cos(frame * 0.016) * 0.018 + musicBounce;
-      camera.position.set(
-        clampedFocus * 0.72 + angleX + driftX,
-        camY + driftY,
-        heroZ + distance * pushIn,
-      );
-      camera.lookAt(clampedFocus * 0.92 + driftX * 0.5, lookY + driftY * 0.5, heroZ - 0.4);
-    }
-    const perspective = camera as THREE.PerspectiveCamera;
-    perspective.fov = 42;
-    camera.updateProjectionMatrix();
-  }, [camera, gl, frame, fps, beat, secondsIntoBeat, heroZ, focusX, twoShot, secondsSinceTeleport, title]);
-  return null;
-};
-
-const LOCATION_BG: Record<string, string> = {
-  street: '#2a4fd8',
-  bedroom: '#5a2ea6',
-  kitchen: '#0d7a8a',
-  classroom: '#3a2a8e',
-  basketball: '#160a38',
-  park: '#2a6fd8',
-  rooftop: '#2a1160',
-  cinema: '#160a38',
-};
-
-// ---------------------------------------------------------------------------
-// Main Oggy scene
-// ---------------------------------------------------------------------------
-
-const OggyScene: React.FC<Props & {title: boolean}> = ({
-  frame,
-  fps,
-  beat,
-  progress,
-  secondsIntoBeat,
-  title,
-}) => {
-  const beatDuration = Math.max(0.001, beat.end - beat.start);
-  const teleportTime =
-    beat.teleportAt !== null ? beat.start + beat.teleportAt * beatDuration : null;
-  const teleportFrame = teleportTime !== null ? Math.round(teleportTime * fps) : null;
-  const framesSinceTeleport = teleportFrame !== null ? frame - teleportFrame : null;
-  const teleported = framesSinceTeleport !== null && framesSinceTeleport >= 0;
-  const secondsSinceTeleport =
-    teleported && framesSinceTeleport !== null ? framesSinceTeleport / fps : null;
-
-  // Hero placement (mirrors Roblox logic, incl. z).
-  let heroX: number;
-  let heroZ: number;
-  if (beat.teleportAt !== null) {
-    const target = teleported ? beat.hussTo : beat.hussFrom;
-    heroX = target[0];
-    heroZ = target[1];
-  } else if (beat.hussAction === 'walk' && Math.abs(beat.hussTo[0] - beat.hussFrom[0]) < 0.05) {
-    heroX = lerp(-1.7, 1.7, progress); // chase across the frame
-    heroZ = beat.hussFrom[1];
-  } else {
-    heroX = lerp(beat.hussFrom[0], beat.hussTo[0], easeInOut(progress));
-    heroZ = lerp(beat.hussFrom[1], beat.hussTo[1], easeInOut(progress));
-  }
-
-  const showOther = beat.otherVariant !== null && beat.otherAction !== 'missing';
-  const holding = beat.otherAction === 'hold' || beat.hussAction === 'hold';
-  const isEnding = beat.id === 'ending_loop';
-  let otherX = beat.otherSide === 0 ? 0 : beat.otherSide * (holding ? 1.5 : 1.65);
-  const otherZ = beat.otherSide === 0 ? -1.5 : -0.55;
-  let otherAction = beat.otherAction;
-  let otherExpression = beat.otherExpression;
-  if (showOther && beat.otherSide !== 0 && !isEnding) {
-    heroX =
-      beat.otherSide > 0
-        ? Math.min(heroX, otherX - 1.7)
-        : Math.max(heroX, otherX + 1.7);
-  }
-
-  let heroVisible = true;
-  let endingFocus: number | null = null;
-  if (isEnding) {
-    otherX = -1.1;
-    if (!teleported) {
-      heroX = 0.85;
-      heroZ = 0;
-      endingFocus = -0.1;
-    } else if (progress > 0.9) {
-      heroX = 1.75;
-      heroZ = 0.1;
-      otherAction = 'laugh';
-      otherExpression = 'happy';
-      endingFocus = 0.25;
-    } else {
-      heroVisible = false;
-      endingFocus = -0.75;
-      const sincePop = secondsSinceTeleport ?? 0;
-      otherAction = sincePop < 1.1 ? 'shock' : 'laugh';
-      otherExpression = sincePop < 1.1 ? 'scared' : 'happy';
-    }
-  }
-
-  // Action emphasis like the Roblox mode.
-  const shotIndex = Math.floor(secondsIntoBeat / 2.6);
-  let heroAction = beat.hussAction;
-  if (beat.hussExpression === 'happy' && (heroAction === 'idle' || heroAction === 'point')) {
-    heroAction = 'cheer';
-  } else if (heroAction === 'idle') {
-    if (isEnding && progress > 0.45) {
-      heroAction = 'cheer';
-    } else if (shotIndex === 1) {
-      heroAction = 'point';
-    } else if (shotIndex === 2) {
-      heroAction = 'laugh';
-    } else if (shotIndex === 3) {
-      heroAction = 'cheer';
-    }
-  }
-
-  // Teleport pop + spin + blink-sync.
-  let heroScale = 1;
-  if (teleported && framesSinceTeleport !== null && framesSinceTeleport < fps) {
-    const pop = spring({
-      frame: framesSinceTeleport,
-      fps,
-      config: {damping: 9, stiffness: 180, mass: 0.8},
-    });
-    heroScale = 0.45 + 0.55 * pop;
-  }
-  const spinY =
-    secondsSinceTeleport !== null && secondsSinceTeleport < 0.4
-      ? easeInOut(secondsSinceTeleport / 0.4) * Math.PI * 2
-      : 0;
-  const forceBlink =
-    teleportFrame !== null && frame < teleportFrame && frame >= teleportFrame - 3;
-  const lookSide = beat.otherVariant ? beat.otherSide : 0;
-  const heroRotY = (beat.otherVariant ? beat.otherSide * 0.18 : 0) + spinY;
-
-  // Slapstick impact flatten + dizzy on wardrobe / fridge arrivals.
-  const impactBeat = beat.id === 'wardrobe' || beat.id === 'fridge';
-  let flattened = 0;
-  let dizzy = beat.hussExpression === 'dizzy';
-  if (impactBeat && secondsSinceTeleport !== null) {
-    if (secondsSinceTeleport < 0.32) {
-      flattened = Math.sin((secondsSinceTeleport / 0.32) * Math.PI);
-    } else if (secondsSinceTeleport < 1.25) {
-      dizzy = true;
-    }
-  }
-  const starAmount =
-    impactBeat && secondsSinceTeleport !== null && secondsSinceTeleport < 1.25
-      ? 1 - secondsSinceTeleport / 1.25
-      : 0;
-
-  // Banana-peel slip on street / park walks and runs.
-  const slipZone = beat.location === 'street' || beat.location === 'park';
-  const slipPhase = Math.sin(frame * 0.075);
-  const slip =
-    slipZone && (heroAction === 'walk' || heroAction === 'run') && slipPhase > 0.86
-      ? (slipPhase - 0.86) / 0.14
-      : 0;
-  const chase = heroAction === 'run' || beat.id === 'sneeze_chain' || slip > 0;
-  const moveDir = beat.hussTo[0] >= beat.hussFrom[0] ? 1 : -1;
-  const happyBeat =
-    beat.hussExpression === 'happy' || heroAction === 'cheer' || heroAction === 'laugh';
-
-  // Cockroach placement.
-  const roachPop =
-    secondsIntoBeat < 0.4
-      ? 0.5 +
-        0.5 *
-          spring({
-            frame: Math.round(secondsIntoBeat * fps),
-            fps,
-            config: {damping: 10, stiffness: 200, mass: 0.7},
-          })
-      : 1;
-  const stackSide = showOther && beat.otherSide < 0 ? 1 : -1;
-  const hideBeat =
-    beat.id === 'wardrobe' || beat.id === 'teachers_desk' || beat.location === 'rooftop';
-  // Teacup ride on street / park orbit beats (reference montage prop).
-  const teacupRide = slipZone && !happyBeat && !hideBeat && !isEnding && beat.id !== 'sneeze_chain';
-  const teacupX = clampX(heroX + stackSide * 2.05);
-  const roaches = ROACH_COLORS.map((color, i) => {
-    let rx: number;
-    let ry = 0.02;
-    let rz = 0.55;
-    let mode: RoachMode = 'scuttle';
-    let scale = 0.72;
-    if (isEnding) {
-      mode = 'wave';
-      rx = -2.15 + i * 0.82;
-      rz = 0.6;
-    } else if (happyBeat) {
-      mode = i === 2 ? 'dance' : 'stack';
-      const baseX = clampX(heroX + stackSide * 1.6);
-      rx = baseX + (i === 0 ? -0.45 : i === 1 ? 0.45 : 0);
-      ry = i === 2 ? 0.88 : 0.02;
-      rz = 0.45;
-    } else if (hideBeat) {
-      mode = 'hide';
-      rx = [-2.5, 2.5, -1.6][i];
-      rz = 0.55;
-    } else if (teacupRide && i === 2) {
-      mode = 'ride';
-      rx = teacupX;
-      ry = 0.58;
-      rz = 0.78;
-      scale = 0.66;
-    } else {
-      const angle = frame * 0.021 * (i + 1) + i * 2.1;
-      rx = clampX(heroX + Math.cos(angle) * 1.5);
-      rz = 0.6 + Math.sin(angle) * 0.38;
-      mode = beat.id === 'sneeze_chain' ? 'dance' : 'scuttle';
-    }
-    const twirl =
-      secondsSinceTeleport !== null && secondsSinceTeleport < 0.45
-        ? easeInOut(secondsSinceTeleport / 0.45) * Math.PI * 2
-        : 0;
-    return {color, rx, ry, rz, mode, scale, twirl, flip: rx < heroX ? 1 : -1};
-  });
-
-  const focusX =
-    endingFocus !== null ? endingFocus : showOther ? heroX * 0.5 + otherX * 0.5 : heroX;
-  const lightLevel = beat.lightsOn ? (beat.location === 'basketball' ? 1.25 : 1) : 0.4;
-  const cheeseSide = showOther && beat.otherSide < 0 ? 1 : -1;
-
-  return (
-    <>
-      <color attach="background" args={[title ? PURPLE_DEEP : LOCATION_BG[beat.location] ?? PURPLE_DEEP]} />
-      <hemisphereLight args={['#cfe4ff', '#4a2a7a', title ? 1.05 : 0.55 + 0.5 * lightLevel]} />
-      <ambientLight intensity={title ? 0.55 : 0.24 + 0.28 * lightLevel} />
-      <directionalLight
-        position={[4.5, 7.5, 5.5]}
-        intensity={title ? 2.1 : 0.75 + 1.2 * lightLevel}
-        color="#fff2dd"
-      />
-      {/* Single point light: gold title glow, or warm night-set light */}
-      {title ? (
-        <pointLight position={[0, 3.6, 3.2]} color="#ffd9a0" intensity={34} distance={17} decay={2} />
-      ) : beat.location === 'basketball' || beat.location === 'cinema' ? (
-        <pointLight position={[0, 3.8, 2.6]} color="#ffd9a0" intensity={30} distance={16} decay={2} />
+      {variant === 'teacher' ? (
+        <polygon points="-24,-486 24,-486 12,-356 -12,-356" fill={RED} {...OUT_THIN} />
       ) : null}
-
-      <OggyCamera
-        frame={frame}
-        fps={fps}
-        beat={beat}
-        secondsIntoBeat={secondsIntoBeat}
-        heroX={heroX}
-        heroZ={heroZ}
-        focusX={focusX}
-        twoShot={showOther}
-        secondsSinceTeleport={secondsSinceTeleport}
-        title={title}
-      />
-
-      {title ? (
-        <TitleScene frame={frame} fps={fps} />
-      ) : (
-        <group>
-          <LocationSet location={beat.location} frame={frame} />
-          <Sparkles frame={frame} />
-          {beat.counter === 9 || beat.counter === 16 || isEnding ? (
-            <Confetti secondsSince={secondsIntoBeat} />
-          ) : null}
-
-          {beat.crowd
-            ? Array.from({length: 6}, (_, i) => (
-                <group
-                  key={i}
-                  position={[-3.35 + i * 1.34 + Math.sin(frame * 0.06 + i * 1.7) * 0.14, 0, -2.7 + (i % 2) * 0.35]}
-                  scale={[0.8, 0.8, 0.8]}
-                >
-                  <BlobShadow p={[0, 0.04, 0]} s={[1.1, 0.6]} opacity={0.26} />
-                  <MiniKid frame={frame} i={i} />
-                </group>
-              ))
-            : null}
-
-          {showOther && beat.otherVariant ? (
-            <group position={[otherX, 0.02, otherZ]} rotation={[0, -beat.otherSide * 0.22, 0]}>
-              <BlobShadow p={[0, 0.03, 0]} s={[1.55, 0.85]} />
-              <Partner frame={frame} variant={beat.otherVariant} action={otherAction} expression={otherExpression} phase={31} />
-            </group>
-          ) : null}
-
-          {/* Slapstick props */}
-          {slipZone ? <BananaPeel p={[clampX(heroX + 1.1), 0.03, 0.72]} /> : null}
-          {beat.location === 'kitchen' || beat.location === 'park' || beat.location === 'street' ? (
-            <group>
-              <BlobShadow p={[cheeseSide * 2.55, 0.035, 0.6]} s={[1.15, 0.6]} opacity={0.28} />
-              <CheeseWedge p={[cheeseSide * 2.55, 0.42, 0.6]} s={1.05} r={[0, cheeseSide * -0.5, 0]} />
-            </group>
-          ) : null}
-          {teacupRide ? (
-            <group position={[teacupX, 0.02, 0.78]} scale={[0.95, 0.95, 0.95]}>
-              <BlobShadow p={[0, 0.03, 0]} s={[1.8, 0.95]} />
-              <Teacup frame={frame} />
-            </group>
-          ) : null}
-
-          {chase && heroVisible ? (
-            <MotionLines x={heroX} z={heroZ} frame={frame} dir={moveDir} />
-          ) : null}
-
-          {heroVisible ? (
-            <group position={[heroX, 0.02, heroZ]} rotation={[0, heroRotY, 0]} scale={[heroScale, heroScale, heroScale]}>
-              <BlobShadow p={[0, 0.03, 0]} s={[1.85, 0.95]} />
-              <CatHero
-                frame={frame}
-                action={heroAction}
-                expression={beat.hussExpression}
-                forceBlink={forceBlink}
-                dizzy={dizzy}
-                flattened={flattened}
-                slip={slip}
-                lookSide={lookSide}
-              />
-            </group>
-          ) : null}
-
-          <ImpactStars x={heroX} z={heroZ} frame={frame} amount={starAmount} />
-          {secondsSinceTeleport !== null ? (
-            <TeleportFx
-              x={isEnding ? 0.85 : heroX}
-              z={isEnding ? 0 : heroZ}
-              secondsSince={secondsSinceTeleport}
-              frame={frame}
-            />
-          ) : null}
-
-          {roaches.map((r, i) => (
-            <group
-              key={i}
-              position={[r.rx, r.ry, r.rz]}
-              rotation={[0, r.twirl, 0]}
-              scale={[r.scale * roachPop, r.scale * roachPop, r.scale * roachPop]}
-            >
-              {r.mode !== 'ride' && r.ry < 0.2 ? (
-                <BlobShadow p={[0, 0.03, 0]} s={[0.95, 0.55]} opacity={0.3} />
-              ) : null}
-              <Cockroach frame={frame} color={r.color} phase={i * 1.7 + 0.6} mode={r.mode} flip={r.flip} />
-            </group>
+      <circle cx={0} cy={-592} r={132} fill={st.skin} {...OUT} />
+      <path d="M-132 -618 A 132 132 0 0 1 132 -618 L 132 -668 A 132 132 0 0 0 -132 -668 Z" fill={st.hair} {...OUT} />
+      {variant === 'mom' || variant === 'girl' ? (
+        <g transform="translate(96 -706)">
+          <polygon points="0,0 -74,-42 -70,42" fill={RED} {...OUT} />
+          <polygon points="0,0 74,-42 70,42" fill={RED} {...OUT} />
+          <circle r={24} fill={GOLD_LIGHT} {...OUT_THIN} />
+        </g>
+      ) : null}
+      {variant === 'ben' ? (
+        <path d="M-132 -646 h264 l-18 -64 h-228 Z" fill={RED} {...OUT} />
+      ) : null}
+      {dizzy ? (
+        <g fill="none" stroke={INK} strokeWidth={9} strokeLinecap="round">
+          {[-50, 50].map((cx) => (
+            <path key={cx} d={`M ${cx} -596 m -26 0 a26 26 0 1 1 26 26 a17 17 0 1 0 -17 -17`} transform={`rotate(${(time * 260) % 360} ${cx} -596)`} />
           ))}
-
-          {slipZone ? <Petals frame={frame} /> : null}
-        </group>
+        </g>
+      ) : variant === 'bully' ? (
+        <g>
+          <rect x={-108} y={-632} width={92} height={58} rx={26} fill={INK} {...OUT_THIN} />
+          <rect x={16} y={-632} width={92} height={58} rx={26} fill={INK} {...OUT_THIN} />
+          <path d="M-16 -606 H16" stroke={INK} strokeWidth={11} />
+          <path d="M-92 -620 l34 30 M32 -620 l34 30" stroke="#ffffff" strokeWidth={9} strokeLinecap="round" opacity={0.8} />
+        </g>
+      ) : (
+        <g>
+          <ellipse cx={-50} cy={-596} rx={34} ry={scared ? 48 : 42} fill="#ffffff" {...OUT_THIN} />
+          <ellipse cx={50} cy={-596} rx={34} ry={scared ? 48 : 42} fill="#ffffff" {...OUT_THIN} />
+          <circle cx={-50} cy={-590} r={14} fill={INK} />
+          <circle cx={50} cy={-590} r={14} fill={INK} />
+          {variant === 'teacher' || variant === 'ben' ? (
+            <g fill="none" stroke={INK} strokeWidth={8}>
+              <circle cx={-50} cy={-596} r={52} />
+              <circle cx={50} cy={-596} r={52} />
+              <path d="M2 -596 h-4 M-102 -596 h-26 M102 -596 h26" />
+            </g>
+          ) : null}
+        </g>
       )}
-    </>
+      {scared ? (
+        <ellipse cx={0} cy={-500} rx={27} ry={38} fill="#7a1020" {...OUT_THIN} />
+      ) : (
+        <path d="M-56 -522 Q 0 -462 56 -522 Q 0 -490 -56 -522 Z" fill="#7a1020" {...OUT_THIN} />
+      )}
+      <circle cx={-96} cy={-528} r={25} fill={PINK} opacity={0.85} />
+      <circle cx={96} cy={-528} r={25} fill={PINK} opacity={0.85} />
+    </g>
+  );
+};
+
+const CrowdRow: React.FC<{floorY: number; time: number}> = ({floorY, time}) => {
+  const colors = [RED, TEAL, GOLD, PINK, PURPLE, GREEN];
+  const skins = ['#ffd9b3', '#f2c79b', '#ffe3c2', '#e8b07d', '#ffd9b3', '#f2c79b'];
+  return (
+    <g>
+      {colors.map((c, i) => {
+        const x = 108 + i * 173;
+        const bounce = -Math.abs(Math.sin(time * 5.2 + i * 1.15)) * 42;
+        const armWave = Math.sin(time * 7 + i * 1.6) * 30;
+        return (
+          <g key={i} transform={`translate(${x} ${floorY + bounce}) scale(0.62)`}>
+            <rect x={-86} y={-330} width={172} height={300} rx={64} fill={c} {...OUT} />
+            <g transform={`rotate(${150 + armWave} -80 -300)`}>
+              <rect x={-112} y={-318} width={60} height={176} rx={29} fill={c} {...OUT} />
+              <circle cx={-82} cy={-126} r={34} fill={skins[i]} {...OUT} />
+            </g>
+            <g transform={`rotate(${-150 - armWave} 80 -300)`}>
+              <rect x={52} y={-318} width={60} height={176} rx={29} fill={c} {...OUT} />
+              <circle cx={82} cy={-126} r={34} fill={skins[i]} {...OUT} />
+            </g>
+            <circle cx={0} cy={-442} r={104} fill={skins[i]} {...OUT} />
+            <path d="M-104 -466 A 104 104 0 0 1 104 -466 L 104 -512 A 104 104 0 0 0 -104 -512 Z" fill={i % 2 ? '#2b2b3d' : '#8a4b16'} {...OUT} />
+            <circle cx={-38} cy={-442} r={13} fill={INK} />
+            <circle cx={38} cy={-442} r={13} fill={INK} />
+            <path d="M-44 -388 Q 0 -340 44 -388 Q 0 -362 -44 -388 Z" fill="#7a1020" {...OUT_THIN} />
+            <circle cx={-72} cy={-398} r={20} fill={PINK} opacity={0.85} />
+            <circle cx={72} cy={-398} r={20} fill={PINK} opacity={0.85} />
+          </g>
+        );
+      })}
+    </g>
   );
 };
 
 // ---------------------------------------------------------------------------
-// Root: 3D canvas + split-screen colour panel transition flashes
+// Title card + transitions + particles
 // ---------------------------------------------------------------------------
 
-const PANEL_COLORS = ['#3a1c8e', '#12b5a5', '#ff5e8a'];
-
-export const OggyCartoon: React.FC<Props> = (props) => {
-  const {frame, fps, beat, secondsIntoBeat} = props;
-  const titleFrames = Math.round(fps * 2.5);
-  const title = frame < titleFrames;
-
-  // Fast-cut split-screen panels flash across some beat changes (and at the
-  // end of the title card), montage-opening style.
-  const panelAtTitleEnd = frame >= titleFrames && frame < titleFrames + Math.round(fps * 0.45);
-  const panelBeat =
-    !title && beat.start > 3 && Math.round(beat.start) % 2 === 0 && secondsIntoBeat < 0.45;
-  const panelProgress = panelAtTitleEnd
-    ? (frame - titleFrames) / (fps * 0.45)
-    : panelBeat
-      ? secondsIntoBeat / 0.45
-      : null;
-
+const TitleCard: React.FC<{frame: number; fps: number; time: number}> = ({frame, fps, time}) => {
+  const letters = ['O', 'G', 'G', 'Y'];
+  const letterColors = [GOLD_LIGHT, GOLD, '#ff9f1a', GOLD_LIGHT];
+  const catPose: Pose = {
+    bounceY: -Math.abs(Math.sin(time * 4.4)) * 34,
+    lean: Math.sin(time * 2.2) * 4,
+    armL: 24,
+    armR: -158 + Math.sin(time * 10) * 30,
+    legSwing: Math.sin(time * 4.4) * 9,
+    squashX: 1,
+    squashY: 1,
+    headTilt: Math.sin(time * 2.2) * 5,
+    facing: 1,
+  };
   return (
-    <AbsoluteFill style={{backgroundColor: PURPLE_DEEP}}>
-      <ThreeCanvas
-        width={1080}
-        height={1920}
-        dpr={1}
-        gl={{antialias: false, stencil: false, powerPreference: 'high-performance'}}
-        camera={{fov: 42, position: [0, 2.4, 8.2], near: 0.1, far: 70}}
+    <g>
+      <rect x={-260} y={-260} width={1600} height={2440} fill={PURPLE_DEEP} />
+      <rect x={-260} y={-260} width={1600} height={2440} fill="url(#wpTitle)" />
+      {Array.from({length: 20}, (_, i) => (
+        <Star
+          key={i}
+          x={prand(i + 7) * 1180 - 50}
+          y={prand(i + 47) * 1500 + 60}
+          r={16 + prand(i + 87) * 24}
+          rot={time * (14 + i * 2)}
+          opacity={0.65 + 0.35 * Math.sin(time * 4 + i * 2.2)}
+        />
+      ))}
+      <ellipse cx={540} cy={1660} rx={520} ry={105} fill={PURPLE} {...OUT} />
+      <ellipse cx={540} cy={1660} rx={390} ry={72} fill="#7b4de8" {...OUT_THIN} />
+      {/* giant flat OGGY letters */}
+      {letters.map((letter, i) => {
+        const pop = spring({frame: frame - i * 4, fps, config: {damping: 9, stiffness: 170, mass: 0.8}});
+        const x = 205 + i * 225;
+        const y = 560 + Math.sin(time * 2.6 + i * 1.3) * 17;
+        const rot = Math.sin(time * 2.1 + i * 1.7) * 5 + (i % 2 === 0 ? -3 : 3);
+        return (
+          <g key={i} transform={`translate(${x} ${y}) rotate(${rot}) scale(${Math.max(0.001, pop)})`}>
+            <text
+              x={13}
+              y={16}
+              textAnchor="middle"
+              fontFamily="'Arial Black',sans-serif"
+              fontSize={318}
+              fontWeight={900}
+              fill={PURPLE}
+              stroke={INK}
+              strokeWidth={26}
+              paintOrder="stroke"
+            >
+              {letter}
+            </text>
+            <text
+              x={0}
+              y={0}
+              textAnchor="middle"
+              fontFamily="'Arial Black',sans-serif"
+              fontSize={318}
+              fontWeight={900}
+              fill={letterColors[i]}
+              stroke={INK}
+              strokeWidth={22}
+              paintOrder="stroke"
+            >
+              {letter}
+            </text>
+            <ellipse cx={-52} cy={-196} rx={30} ry={17} fill="#ffffff" opacity={0.75} transform="rotate(-26 -52 -196)" />
+          </g>
+        );
+      })}
+      <text
+        x={540}
+        y={800}
+        textAnchor="middle"
+        fontFamily="'Noto Sans Devanagari','Arial Black',sans-serif"
+        fontSize={104}
+        fontWeight={900}
+        fill="#ffffff"
+        stroke={INK}
+        strokeWidth={14}
+        paintOrder="stroke"
       >
-        <OggyScene {...props} title={title} />
-      </ThreeCanvas>
+        और कॉकरोच!
+      </text>
+      {/* roaches on the letters */}
+      <Cockroach x={205} floorY={330} scale={0.42} idx={0} time={time} facing={1} bounce={-Math.abs(Math.sin(time * 6)) * 26} spin={0} duck={0} wave />
+      <Cockroach x={880} floorY={330} scale={0.42} idx={1} time={time} facing={-1} bounce={-Math.abs(Math.cos(time * 6.4)) * 26} spin={0} duck={0} wave />
+      {/* cat waving + teacup roach */}
+      <WarpedShadow x={400} floorY={1660} time={time} strength={0.85} facing={1} />
+      <BlueCat x={400} floorY={1660} scale={0.92} pose={catPose} expression="happy" time={time} blink={false} spin={0} popScale={1} />
+      <Teacup x={830} floorY={1640} time={time}>
+        <Cockroach x={0} floorY={-118} scale={0.5} idx={2} time={time} facing={1} bounce={0} spin={0} duck={0} wave />
+      </Teacup>
+      <Bunting y={92} time={time} />
+    </g>
+  );
+};
 
-      {panelProgress !== null
-        ? PANEL_COLORS.map((c, i) => {
-            const local = clamp01(panelProgress * 1.25 - i * 0.09);
-            const x =
-              local < 0.5
-                ? lerp(-115, 0, easeInOut(local * 2))
-                : lerp(0, 115, easeInOut((local - 0.5) * 2));
-            return (
-              <div
-                key={c}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  bottom: 0,
-                  left: `${i * 33.4}%`,
-                  width: '34%',
-                  background: `linear-gradient(180deg, ${c} 0%, ${c} 72%, rgba(0,0,0,0.28) 130%)`,
-                  transform: `translateX(${x}%)`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  pointerEvents: 'none',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 190,
-                    fontWeight: 900,
-                    color: 'rgba(255,255,255,0.9)',
-                    textShadow: '0 10px 0 rgba(0,0,0,0.25)',
-                    transform: `rotate(${i % 2 ? 14 : -14}deg)`,
-                  }}
-                >
-                  ★
-                </div>
-              </div>
-            );
-          })
-        : null}
+const PanelFlash: React.FC<{t: number}> = ({t}) => {
+  // t: 0..1 sweep progress; three bold colour panels with stars.
+  const colors = [PURPLE, TEAL, '#ff5d8f'];
+  const sweep = easeInOut(t);
+  return (
+    <g>
+      {colors.map((c, i) => {
+        const w = 420;
+        const x = lerp(-w - i * 130, 1080 + (2 - i) * 130, sweep);
+        return (
+          <g key={c} transform={`translate(${x} 0) skewX(-9)`}>
+            <rect x={0} y={-80} width={w} height={2080} fill={c} {...OUT} />
+            <Star x={w / 2} y={520} r={88} rot={t * 240 + i * 40} />
+            <Star x={w / 2} y={1080} r={64} rot={-t * 200} fill="#ffffff" />
+            <Heart x={w / 2} y={1500} s={72} />
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+const Confetti: React.FC<{time: number; seedBase: number}> = ({time, seedBase}) => {
+  const colors = [RED, GOLD, TEAL, PINK, PURPLE, GREEN, BLUE];
+  return (
+    <g>
+      {Array.from({length: 46}, (_, i) => {
+        const speed = 150 + prand(i + seedBase) * 190;
+        const y = ((prand(i + seedBase + 60) * 2100 + time * speed) % 2150) - 120;
+        const x = prand(i + seedBase + 120) * 1120 - 20 + Math.sin(time * 2.4 + i * 1.9) * 34;
+        const rot = time * (140 + prand(i + seedBase + 180) * 220) + i * 37;
+        return (
+          <rect
+            key={i}
+            x={-17}
+            y={-9}
+            width={34}
+            height={18}
+            rx={5}
+            fill={colors[i % colors.length]}
+            transform={`translate(${x} ${y}) rotate(${rot})`}
+            {...OUT_THIN}
+          />
+        );
+      })}
+    </g>
+  );
+};
+
+const Petals: React.FC<{time: number}> = ({time}) => (
+  <g fill={PINK} opacity={0.92}>
+    {Array.from({length: 17}, (_, i) => {
+      const y = ((prand(i + 5) * 2050 + time * (72 + prand(i + 35) * 70)) % 2080) - 80;
+      const x = prand(i + 65) * 1120 - 20 + Math.sin(time * 1.8 + i * 2.3) * 56;
+      return (
+        <ellipse
+          key={i}
+          cx={0}
+          cy={0}
+          rx={25}
+          ry={14}
+          transform={`translate(${x} ${y}) rotate(${time * 90 + i * 53})`}
+          {...OUT_THIN}
+        />
+      );
+    })}
+  </g>
+);
+
+const Sparkles: React.FC<{time: number}> = ({time}) => (
+  <g>
+    {Array.from({length: 14}, (_, i) => {
+      const x = prand(i + 15) * 1040 + 20;
+      const y = 180 + prand(i + 55) * 1250 + Math.sin(time * 1.6 + i * 2.1) * 26;
+      const tw = 0.45 + 0.55 * Math.abs(Math.sin(time * 2.8 + i * 1.8));
+      return <Star key={i} x={x} y={y} r={17 + prand(i + 95) * 19} rot={time * 36 + i * 29} opacity={tw} />;
+    })}
+    {Array.from({length: 6}, (_, i) => {
+      const x = 120 + i * 170 + Math.sin(time * 1.3 + i * 2.4) * 30;
+      const y = 330 + Math.sin(time * 1.9 + i * 1.7) * 74 + (i % 2) * 190;
+      return <Heart key={`h${i}`} x={x} y={y} s={30} opacity={0.75} />;
+    })}
+  </g>
+);
+
+// ---------------------------------------------------------------------------
+// Main component
+// ---------------------------------------------------------------------------
+
+const IMPACT_BEATS = new Set(['wardrobe', 'fridge', 'teachers_desk']);
+const HIDE_BEATS = new Set(['wardrobe', 'classroom', 'rooftop_edge', 'ben_plan']);
+
+export const OggyCartoon: React.FC<Props> = ({frame, fps, beat, progress, secondsIntoBeat}) => {
+  const time = frame / fps;
+  const beatDuration = Math.max(0.1, beat.end - beat.start);
+  const titleFrames = Math.round(fps * 2.5);
+  const inTitle = frame < titleFrames;
+
+  // --- hero position: teleport snap or walk/run travel --------------------
+  const hasTeleport = beat.teleportAt !== null;
+  const teleportTime = hasTeleport ? (beat.teleportAt as number) * beatDuration : -10;
+  const sinceTeleport = secondsIntoBeat - teleportTime;
+  const teleported = hasTeleport && sinceTeleport >= 0;
+  const travelling = beat.hussAction === 'walk' || beat.hussAction === 'run';
+  const travelT = easeInOut(progress);
+  const worldX = hasTeleport
+    ? teleported
+      ? beat.hussTo[0]
+      : beat.hussFrom[0]
+    : travelling
+      ? lerp(beat.hussFrom[0], beat.hussTo[0], travelT)
+      : beat.hussFrom[0];
+  const depth = hasTeleport
+    ? teleported
+      ? beat.hussTo[1]
+      : beat.hussFrom[1]
+    : travelling
+      ? lerp(beat.hussFrom[1], beat.hussTo[1], travelT)
+      : beat.hussFrom[1];
+  const heroX = Math.max(215, Math.min(865, 540 + worldX * 148));
+  const floorY = FLOOR + depth * 72;
+  const depthScale = 1 + depth * 0.09;
+
+  // --- camera --------------------------------------------------------------
+  const shotIndex = Math.floor(secondsIntoBeat / 2.6);
+  const cameraBase =
+    beat.camera === 'close' ? 1.2 : beat.camera === 'wide' ? 0.94 : beat.camera === 'push' ? 1.02 : 1.06;
+  const shotZoom = [1, 1.09, 0.97, 1.13][shotIndex % 4];
+  const pushIn = 1 + clamp01(secondsIntoBeat / 2.6 - shotIndex) * 0.045;
+  const teleportPunch = hasTeleport && Math.abs(sinceTeleport) < 0.4
+    ? 1 + 0.1 * (1 - Math.abs(sinceTeleport) / 0.4)
+    : 1;
+  const camScale = cameraBase * shotZoom * pushIn * teleportPunch;
+  const camBounceY = Math.sin(time * Math.PI * 4) * 5; // 120bpm bounce
+  const camX = 540 + (heroX - 540) * 0.24;
+
+  // --- hero pose from action ----------------------------------------------
+  const action = beat.hussAction;
+  const runCycle = time * (action === 'run' ? 13.5 : 8.5);
+  const blinkCycle = time % 3.1;
+  const preTeleportBlink = hasTeleport && sinceTeleport > -0.34 && sinceTeleport < 0;
+  const blink = blinkCycle > 2.94 || preTeleportBlink;
+
+  // impact flatten (wardrobe / fridge / teacher desk arrivals)
+  const isImpact = IMPACT_BEATS.has(beat.id) && hasTeleport && sinceTeleport >= 0 && sinceTeleport < 1.25;
+  const impactT = isImpact ? sinceTeleport / 1.25 : 1;
+  const flatten = isImpact ? Math.sin(clamp01(impactT * 1.15) * Math.PI) : 0;
+
+  // banana slip on street/park while moving or idling
+  const slipLocation = beat.location === 'street' || beat.location === 'park';
+  const slipPhase = time % 2.35;
+  const slipping = slipLocation && (travelling || action === 'idle') && slipPhase > 1.95 && slipPhase < 2.3 && !inTitle;
+  const slipT = slipping ? Math.sin(((slipPhase - 1.95) / 0.35) * Math.PI) : 0;
+
+  // teleport spin + pop
+  const spin = hasTeleport && sinceTeleport >= 0 && sinceTeleport < 0.45
+    ? easeOut(sinceTeleport / 0.45) * 360
+    : 0;
+  const popScale = hasTeleport && sinceTeleport >= 0 && sinceTeleport < 0.5
+    ? 0.55 + 0.45 * easeOut(sinceTeleport / 0.5) + Math.sin(clamp01(sinceTeleport / 0.5) * Math.PI) * 0.16
+    : 1;
+  const beatPop = secondsIntoBeat < 0.42
+    ? 0.82 + 0.18 * easeOut(secondsIntoBeat / 0.42)
+    : 1;
+
+  const facing = travelling
+    ? beat.hussTo[0] >= beat.hussFrom[0]
+      ? 1
+      : -1
+    : beat.otherSide !== 0
+      ? beat.otherSide
+      : 1;
+
+  let pose: Pose = {
+    bounceY: Math.sin(time * 3.2) * 10,
+    lean: Math.sin(time * 1.8) * 2.5,
+    armL: 16 + Math.sin(time * 2.6) * 9,
+    armR: -16 - Math.cos(time * 2.6) * 9,
+    legSwing: Math.sin(time * 3.2) * 4,
+    squashX: 1 + Math.sin(time * 3.2) * 0.02,
+    squashY: 1 - Math.sin(time * 3.2) * 0.02,
+    headTilt: Math.sin(time * 1.6) * 4,
+    facing,
+  };
+  if (action === 'walk' || action === 'run') {
+    const amp = action === 'run' ? 42 : 28;
+    pose = {
+      ...pose,
+      bounceY: -Math.abs(Math.sin(runCycle)) * (action === 'run' ? 52 : 30),
+      lean: (action === 'run' ? 15 : 8) * facing,
+      armL: Math.sin(runCycle) * amp * 1.5,
+      armR: -Math.sin(runCycle) * amp * 1.5,
+      legSwing: Math.sin(runCycle) * amp,
+      squashX: 1 + Math.sin(runCycle * 2) * 0.045,
+      squashY: 1 - Math.sin(runCycle * 2) * 0.045,
+      headTilt: Math.sin(runCycle) * 5,
+    };
+  } else if (action === 'cheer' || action === 'dunk') {
+    const jump = action === 'dunk'
+      ? -Math.sin(clamp01(progress * 1.15) * Math.PI) * 300
+      : -Math.abs(Math.sin(time * 5.6)) * 96;
+    pose = {
+      ...pose,
+      bounceY: jump,
+      armL: 162 + Math.sin(time * 7) * 16,
+      armR: -162 - Math.cos(time * 7) * 16,
+      legSwing: 20,
+      squashX: 0.94,
+      squashY: 1.09,
+      headTilt: Math.sin(time * 5.6) * 6,
+    };
+  } else if (action === 'laugh') {
+    pose = {
+      ...pose,
+      bounceY: -Math.abs(Math.sin(time * 9.5)) * 38,
+      lean: 13 + Math.sin(time * 17) * 5,
+      armL: 66,
+      armR: -66,
+      headTilt: -11 + Math.sin(time * 17) * 6,
+      squashX: 1.06,
+      squashY: 0.93,
+    };
+  } else if (action === 'scared' || action === 'shock') {
+    pose = {
+      ...pose,
+      bounceY: -Math.abs(Math.sin(time * 11)) * 30,
+      lean: Math.sin(time * 23) * 4,
+      armL: 138 + Math.sin(time * 19) * 24,
+      armR: -138 - Math.cos(time * 19) * 24,
+      legSwing: Math.sin(time * 15) * 16,
+      squashX: 0.93,
+      squashY: 1.08,
+      headTilt: Math.sin(time * 13) * 7,
+    };
+  } else if (action === 'point') {
+    pose = {...pose, armR: -98, armL: 20, headTilt: 6, lean: 5 * facing};
+  } else if (action === 'think') {
+    pose = {
+      ...pose,
+      armR: -128,
+      armL: 54,
+      headTilt: 13 + Math.sin(time * 1.4) * 3,
+      bounceY: Math.sin(time * 2.2) * 7,
+    };
+  } else if (action === 'hold') {
+    pose = {...pose, armL: 78, armR: -78, lean: 7 * facing, headTilt: 5};
+  } else if (action === 'wave') {
+    pose = {...pose, armR: -160 + Math.sin(time * 9.5) * 30, armL: 18, headTilt: -6};
+  } else if (beat.hussExpression === 'sleeping') {
+    pose = {
+      ...pose,
+      bounceY: Math.sin(time * 1.7) * 6,
+      lean: 6,
+      armL: 30,
+      armR: -30,
+      headTilt: 15 + Math.sin(time * 1.7) * 3,
+      squashX: 1.03,
+      squashY: 0.97,
+    };
+  }
+  if (flatten > 0) {
+    pose = {
+      ...pose,
+      squashX: pose.squashX * (1 + flatten * 0.44),
+      squashY: pose.squashY * (1 - flatten * 0.47),
+      bounceY: pose.bounceY + flatten * 26,
+      armL: 96,
+      armR: -96,
+    };
+  }
+  if (slipT > 0) {
+    pose = {
+      ...pose,
+      lean: pose.lean - slipT * 34 * facing,
+      bounceY: pose.bounceY - slipT * 66,
+      armL: 150,
+      armR: -150,
+      legSwing: slipT * 46,
+      headTilt: -slipT * 20,
+    };
+  }
+
+  const expression = isImpact && sinceTeleport > 0.28 ? 'dizzy' : beat.hussExpression;
+
+  // --- cockroach choreography ---------------------------------------------
+  const happyBeat =
+    beat.hussExpression === 'happy' || action === 'cheer' || action === 'laugh' || action === 'dunk';
+  const ending = beat.id === 'ending_loop';
+  const hideBeat = HIDE_BEATS.has(beat.id) || beat.location === 'classroom' || beat.location === 'rooftop';
+  const duckPhase = (time % 2.9) / 2.9;
+  const duck = hideBeat ? Math.sin(clamp01((duckPhase - 0.55) / 0.45) * Math.PI) : 0;
+  const roachSpin = hasTeleport && sinceTeleport >= 0 && sinceTeleport < 0.45
+    ? easeOut(sinceTeleport / 0.45) * 360
+    : 0;
+  const teacupBeat = beat.location === 'street' || beat.location === 'park';
+
+  const roachPos = (idx: number): {x: number; y: number; facing: number; bounce: number} => {
+    if (happyBeat && !ending) {
+      // pyramid stack beside the hero
+      const baseX = Math.max(190, Math.min(890, heroX + (heroX < 540 ? 330 : -330)));
+      if (idx === 0) return {x: baseX - 105, y: floorY + 46, facing: 1, bounce: -Math.abs(Math.sin(time * 6.2)) * 20};
+      if (idx === 1) return {x: baseX + 105, y: floorY + 46, facing: -1, bounce: -Math.abs(Math.cos(time * 6.2)) * 20};
+      return {x: baseX, y: floorY - 196, facing: 1, bounce: -Math.abs(Math.sin(time * 7.4)) * 30};
+    }
+    if (ending) {
+      const xs = [heroX - 330, heroX + 40, heroX + 330];
+      return {
+        x: Math.max(150, Math.min(930, xs[idx])),
+        y: floorY + 52,
+        facing: idx === 2 ? -1 : 1,
+        bounce: -Math.abs(Math.sin(time * 5.6 + idx * 1.4)) * 34,
+      };
+    }
+    // orbit-scuttle around the hero's feet
+    const ang = time * 1.55 + idx * ((Math.PI * 2) / 3);
+    const rx = 345 + Math.sin(time * 2.2 + idx * 2) * 42;
+    const x = heroX + Math.cos(ang) * rx;
+    const y = floorY + 58 + Math.sin(ang) * 44;
+    const dance = beat.id === 'sneeze_chain' ? -Math.abs(Math.sin(time * 8.6 + idx * 2.1)) * 74 : 0;
+    return {
+      x: Math.max(135, Math.min(945, x)),
+      y,
+      facing: Math.sin(ang) > 0 ? -1 : 1,
+      bounce: dance - Math.abs(Math.sin(time * 9 + idx * 2.4)) * 15,
+    };
+  };
+
+  // --- partner --------------------------------------------------------------
+  const partnerX = beat.otherVariant
+    ? Math.max(185, Math.min(895, heroX + (beat.otherSide === 0 ? 1 : beat.otherSide) * 372))
+    : 0;
+  const partnerAction =
+    ending && beat.otherVariant === 'mom' && teleported ? 'shock' : beat.otherAction;
+  const partnerExpression =
+    ending && beat.otherVariant === 'mom' && teleported ? 'scared' : beat.otherExpression;
+
+  // --- effects ---------------------------------------------------------------
+  const ringT = hasTeleport && sinceTeleport >= 0 && sinceTeleport < 0.65 ? sinceTeleport / 0.65 : -1;
+  const showConfetti =
+    beat.counter === 9 || beat.counter === 16 || ending || action === 'dunk';
+  const outdoor = beat.location === 'street' || beat.location === 'park';
+  const shadowStrength = beat.location === 'bedroom' || beat.location === 'street' ? 1 : 0.45;
+
+  // split-screen panel flash on alternate beat changes + title exit
+  const beatParity = Math.abs(Math.round(beat.start * 2)) % 2 === 0;
+  const panelT = inTitle
+    ? frame > titleFrames - Math.round(fps * 0.5)
+      ? (frame - (titleFrames - Math.round(fps * 0.5))) / (fps * 0.5)
+      : -1
+    : beatParity && secondsIntoBeat < 0.5
+      ? secondsIntoBeat / 0.5
+      : -1;
+
+  return (
+    <AbsoluteFill style={{backgroundColor: PURPLE_DEEP, overflow: 'hidden'}}>
+      <svg width={1080} height={1920} viewBox="0 0 1080 1920">
+        <defs>
+          <pattern id="wpStars" width={150} height={150} patternUnits="userSpaceOnUse">
+            <path d="M38 18 l9 24 25 1 -20 15 7 24 -21 -15 -21 15 7 -24 -20 -15 25 -1 Z" fill="#ffffff" opacity={0.24} />
+            <circle cx={112} cy={108} r={13} fill="#ffffff" opacity={0.2} />
+            <circle cx={118} cy={34} r={8} fill={GOLD_LIGHT} opacity={0.4} />
+          </pattern>
+          <pattern id="wpDots" width={130} height={130} patternUnits="userSpaceOnUse">
+            <circle cx={34} cy={34} r={17} fill="#ffffff" opacity={0.26} />
+            <circle cx={98} cy={98} r={17} fill="#ffffff" opacity={0.26} />
+            <circle cx={98} cy={34} r={9} fill={RED} opacity={0.3} />
+            <circle cx={34} cy={98} r={9} fill={PURPLE} opacity={0.3} />
+          </pattern>
+          <pattern id="wpTitle" width={170} height={170} patternUnits="userSpaceOnUse">
+            <circle cx={42} cy={42} r={25} fill={BLUE} opacity={0.3} />
+            <circle cx={128} cy={128} r={25} fill={BLUE} opacity={0.3} />
+            <path d="M126 22 l7 19 20 1 -16 12 6 19 -17 -12 -17 12 6 -19 -16 -12 20 -1 Z" fill={GOLD_LIGHT} opacity={0.42} />
+          </pattern>
+        </defs>
+
+        {inTitle ? (
+          <TitleCard frame={frame} fps={fps} time={time} />
+        ) : (
+          <g transform={`translate(540 ${1120 + camBounceY}) scale(${camScale}) translate(${-camX} -1120)`}>
+            <Background location={beat.location} time={time} />
+            {outdoor ? <Petals time={time} /> : null}
+
+            {beat.crowd ? <CrowdRow floorY={floorY - 96} time={time} /> : null}
+
+            {/* warped shadow gag behind hero */}
+            <WarpedShadow x={heroX} floorY={floorY} time={time} strength={shadowStrength} facing={facing} />
+            <ellipse cx={heroX} cy={floorY + 24} rx={215} ry={42} fill={INK} opacity={0.22} />
+
+            {beat.otherVariant ? (
+              <g>
+                <ellipse cx={partnerX} cy={floorY + 24} rx={165} ry={36} fill={INK} opacity={0.22} />
+                <Partner
+                  x={partnerX}
+                  floorY={floorY}
+                  variant={beat.otherVariant}
+                  action={partnerAction}
+                  expression={partnerExpression}
+                  time={time}
+                  facing={beat.otherSide === 0 ? -1 : -beat.otherSide}
+                />
+              </g>
+            ) : null}
+
+            {/* banana peel + cheese near hero */}
+            {slipLocation ? <BananaPeel x={heroX + 250 * facing} y={floorY + 66} s={0.95} /> : null}
+            {beat.location === 'kitchen' ? <Cheese x={heroX - 330} y={floorY + 120} s={0.95} rot={-7} /> : null}
+
+            {/* motion lines */}
+            {(action === 'run' || beat.id === 'sneeze_chain' || slipT > 0.25) &&
+              Array.from({length: 7}, (_, i) => {
+                const ly = floorY - 180 - i * 92;
+                const lx = heroX - facing * (300 + ((time * 620 + i * 173) % 260));
+                return (
+                  <path
+                    key={i}
+                    d={`M ${lx} ${ly} h ${facing * -150}`}
+                    stroke="#ffffff"
+                    strokeWidth={13}
+                    strokeLinecap="round"
+                    opacity={0.75}
+                  />
+                );
+              })}
+
+            {/* hero */}
+            <BlueCat
+              x={heroX}
+              floorY={floorY}
+              scale={depthScale}
+              pose={pose}
+              expression={expression}
+              time={time}
+              blink={blink}
+              spin={spin}
+              popScale={popScale * beatPop}
+            />
+
+            {/* impact stars circling */}
+            {isImpact &&
+              Array.from({length: 6}, (_, i) => {
+                const ang = time * 7.5 + i * ((Math.PI * 2) / 6);
+                return (
+                  <Star
+                    key={i}
+                    x={heroX + Math.cos(ang) * 255}
+                    y={floorY - 690 + Math.sin(ang) * 78}
+                    r={40}
+                    rot={time * 260 + i * 60}
+                  />
+                );
+              })}
+
+            {/* teleport ring + hearts */}
+            {ringT >= 0 ? (
+              <g>
+                <ellipse
+                  cx={heroX}
+                  cy={floorY - 330}
+                  rx={120 + ringT * 330}
+                  ry={190 + ringT * 430}
+                  fill="none"
+                  stroke={GOLD_LIGHT}
+                  strokeWidth={20 - ringT * 12}
+                  opacity={1 - ringT}
+                />
+                <ellipse
+                  cx={heroX}
+                  cy={floorY - 330}
+                  rx={70 + ringT * 250}
+                  ry={130 + ringT * 330}
+                  fill="none"
+                  stroke="#ff5d8f"
+                  strokeWidth={14 - ringT * 8}
+                  opacity={1 - ringT}
+                />
+                {Array.from({length: 7}, (_, i) => {
+                  const ang = (i / 7) * Math.PI * 2 + ringT * 1.6;
+                  const rr = 130 + ringT * 300;
+                  return i % 2 === 0 ? (
+                    <Heart
+                      key={i}
+                      x={heroX + Math.cos(ang) * rr}
+                      y={floorY - 380 + Math.sin(ang) * rr * 1.15}
+                      s={36}
+                      opacity={1 - ringT}
+                    />
+                  ) : (
+                    <Star
+                      key={i}
+                      x={heroX + Math.cos(ang) * rr}
+                      y={floorY - 380 + Math.sin(ang) * rr * 1.15}
+                      r={36}
+                      rot={ringT * 280}
+                      opacity={1 - ringT}
+                    />
+                  );
+                })}
+              </g>
+            ) : null}
+
+            {/* cockroaches */}
+            {[0, 1, 2].map((idx) => {
+              const p = roachPos(idx);
+              if (idx === 2 && teacupBeat && !happyBeat && !ending) {
+                const cupX = Math.max(215, Math.min(865, heroX + (heroX < 540 ? 385 : -385)));
+                return (
+                  <Teacup key={idx} x={cupX} floorY={floorY + 78} time={time}>
+                    <Cockroach
+                      x={0}
+                      floorY={-118}
+                      scale={0.5}
+                      idx={idx}
+                      time={time}
+                      facing={heroX < 540 ? -1 : 1}
+                      bounce={0}
+                      spin={roachSpin}
+                      duck={duck}
+                      wave={false}
+                    />
+                  </Teacup>
+                );
+              }
+              return (
+                <g key={idx}>
+                  <ellipse cx={p.x} cy={p.y + 16} rx={104} ry={24} fill={INK} opacity={0.2} />
+                  <Cockroach
+                    x={p.x}
+                    floorY={p.y}
+                    scale={0.52}
+                    idx={idx}
+                    time={time}
+                    facing={p.facing}
+                    bounce={p.bounce}
+                    spin={roachSpin}
+                    duck={duck}
+                    wave={ending}
+                  />
+                </g>
+              );
+            })}
+
+            <Sparkles time={time} />
+            {showConfetti ? <Confetti time={time} seedBase={Math.round(beat.start * 10)} /> : null}
+          </g>
+        )}
+
+        {panelT >= 0 ? <PanelFlash t={clamp01(panelT)} /> : null}
+      </svg>
     </AbsoluteFill>
   );
 };

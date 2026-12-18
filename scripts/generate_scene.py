@@ -26,7 +26,18 @@ Narration style (NARRATION_STYLE environment variable):
                   cartoon soundboard style; every sound is synthesized
                   with ffmpeg lavfi -- no samples, no model weights, no
                   paid APIs or API keys, pure CPU.
-Unknown values fall back to hindi_kids with a warning.
+    oggy_sounds   NO narration/TTS at all, like the reference Oggy AI
+                  opening: ~70s of music + laughter + cartoon gibberish
+                  babble/meow/honk/boing dialogue sounds only, no spoken
+                  words and no captions (words: [] in scene.json).
+    oggy_dialogue Hindi DIALOGUE dub style, like the real Oggy Hindi
+                  cartoon: NO narrator -- the characters speak short
+                  Hindi lines to each other (OGGY cat, squeaky ROACH
+                  cockroaches, MOM/BEN/TEACHER/BULLY partners, each
+                  with its own edge-tts voice/rate/pitch), with
+                  laughter/music/cartoon SFX between lines and word
+                  captions synced to the dialogue.
+Unknown values fall back to the video style's default with a warning.
 
 Video style (VIDEO_STYLE environment variable):
     roblox        (default) Huss blink-teleport story, unchanged.
@@ -34,7 +45,8 @@ Video style (VIDEO_STYLE environment variable):
                   mischievous cockroaches (fridge-cheese chase, banana
                   slip, honk/laugh/grunt moments), same 15-beat
                   structure/locations so the renderer works unchanged.
-                  Defaults NARRATION_STYLE to oggy_cartoon unless it is
+                  Defaults NARRATION_STYLE to oggy_dialogue (Hindi
+                  character dialogue, no narrator) unless it is
                   explicitly set.
 Unknown values fall back to roblox with a warning.
 
@@ -73,6 +85,16 @@ TEMPO = 1.32
 # oggy_cartoon delivery is already faster per beat, so it needs less
 # tempo shift to land near the same ~100s total.
 TEMPO_OGGY = 1.41
+# oggy_sounds: no TTS; fixed musical timing near the 1:09 reference.
+SOUNDS_TOTAL_SECONDS = 70.0
+# oggy_dialogue: ~195 spoken words. Measured on Actions, Hindi TTS
+# runs ~0.67s/word raw at these rates (218 words at tempo 1.41 took
+# 104s), so tempo 1.60 lands the dialogue near ~82s; 1.25 would run
+# ~105s. Pitch is preserved by atempo, so voices stay in character.
+TEMPO_DIALOGUE = 1.60
+# Pause between dialogue lines inside a beat (cartoon beat for the
+# laugh/giggle/meow reaction sounds layered in sfx.mp3).
+LINE_GAP_SECONDS = 0.18
 
 VIDEO_STYLES = ("roblox", "oggy_cartoon")
 
@@ -91,29 +113,35 @@ def _resolve_video_style():
 
 VIDEO_STYLE = _resolve_video_style()
 
-NARRATION_STYLES = ("hindi_kids", "oggy_cartoon")
+NARRATION_STYLES = (
+    "hindi_kids", "oggy_cartoon", "oggy_sounds", "oggy_dialogue",
+)
 
 
 def _resolve_narration_style():
-    # oggy_cartoon video defaults to oggy_cartoon narration unless the
-    # narration style was explicitly set in the environment.
-    default = "oggy_cartoon" if VIDEO_STYLE == "oggy_cartoon" else "hindi_kids"
+    # oggy_cartoon video defaults to oggy_dialogue (Hindi character
+    # dialogue, no narrator) unless the style was explicitly set.
+    default = "oggy_dialogue" if VIDEO_STYLE == "oggy_cartoon" else "hindi_kids"
     value = os.environ.get("NARRATION_STYLE", default).strip().lower()
     if value in NARRATION_STYLES:
         return value
     print(
         f"WARNING: unknown NARRATION_STYLE={value!r}; "
-        "falling back to 'hindi_kids'.",
+        f"falling back to {default!r}.",
         file=sys.stderr,
     )
-    return "hindi_kids"
+    return default
 
 
 NARRATION_STYLE = _resolve_narration_style()
 
 
 def effective_tempo():
-    return TEMPO_OGGY if NARRATION_STYLE == "oggy_cartoon" else TEMPO
+    if NARRATION_STYLE == "oggy_cartoon":
+        return TEMPO_OGGY
+    if NARRATION_STYLE == "oggy_dialogue":
+        return TEMPO_DIALOGUE
+    return TEMPO
 
 
 # oggy_cartoon per-beat delivery: exaggerated rate/pitch swings by beat.
@@ -387,6 +415,102 @@ def _oggy_story():
 OGGY_STORY = _oggy_story()
 
 
+# --- Oggy Hindi dialogue script (oggy_dialogue) ---------------------------
+# Real Oggy Hindi cartoon dub style: NO narrator, characters speak to
+# each other. Same 15 beat ids/locations/params as OGGY_STORY; each beat
+# is 2-3 short lines (speaker, Hindi line). Partners match each beat's
+# otherVariant (mom/teacher/bully/ben); crowd/girl beats stay OGGY/ROACH.
+# ~195 spoken words total.
+OGGY_DIALOGUE = {
+    "hook": [
+        ("OGGY", "अरे! मेरी चीज़ कहाँ गई?"),
+        ("ROACH", "चीज़ हमारी! ही ही ही!"),
+        ("OGGY", "रुको कॉकरोच! पकड़ो पकड़ो!"),
+    ],
+    "exception": [
+        ("ROACH", "एक दो तीन! हम तेज़!"),
+        ("OGGY", "देखते हैं! मैं आ रहा!"),
+    ],
+    "wardrobe": [
+        ("OGGY", "अलमारी में कौन है वहाँ?"),
+        ("ROACH", "हम मोज़े पहनकर नाच रहे!"),
+        ("OGGY", "मेरे मोज़े वापस करो!"),
+    ],
+    "fridge": [
+        ("MOM", "ओगी, फ्रिज किसने खोला?"),
+        ("OGGY", "मम्मी, चीज़ पर कॉकरोच हैं!"),
+        ("ROACH", "चीज़ की सवारी मज़ेदार!"),
+    ],
+    "no_blink": [
+        ("OGGY", "चुपके चुपके, एक दो तीन..."),
+        ("ROACH", "केला सामने है, संभलकर!"),
+        ("OGGY", "ऊँह! मैं फिसल गया!"),
+    ],
+    "teachers_desk": [
+        ("TEACHER", "क्लास में शोर किसने मचाया?"),
+        ("ROACH", "टिन टिन! घंटी हमने बजाई!"),
+        ("OGGY", "टीचर, कॉकरोच मेज़ पर हैं!"),
+    ],
+    "loophole": [
+        ("OGGY", "तरकीब सूझी! चीज़ की खुशबू!"),
+        ("ROACH", "चीज़ कहाँ है? बताओ बताओ!"),
+        ("OGGY", "गिनो, एक दो तीन!"),
+    ],
+    "basketball": [
+        ("OGGY", "चीज़ उछली! पकड़ो पकड़ो!"),
+        ("ROACH", "बॉल अंदर! हम जीते!"),
+        ("OGGY", "नंबर नौ! शाबाश दोस्तों!"),
+    ],
+    "cinema_montage": [
+        ("ROACH", "सिनेमा में आगे हम बैठेंगे!"),
+        ("OGGY", "टिकट भी नहीं लिया तुमने!"),
+        ("BULLY", "लाइन में धक्का किसने दिया?"),
+    ],
+    "bully_passenger": [
+        ("BULLY", "रास्ता बंद है! हटो!"),
+        ("ROACH", "हॉर्न बजाओ! पॉप पॉप!"),
+        ("OGGY", "भागो भागो! सब भागो!"),
+    ],
+    "sneeze_chain": [
+        ("OGGY", "आछी! फिर छींक आई!"),
+        ("ROACH", "आछी पॉप! इधर उधर!"),
+        ("OGGY", "मैं गेंद बन गया!"),
+    ],
+    "rooftop_edge": [
+        ("OGGY", "रुको दोस्तों! किनारे मत जाओ!"),
+        ("BEN", "ओगी, हाथ पकड़ो संभलकर!"),
+        ("ROACH", "दोस्ती में मज़ा है!"),
+    ],
+    "ben_plan": [
+        ("BEN", "आँखें बंद करो, चीज़ सोचो!"),
+        ("OGGY", "एक दो तीन, पकड़ो!"),
+        ("ROACH", "चीज़ सोची! कूद लगाओ!"),
+    ],
+    "home_kitchen": [
+        ("OGGY", "पॉप! हम रसोई में आए!"),
+        ("BEN", "वाह! चीज़ मिल गई!"),
+        ("ROACH", "बाँटकर खाएँगे! वाह वाह!"),
+    ],
+    "ending_loop": [
+        ("MOM", "ओगी, दिन कैसा रहा?"),
+        ("ROACH", "कल फिर खेलेंगे? बोलो!"),
+        ("OGGY", "हा हा! ज़रूर दोस्तों!"),
+    ],
+}
+
+# Per-speaker edge-tts voices: (voice, rate, pitch). Madhur is the male
+# Hindi voice, Swara the female; pitch/rate swings make each character
+# distinct (squeaky cockroaches, deep bully, young Ben, strict teacher).
+DIALOGUE_VOICES = {
+    "OGGY": ("hi-IN-MadhurNeural", "+18%", "+8Hz"),
+    "ROACH": ("hi-IN-SwaraNeural", "+35%", "+60Hz"),
+    "MOM": ("hi-IN-SwaraNeural", "+10%", "+5Hz"),
+    "BEN": ("hi-IN-MadhurNeural", "+25%", "+25Hz"),
+    "TEACHER": ("hi-IN-SwaraNeural", "-5%", "-5Hz"),
+    "BULLY": ("hi-IN-MadhurNeural", "-5%", "-20Hz"),
+}
+
+
 # Beats that also get a whoosh: the sneeze-chain reversal and the
 # think-of-home twist.
 WHOOSH_BEAT_IDS = {"sneeze_chain", "home_kitchen"}
@@ -445,13 +569,13 @@ def make_silence(path, duration, sample_rate=24000, channels=1):
     )
 
 
-async def _stream_beat(text, path, rate=RATE, pitch=PITCH):
+async def _stream_beat(text, path, rate=RATE, pitch=PITCH, voice=VOICE):
     """Stream one beat from edge-tts, writing audio and collecting the
     WordBoundary events. Returns [{text, start, end}] in beat-local seconds.
     """
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, VOICE, rate=rate, pitch=pitch)
+    communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
     boundaries = []
     with open(path, "wb") as audio_file:
         async for chunk in communicate.stream():
@@ -470,10 +594,10 @@ async def _stream_beat(text, path, rate=RATE, pitch=PITCH):
     return boundaries
 
 
-async def _save_beat(text, path, rate=RATE, pitch=PITCH):
+async def _save_beat(text, path, rate=RATE, pitch=PITCH, voice=VOICE):
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, VOICE, rate=rate, pitch=pitch)
+    communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
     await communicate.save(str(path))
 
 
@@ -491,7 +615,8 @@ def apply_tempo(path, boundaries):
             b["end"] /= tempo
     return boundaries
 
-def synthesize_beat(text, path, rate=RATE, pitch=PITCH):
+def synthesize_beat(text, path, rate=RATE, pitch=PITCH, voice=VOICE,
+                    min_seconds=MIN_BEAT_SECONDS):
     """Synthesize one beat, never hard-failing.
 
     Returns (local_word_timings_or_None, used_real_tts). Word timings are
@@ -500,7 +625,9 @@ def synthesize_beat(text, path, rate=RATE, pitch=PITCH):
     """
     try:
         boundaries = asyncio.run(
-            asyncio.wait_for(_stream_beat(text, path, rate, pitch), timeout=60)
+            asyncio.wait_for(
+                _stream_beat(text, path, rate, pitch, voice), timeout=60
+            )
         )
         if not path.exists() or path.stat().st_size == 0:
             raise RuntimeError("edge-tts stream produced an empty file")
@@ -513,7 +640,9 @@ def synthesize_beat(text, path, rate=RATE, pitch=PITCH):
         )
 
     try:
-        asyncio.run(asyncio.wait_for(_save_beat(text, path, rate, pitch), timeout=60))
+        asyncio.run(asyncio.wait_for(
+            _save_beat(text, path, rate, pitch, voice), timeout=60
+        ))
         if not path.exists() or path.stat().st_size == 0:
             raise RuntimeError("edge-tts save produced an empty file")
         print("TTS ok (save fallback, no word boundaries)")
@@ -521,7 +650,7 @@ def synthesize_beat(text, path, rate=RATE, pitch=PITCH):
         return None, True
     except Exception as exc:  # noqa: BLE001 - fallback must never hard-fail
         words = len(text.split())
-        estimated = max(MIN_BEAT_SECONDS, words / FALLBACK_WORDS_PER_SECOND)
+        estimated = max(min_seconds, words / FALLBACK_WORDS_PER_SECOND)
         print(
             f"WARNING: edge-tts save failed ({exc!r}); "
             f"falling back to {estimated:.2f}s of silence.",
@@ -670,6 +799,109 @@ def generate_voiceover(beats):
             lines.append(f"file '{silence.resolve()}'")
     lines.append(f"file '{tail.resolve()}'")
     concat_list.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    raw_voiceover = TMP / "voiceover_raw.mp3"
+    run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            concat_list,
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "128k",
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
+            raw_voiceover,
+        ]
+    )
+    normalize_voiceover(raw_voiceover, PUBLIC / "voiceover.mp3")
+    return timed_beats, words, total
+
+
+def generate_dialogue_voiceover(beats):
+    """oggy_dialogue: Hindi character dialogue, NO narrator.
+
+    Each beat's lines (OGGY_DIALOGUE) are synthesized per speaker with
+    that character's edge-tts voice/rate/pitch, tempo-shifted by
+    TEMPO_DIALOGUE via apply_tempo inside synthesize_beat (word
+    boundaries scaled with it). Beat timing = sum of its line
+    durations + LINE_GAP_SECONDS between lines; captions are the
+    dialogue words with per-line timings. Fallback chain per line is
+    the same as narration (stream boundaries -> save -> silent
+    estimate at FALLBACK_WORDS_PER_SECOND, min 0.9s per line).
+    Returns (timed_beats, words, total).
+    """
+    print("oggy_dialogue: Hindi dialogue dub, no narrator.")
+    segments = []  # (file, gap_after_seconds)
+    timed_beats = []
+    words = []
+    cursor = 0.0
+    for beat in beats:
+        lines = OGGY_DIALOGUE.get(beat["id"]) or [("OGGY", beat["text"])]
+        beat_start = cursor
+        for line_i, (speaker, line) in enumerate(lines):
+            voice, rate, pitch = DIALOGUE_VOICES.get(
+                speaker, DIALOGUE_VOICES["OGGY"]
+            )
+            path = TMP / f"dlg_{beat['id']}_{line_i:02d}_{speaker.lower()}.mp3"
+            print(f"Beat {beat['id']} {speaker}: {line}")
+            timings, _used_tts = synthesize_beat(
+                line, path, rate, pitch, voice=voice, min_seconds=0.9
+            )
+            duration = probe_duration(path)
+            if not timings:
+                timings = distribute_words(line, duration)
+            words.extend(
+                normalize_words(timings, cursor, cursor + duration)
+            )
+            cursor += duration
+            last_line = line_i == len(lines) - 1
+            gap = GAP_SECONDS if last_line else LINE_GAP_SECONDS
+            segments.append((path, gap))
+            if not last_line:
+                cursor += LINE_GAP_SECONDS
+        timed_beats.append(
+            {
+                **beat,
+                "text": " ".join(line for _speaker, line in lines),
+                "dialogue": [
+                    {"speaker": speaker, "text": line}
+                    for speaker, line in lines
+                ],
+                "start": round(beat_start, 3),
+                "end": round(cursor, 3),
+            }
+        )
+        cursor += GAP_SECONDS
+
+    words.sort(key=lambda w: w["start"])
+    total = timed_beats[-1]["end"] + TAIL_SECONDS
+
+    silence_cache = {}
+
+    def silence_file(seconds):
+        if seconds not in silence_cache:
+            path = TMP / f"silence_{int(seconds * 1000)}.mp3"
+            make_silence(path, seconds)
+            silence_cache[seconds] = path
+        return silence_cache[seconds]
+
+    concat_list = TMP / "concat.txt"
+    concat_lines = []
+    for i, (path, gap) in enumerate(segments):
+        concat_lines.append(f"file '{path.resolve()}'")
+        if i < len(segments) - 1:
+            concat_lines.append(f"file '{silence_file(gap).resolve()}'")
+    concat_lines.append(f"file '{silence_file(TAIL_SECONDS).resolve()}'")
+    concat_list.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
 
     raw_voiceover = TMP / "voiceover_raw.mp3"
     run(
@@ -911,6 +1143,179 @@ OGGY_EVENTS = {
 }
 
 
+# --- oggy_sounds: sounds-only dialogue track (no narration/TTS) ----------
+# Like the reference Oggy AI opening: music + laughter + cartoon
+# gibberish/meow/honk/boing, no spoken words. voiceover.mp3 becomes the
+# cartoon vocalizations track; sfx.mp3 carries louder music + reaction
+# SFX. Beat timing is fixed/musical (~70s total), captions are empty.
+
+def synth_vocal_sounds():
+    """Extra dialogue vocalizations for oggy_sounds, lavfi-synthesized.
+
+    babble: rapid formant-glide syllables ("blah-blah" gibberish);
+    giggle: high fast cockroach giggle pulses; cheer: rising "yay"
+    glide; sneeze: noise+sine burst. Returns {name: path}.
+    """
+    sounds = {
+        # Gibberish babble: ~7 syllables/sec, pitch wobbles per syllable,
+        # formant-ish harmonic stack, AM pulse envelope per syllable.
+        "babble": (
+            "(sin(2*PI*(430*t+28*sin(2*PI*3.5*t)))"
+            "+0.45*sin(2*PI*(860*t+56*sin(2*PI*3.5*t)))"
+            "+0.2*sin(2*PI*(1290*t+84*sin(2*PI*3.5*t))))"
+            "*pow(max(sin(2*PI*7*t),0),1.6)"
+            "*pow(sin(PI*t/1.15),0.8)*0.95",
+            1.15,
+        ),
+        # Higher, squeakier babble variant (cockroach chatter).
+        "babble_high": (
+            "(sin(2*PI*(720*t+40*sin(2*PI*5*t)))"
+            "+0.4*sin(2*PI*(1440*t+80*sin(2*PI*5*t))))"
+            "*pow(max(sin(2*PI*9*t),0),1.6)"
+            "*pow(sin(PI*t/0.85),0.8)*0.85",
+            0.85,
+        ),
+        # Cockroach giggle: high fast descending pulses.
+        "giggle": (
+            "(sin(2*PI*(980*t-160*t*t))"
+            "+0.35*sin(2*PI*(1960*t-320*t*t)))"
+            "*pow(max(sin(2*PI*11*t),0),2.2)*exp(-1.8*t)*0.9",
+            0.8,
+        ),
+        # Cheer "yay": rising glide 600->1150 Hz with vibrato + harmonic.
+        "cheer": (
+            "(sin(2*PI*(600*t+390*t*t)+0.5*sin(2*PI*8*t))"
+            "+0.35*sin(2*PI*(1200*t+780*t*t)+0.5*sin(2*PI*8*t)))"
+            "*pow(sin(PI*t/0.7),1.1)*0.95",
+            0.7,
+        ),
+        # Sneeze burst: pitched chirp + breath noise, sharp attack.
+        "sneeze": (
+            "(sin(2*PI*(900*t-500*t*t))+0.8*(random(0)-0.5))"
+            "*pow(sin(PI*t/0.32),1.5)*0.95",
+            0.32,
+        ),
+    }
+    paths = {}
+    for name, (expression, duration) in sounds.items():
+        path = TMP / f"vocal_{name}.mp3"
+        synth_sfx(path, expression, duration)
+        paths[name] = path
+    return paths
+
+
+# Vocal placement per beat: [(sound, fraction_of_beat, volume)]. Denser
+# than oggy_cartoon narration mode since this IS the dialogue: babble
+# opens most beats, laugh/giggle on funny beats, cry/sigh/grunt on
+# scared/sad/impact beats, cheer on wins. Sounds come from
+# synth_vocal_sounds + synth_oggy_sounds + synth_cartoon_sounds.
+SOUNDS_VOCAL_EVENTS = {
+    "hook": [("babble", 0.04, 0.9), ("meow", 0.5, 0.85),
+             ("giggle", 0.72, 0.8)],
+    "exception": [("babble_high", 0.04, 0.8), ("giggle", 0.45, 0.8),
+                  ("laugh", 0.7, 0.85)],
+    "wardrobe": [("babble", 0.04, 0.8), ("grunt", 0.52, 0.9),
+                 ("meow", 0.64, 0.85), ("giggle", 0.82, 0.75)],
+    "fridge": [("babble_high", 0.04, 0.8), ("grunt", 0.55, 0.9),
+               ("meow", 0.68, 0.85), ("laugh", 0.84, 0.8)],
+    "no_blink": [("babble", 0.04, 0.7), ("sigh", 0.55, 0.8),
+                 ("grunt", 0.8, 0.75)],
+    "teachers_desk": [("babble_high", 0.04, 0.8), ("giggle", 0.5, 0.85),
+                      ("laugh", 0.72, 0.9)],
+    "loophole": [("babble", 0.04, 0.85), ("cheer", 0.62, 0.85),
+                 ("giggle", 0.82, 0.75)],
+    "basketball": [("babble", 0.04, 0.85), ("cheer", 0.5, 0.95),
+                   ("laugh", 0.78, 0.85)],
+    "cinema_montage": [("babble_high", 0.04, 0.8), ("giggle", 0.45, 0.85),
+                       ("laugh", 0.75, 0.9)],
+    "bully_passenger": [("babble", 0.04, 0.8), ("cry", 0.5, 0.8),
+                        ("giggle", 0.8, 0.8)],
+    "sneeze_chain": [("sneeze", 0.18, 0.9), ("sneeze", 0.42, 0.9),
+                     ("meow", 0.62, 0.85), ("laugh", 0.8, 0.9)],
+    "rooftop_edge": [("babble", 0.04, 0.75), ("cry", 0.45, 0.85),
+                     ("sigh", 0.78, 0.75)],
+    "ben_plan": [("babble", 0.04, 0.75), ("babble_high", 0.5, 0.7),
+                 ("cheer", 0.82, 0.8)],
+    "home_kitchen": [("babble", 0.04, 0.85), ("cheer", 0.55, 0.9),
+                     ("laugh", 0.78, 0.9)],
+    "ending_loop": [("babble_high", 0.04, 0.8), ("meow", 0.45, 0.85),
+                    ("laugh", 0.68, 0.9), ("cheer", 0.86, 0.85)],
+}
+
+
+def generate_sounds_voiceover(beats):
+    """oggy_sounds dialogue track: NO TTS, cartoon vocalizations only.
+
+    Beat durations are proportional to the story's beat word counts
+    scaled so beats + gaps + tail total SOUNDS_TOTAL_SECONDS (~70s,
+    like the 1:09 reference). Returns (timed_beats, [], total) with
+    empty words so there are no captions; counter fields are retained.
+    """
+    print("oggy_sounds: no narration/TTS; cartoon dialogue sounds only.")
+    weights = [max(6, len(b["text"].split())) for b in beats]
+    available = (
+        SOUNDS_TOTAL_SECONDS - TAIL_SECONDS - GAP_SECONDS * (len(beats) - 1)
+    )
+    durations = [available * w / sum(weights) for w in weights]
+
+    timed_beats = []
+    cursor = 0.0
+    for beat, duration in zip(beats, durations):
+        start = cursor
+        end = start + duration
+        timed_beats.append(
+            {**beat, "start": round(start, 3), "end": round(end, 3)}
+        )
+        cursor = end + GAP_SECONDS
+    total = timed_beats[-1]["end"] + TAIL_SECONDS
+
+    sounds = synth_vocal_sounds()
+    sounds.update(synth_oggy_sounds())
+    sounds.update(synth_cartoon_sounds())
+
+    events = []
+    for beat in timed_beats:
+        duration = beat["end"] - beat["start"]
+        for name, fraction, volume in SOUNDS_VOCAL_EVENTS.get(beat["id"], []):
+            events.append(
+                (sounds[name], beat["start"] + fraction * duration, volume)
+            )
+    events = [
+        (path, min(max(at, 0.0), max(0.0, total - 0.05)), volume)
+        for path, at, volume in events
+    ]
+
+    filter_lines = [f"[0:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS[base];"]
+    labels = ["[base]"]
+    for i, (_path, at, volume) in enumerate(events, start=1):
+        delay_ms = int(round(at * 1000))
+        filter_lines.append(
+            f"[{i}:a]adelay={delay_ms}|{delay_ms},volume={volume}[e{i}];"
+        )
+        labels.append(f"[e{i}]")
+    filter_lines.append(
+        "".join(labels)
+        + f"amix=inputs={len(labels)}:duration=first:normalize=0,"
+        "alimiter=limit=0.92[out]"
+    )
+    filter_script = TMP / "vocal_filter.txt"
+    filter_script.write_text("\n".join(filter_lines) + "\n", encoding="utf-8")
+
+    cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
+    for path, _at, _volume in events:
+        cmd += ["-i", path]
+    cmd += [
+        "-filter_complex_script", filter_script,
+        "-map", "[out]",
+        "-t", f"{total:.3f}",
+        "-c:a", "libmp3lame", "-b:a", "128k",
+        "-ar", "44100", "-ac", "2",
+        PUBLIC / "voiceover.mp3",
+    ]
+    run(cmd)
+    return timed_beats, [], total
+
+
 # --- Background music -------------------------------------------------------
 # Upbeat playful loop baked into sfx.mp3 under the narration:
 # C-G-Am-F, 2s per chord (8s loop), 120 bpm. Catchy lead melody kids can
@@ -925,6 +1330,12 @@ MUSIC_CHORDS = [
 ]
 MUSIC_LOOP_SECONDS = 8.0
 MUSIC_VOLUME = 0.34  # bus gain in final mix (~-20 LUFS under -16 LUFS voice)
+# oggy_sounds: music is the main track (no narration), so it sits much
+# more prominent, still under the vocalization peaks on voiceover.mp3.
+MUSIC_VOLUME_SOUNDS = 0.58
+# oggy_dialogue: music prominent like a cartoon dub track, but the
+# spoken Hindi lines stay clearly on top.
+MUSIC_VOLUME_DIALOGUE = 0.45
 
 
 def generate_music_loop(path):
@@ -1024,6 +1435,36 @@ def generate_music_loop(path):
     run(cmd)
 
 
+def music_volume():
+    if NARRATION_STYLE == "oggy_sounds":
+        return MUSIC_VOLUME_SOUNDS
+    if NARRATION_STYLE == "oggy_dialogue":
+        return MUSIC_VOLUME_DIALOGUE
+    return MUSIC_VOLUME
+
+
+# oggy_dialogue between-lines reactions: cockroach giggles, cheers and
+# meows layered over the dialogue (laugh/grunt/honk/boing/slide/impact
+# already come from OGGY_EVENTS + CARTOON_EVENTS in this mode).
+DIALOGUE_EVENTS = {
+    "hook": [("giggle", 0.38, 0.5), ("meow", 0.9, 0.5)],
+    "exception": [("giggle", 0.55, 0.5)],
+    "wardrobe": [("giggle", 0.68, 0.5)],
+    "fridge": [("giggle", 0.82, 0.5)],
+    "no_blink": [("giggle", 0.62, 0.45)],
+    "teachers_desk": [("giggle", 0.62, 0.5)],
+    "loophole": [("cheer", 0.88, 0.5)],
+    "basketball": [("cheer", 0.62, 0.55), ("giggle", 0.9, 0.45)],
+    "cinema_montage": [("giggle", 0.4, 0.5)],
+    "bully_passenger": [("giggle", 0.88, 0.5)],
+    "sneeze_chain": [("giggle", 0.62, 0.5)],
+    "rooftop_edge": [("cheer", 0.9, 0.45)],
+    "ben_plan": [("cheer", 0.9, 0.5)],
+    "home_kitchen": [("cheer", 0.62, 0.55), ("meow", 0.9, 0.5)],
+    "ending_loop": [("giggle", 0.62, 0.5), ("cheer", 0.92, 0.5)],
+}
+
+
 def generate_sfx(beats, total):
     pop = TMP / "pop.mp3"
     ding = TMP / "ding.mp3"
@@ -1039,8 +1480,11 @@ def generate_sfx(beats, total):
     )
     synth_whoosh(whoosh)
     cartoon = synth_cartoon_sounds()
-    if NARRATION_STYLE == "oggy_cartoon":
+    if NARRATION_STYLE in ("oggy_cartoon", "oggy_sounds", "oggy_dialogue"):
         cartoon.update(synth_oggy_sounds())
+    if NARRATION_STYLE == "oggy_dialogue":
+        # giggle/cheer/babble for between-the-lines reactions.
+        cartoon.update(synth_vocal_sounds())
     music_loop = TMP / "music_loop.mp3"
     generate_music_loop(music_loop)
 
@@ -1062,8 +1506,17 @@ def generate_sfx(beats, total):
             events.append(
                 (cartoon[sound], beat["start"] + fraction * duration, volume)
             )
-        if NARRATION_STYLE == "oggy_cartoon":
+        if NARRATION_STYLE in ("oggy_cartoon", "oggy_sounds",
+                               "oggy_dialogue"):
             for sound, fraction, volume in OGGY_EVENTS.get(beat["id"], []):
+                events.append(
+                    (cartoon[sound],
+                     beat["start"] + fraction * duration, volume)
+                )
+        if NARRATION_STYLE == "oggy_dialogue":
+            for sound, fraction, volume in DIALOGUE_EVENTS.get(
+                beat["id"], []
+            ):
                 events.append(
                     (cartoon[sound],
                      beat["start"] + fraction * duration, volume)
@@ -1088,22 +1541,25 @@ def generate_sfx(beats, total):
         for path, at, volume in events
     ]
 
+    # oggy_sounds: reaction SFX a touch louder (no narration to protect).
+    sfx_gain = 1.15 if NARRATION_STYLE == "oggy_sounds" else 1.0
     filter_lines = [f"[0:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS[base];"]
     labels = ["[base]"]
     for i, (_path, at, volume) in enumerate(events, start=1):
         delay_ms = int(round(at * 1000))
         filter_lines.append(
-            f"[{i}:a]adelay={delay_ms}|{delay_ms},volume={volume}[e{i}];"
+            f"[{i}:a]adelay={delay_ms}|{delay_ms},"
+            f"volume={volume * sfx_gain:.3f}[e{i}];"
         )
         labels.append(f"[e{i}]")
-    # Background music: looped input is last; fade in/out, low bus gain so
-    # narration and cartoon SFX stay on top.
+    # Background music: looped input is last; fade in/out, bus gain so
+    # narration/vocalizations and cartoon SFX stay on top.
     music_index = len(events) + 1
     fade_out_start = max(0.0, total - 1.5)
     filter_lines.append(
         f"[{music_index}:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,"
         f"afade=t=in:st=0:d=0.5,afade=t=out:st={fade_out_start:.3f}:d=1.5,"
-        f"volume={MUSIC_VOLUME}[music];"
+        f"volume={music_volume()}[music];"
     )
     labels.append("[music]")
     filter_lines.append(
@@ -1174,7 +1630,14 @@ def main():
     TMP.mkdir(parents=True)
 
     try:
-        beats, words, total = generate_voiceover(story["beats"])
+        if NARRATION_STYLE == "oggy_sounds":
+            beats, words, total = generate_sounds_voiceover(story["beats"])
+        elif NARRATION_STYLE == "oggy_dialogue":
+            beats, words, total = generate_dialogue_voiceover(
+                story["beats"]
+            )
+        else:
+            beats, words, total = generate_voiceover(story["beats"])
         generate_sfx(beats, total)
         mix_narration_wav(total)
     finally:
