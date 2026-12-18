@@ -167,9 +167,91 @@ function makeCanvas(
 function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 1;
   texture.needsUpdate = true;
   return texture;
+}
+
+// Fake soft contact shadow (shared radial-gradient texture, created once).
+let blobShadowTexture: THREE.CanvasTexture | null = null;
+function getBlobShadowTexture(): THREE.CanvasTexture {
+  if (!blobShadowTexture) {
+    const [canvas, ctx] = makeCanvas(128, 128);
+    const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    blobShadowTexture = toTexture(canvas);
+  }
+  return blobShadowTexture;
+}
+
+const BlobShadow: React.FC<{
+  p: Vec3;
+  scale: [number, number];
+  opacity?: number;
+}> = ({p, scale, opacity = 0.35}) => {
+  const tex = useMemo(getBlobShadowTexture, []);
+  return (
+    <mesh position={p} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+      <planeGeometry args={scale} />
+      <meshBasicMaterial
+        map={tex}
+        color="#1e2a78"
+        transparent
+        opacity={opacity}
+        depthWrite={false}
+      />
+    </mesh>
+  );
+};
+
+/**
+ * Bake cheap directional shading into vertex colors so set pieces can use
+ * unlit meshBasicMaterial (huge SwiftShader win) while keeping 3D depth:
+ * top faces brightest, front normal, sides/back progressively darker.
+ */
+function shadeGeometry(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const normal = geo.attributes.normal;
+  const colors = new Float32Array(normal.count * 3);
+  for (let i = 0; i < normal.count; i++) {
+    const nx = normal.getX(i);
+    const ny = normal.getY(i);
+    const nz = normal.getZ(i);
+    let shade: number;
+    if (Math.abs(ny) > 0.9) {
+      shade = ny > 0 ? 1.1 : 0.55;
+    } else if (Math.abs(nz) > 0.9) {
+      shade = nz > 0 ? 1.0 : 0.7;
+    } else if (Math.abs(nx) > 0.9) {
+      shade = nx > 0 ? 0.84 : 0.68;
+    } else {
+      // Curved surfaces: smooth gradient toward the key light direction.
+      shade = 0.74 + 0.42 * Math.max(0, nx * 0.45 + ny * 0.55 + nz * 0.7);
+    }
+    colors[i * 3] = shade;
+    colors[i * 3 + 1] = shade;
+    colors[i * 3 + 2] = shade;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+// Procedural textures are cached process-wide: beats remount sets/avatars,
+// and recreating canvases on every mount is pure overhead in software GL.
+const textureCache = new Map<string, THREE.CanvasTexture>();
+function cachedTexture(
+  key: string,
+  factory: () => THREE.CanvasTexture,
+): THREE.CanvasTexture {
+  let tex = textureCache.get(key);
+  if (!tex) {
+    tex = factory();
+    textureCache.set(key, tex);
+  }
+  return tex;
 }
 
 function createFaceTexture(
@@ -1122,6 +1204,8 @@ interface AvatarProps {
   phaseOffset?: number;
   /** Extra head yaw toward a partner. */
   lookYaw?: number;
+  /** Blob-shadow height (raised sidewalk on street). */
+  groundY?: number;
 }
 
 const Avatar: React.FC<AvatarProps> = ({
@@ -1139,17 +1223,31 @@ const Avatar: React.FC<AvatarProps> = ({
   holdSide = 1,
   phaseOffset = 0,
   lookYaw = 0,
+  groundY = 0.02,
 }) => {
   const faceTextures = useMemo(
     () => ({
-      open: createFaceTexture(expression, false, variant),
-      blink: createFaceTexture(expression, true, variant),
+      open: cachedTexture(`face-${variant}-${expression}`, () =>
+        createFaceTexture(expression, false, variant),
+      ),
+      blink: cachedTexture(`face-${variant}-${expression}-blink`, () =>
+        createFaceTexture(expression, true, variant),
+      ),
     }),
     [expression, variant],
   );
-  const zzzTexture = useMemo(createZzzTexture, []);
-  const capTexture = useMemo(createCapTexture, []);
-  const hussChestTexture = useMemo(createHussChestTexture, []);
+  const zzzTexture = useMemo(
+    () => cachedTexture('zzz', createZzzTexture),
+    [],
+  );
+  const capTexture = useMemo(
+    () => cachedTexture('cap', createCapTexture),
+    [],
+  );
+  const hussChestTexture = useMemo(
+    () => cachedTexture('huss-chest', createHussChestTexture),
+    [],
+  );
 
   if (action === 'missing') {
     return null;
@@ -1185,46 +1283,46 @@ const Avatar: React.FC<AvatarProps> = ({
     const outerX = (side === 'L' ? -1 : 1) * 0.215;
     return (
       <group position={[hipX, 0.6, 0]} rotation={[legX, 0, 0]}>
-        <mesh castShadow position={[0, -0.15, 0]}>
+        <mesh position={[0, -0.15, 0]}>
           <roundedBoxGeometry args={[0.42, 0.3, 0.44, 2, 0.050]} />
           <meshLambertMaterial color={legColor} />
         </mesh>
         {/* Huss tracksuit white side stripe */}
         {variant === 'huss' && !simple ? (
-          <mesh castShadow position={[outerX, -0.15, 0]}>
+          <mesh position={[outerX, -0.15, 0]}>
             <boxGeometry args={[0.03, 0.3, 0.11]} />
             <meshLambertMaterial color="#ffffff" />
           </mesh>
         ) : null}
         <group position={[0, -0.3, 0]} rotation={[knee, 0, 0]}>
-          <mesh castShadow position={[0, -0.13, 0]}>
+          <mesh position={[0, -0.13, 0]}>
             <roundedBoxGeometry args={[0.4, 0.26, 0.42, 2, 0.050]} />
             <meshLambertMaterial color={legColor} />
           </mesh>
           {variant === 'huss' && !simple ? (
-            <mesh castShadow position={[outerX, -0.13, 0]}>
+            <mesh position={[outerX, -0.13, 0]}>
               <boxGeometry args={[0.03, 0.26, 0.11]} />
               <meshLambertMaterial color="#ffffff" />
             </mesh>
           ) : null}
           {!simple ? (
-            <mesh castShadow position={[0, -0.24, 0]}>
+            <mesh position={[0, -0.24, 0]}>
               <boxGeometry args={[0.44, 0.08, 0.46]} />
               <meshLambertMaterial color={config.legCuff} />
             </mesh>
           ) : null}
-          <mesh castShadow position={[0, -0.32, 0.09]}>
+          <mesh position={[0, -0.32, 0.09]}>
             <roundedBoxGeometry args={[0.48, 0.17, 0.68, 2, 0.050]} />
             <meshLambertMaterial color={config.shoe} />
           </mesh>
           {!simple ? (
-            <mesh castShadow position={[0, -0.42, 0.09]}>
+            <mesh position={[0, -0.42, 0.09]}>
               <boxGeometry args={[0.5, 0.04, 0.7]} />
               <meshLambertMaterial color="#c9ced6" />
             </mesh>
           ) : null}
           {variant === 'huss' && !simple ? (
-            <mesh castShadow position={[0, -0.3, 0.12]}>
+            <mesh position={[0, -0.3, 0.12]}>
               <boxGeometry args={[0.49, 0.05, 0.34]} />
               <meshLambertMaterial color="#ffd91a" />
             </mesh>
@@ -1241,34 +1339,34 @@ const Avatar: React.FC<AvatarProps> = ({
     const elbow = side === 'L' ? pose.elbowL : pose.elbowR;
     return (
       <group position={[shoulderX, 1.3, 0]} rotation={[armX, 0, armZ]}>
-        <mesh castShadow position={[0, -upperArmLen / 2, 0]}>
+        <mesh position={[0, -upperArmLen / 2, 0]}>
           <roundedBoxGeometry args={[armW, upperArmLen, 0.42, 2, 0.06]} />
           <meshLambertMaterial color={sleeveColor} />
         </mesh>
         <group position={[0, -upperArmLen, 0]} rotation={[-elbow, 0, 0]}>
           {!simple ? (
-            <mesh castShadow position={[0, -0.03, 0]}>
+            <mesh position={[0, -0.03, 0]}>
               <boxGeometry args={[armW + 0.04, 0.11, 0.45]} />
               <meshLambertMaterial color={config.cuff} />
             </mesh>
           ) : null}
-          <mesh castShadow position={[0, -forearmLen / 2, 0]}>
+          <mesh position={[0, -forearmLen / 2, 0]}>
             <roundedBoxGeometry args={[armW - 0.02, forearmLen, 0.4, 2, 0.06]} />
             <meshLambertMaterial color={skinColor} />
           </mesh>
           {variant === 'ben' && side === 'L' && !simple ? (
             <group position={[0, -forearmLen + 0.08, 0]}>
-              <mesh castShadow>
+              <mesh>
                 <boxGeometry args={[0.37, 0.11, 0.43]} />
                 <meshLambertMaterial color="#22262c" />
               </mesh>
-              <mesh castShadow position={[0, 0, 0.225]}>
+              <mesh position={[0, 0, 0.225]}>
                 <boxGeometry args={[0.19, 0.15, 0.03]} />
                 <meshBasicMaterial color="#57e6ff" />
               </mesh>
             </group>
           ) : null}
-          <mesh castShadow position={[0, -forearmLen - 0.05, 0]}>
+          <mesh position={[0, -forearmLen - 0.05, 0]}>
             <roundedBoxGeometry args={[0.34, 0.17, 0.36, 2, 0.050]} />
             <meshLambertMaterial color={skinColor} />
           </mesh>
@@ -1283,7 +1381,7 @@ const Avatar: React.FC<AvatarProps> = ({
         return (
           <group>
             {/* Chest decal: gold trim + HUSS bubble letters */}
-            <mesh castShadow position={[0, 0.97, 0.268]}>
+            <mesh position={[0, 0.97, 0.268]}>
               <planeGeometry args={[0.92, 0.72]} />
               <meshLambertMaterial map={hussChestTexture} />
             </mesh>
@@ -1299,7 +1397,7 @@ const Avatar: React.FC<AvatarProps> = ({
         const scarfSway = Math.sin(t * 3.4 - 0.6) * 0.16;
         return (
           <group>
-            <mesh castShadow position={[0, 0.97, 0.262]}>
+            <mesh position={[0, 0.97, 0.262]}>
               <boxGeometry args={[0.34, 0.82, 0.03]} />
               <meshLambertMaterial color="#f4f4f4" />
             </mesh>
@@ -1309,17 +1407,17 @@ const Avatar: React.FC<AvatarProps> = ({
                 <meshLambertMaterial color="#ffffff" />
               </mesh>
             ))}
-            <mesh castShadow position={[0, 1.41, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <mesh position={[0, 1.41, 0]} rotation={[Math.PI / 2, 0, 0]}>
               <torusGeometry args={[0.33, 0.11, 8, 16]} />
               <meshLambertMaterial color="#1e9e57" />
             </mesh>
             {!simple ? (
               <group position={[0.27, 1.36, 0.3]} rotation={[scarfSway * 0.6, 0, scarfSway]}>
-                <mesh castShadow position={[0, -0.27, 0]}>
+                <mesh position={[0, -0.27, 0]}>
                   <boxGeometry args={[0.22, 0.54, 0.06]} />
                   <meshLambertMaterial color="#1e9e57" />
                 </mesh>
-                <mesh castShadow position={[0, -0.5, 0.005]}>
+                <mesh position={[0, -0.5, 0.005]}>
                   <boxGeometry args={[0.22, 0.09, 0.065]} />
                   <meshLambertMaterial color="#ffd23e" />
                 </mesh>
@@ -1332,11 +1430,11 @@ const Avatar: React.FC<AvatarProps> = ({
         return (
           <group>
             {/* Dress skirt */}
-            <mesh castShadow position={[0, 0.54, 0]}>
+            <mesh position={[0, 0.54, 0]}>
               <coneGeometry args={[0.68, 0.72, 12, 1, true]} />
               <meshLambertMaterial color="#ff7fb0" side={THREE.DoubleSide} />
             </mesh>
-            <mesh castShadow position={[0, 0.88, 0]}>
+            <mesh position={[0, 0.88, 0]}>
               <boxGeometry args={[1.02, 0.1, 0.52]} />
               <meshLambertMaterial color="#ffffff" />
             </mesh>
@@ -1352,7 +1450,7 @@ const Avatar: React.FC<AvatarProps> = ({
               </mesh>
             ))}
             {!simple ? (
-              <mesh castShadow position={[0, 1.18, 0.27]}>
+              <mesh position={[0, 1.18, 0.27]}>
                 <torusGeometry args={[0.13, 0.028, 6, 14]} />
                 <meshLambertMaterial color="#ffd91a" emissive="#7a5c00" emissiveIntensity={0.4} />
               </mesh>
@@ -1362,16 +1460,16 @@ const Avatar: React.FC<AvatarProps> = ({
       case 'teacher':
         return (
           <group>
-            <mesh castShadow position={[0, 0.98, 0.262]}>
+            <mesh position={[0, 0.98, 0.262]}>
               <boxGeometry args={[0.36, 0.86, 0.03]} />
               <meshLambertMaterial color="#f4f4f4" />
             </mesh>
             {/* Red tie + knot */}
-            <mesh castShadow position={[0, 1.02, 0.285]}>
+            <mesh position={[0, 1.02, 0.285]}>
               <boxGeometry args={[0.13, 0.62, 0.035]} />
               <meshLambertMaterial color="#c81e1e" />
             </mesh>
-            <mesh castShadow position={[0, 1.36, 0.285]} rotation={[0, 0, Math.PI / 4]}>
+            <mesh position={[0, 1.36, 0.285]} rotation={[0, 0, Math.PI / 4]}>
               <boxGeometry args={[0.15, 0.15, 0.04]} />
               <meshLambertMaterial color="#a31616" />
             </mesh>
@@ -1387,7 +1485,7 @@ const Avatar: React.FC<AvatarProps> = ({
               </mesh>
             ))}
             {!simple ? (
-              <mesh castShadow position={[-0.38, 1.14, 0.27]}>
+              <mesh position={[-0.38, 1.14, 0.27]}>
                 <boxGeometry args={[0.14, 0.1, 0.03]} />
                 <meshLambertMaterial color="#ffd91a" />
               </mesh>
@@ -1397,17 +1495,17 @@ const Avatar: React.FC<AvatarProps> = ({
       case 'bully':
         return (
           <group>
-            <mesh castShadow position={[0, 0.75, 0.262]}>
+            <mesh position={[0, 0.75, 0.262]}>
               <boxGeometry args={[0.98, 0.2, 0.03]} />
               <meshLambertMaterial color="#d7261e" />
             </mesh>
             {/* Gold chain + pendant */}
-            <mesh castShadow position={[0, 1.22, 0.24]} rotation={[0.5, 0, 0]}>
+            <mesh position={[0, 1.22, 0.24]} rotation={[0.5, 0, 0]}>
               <torusGeometry args={[0.27, 0.045, 8, 18]} />
               <meshLambertMaterial color="#f2c531" emissive="#7a5200" emissiveIntensity={0.45} />
             </mesh>
             {!simple ? (
-              <mesh castShadow position={[0, 0.96, 0.3]} rotation={[0, 0, Math.PI / 4]}>
+              <mesh position={[0, 0.96, 0.3]} rotation={[0, 0, Math.PI / 4]}>
                 <boxGeometry args={[0.17, 0.17, 0.05]} />
                 <meshLambertMaterial color="#ffd91a" emissive="#7a5200" emissiveIntensity={0.5} />
               </mesh>
@@ -1417,16 +1515,16 @@ const Avatar: React.FC<AvatarProps> = ({
       case 'girl':
         return (
           <group>
-            <mesh castShadow position={[0, 0.54, 0]}>
+            <mesh position={[0, 0.54, 0]}>
               <coneGeometry args={[0.66, 0.72, 12, 1, true]} />
               <meshLambertMaterial color="#e63b4e" side={THREE.DoubleSide} />
             </mesh>
-            <mesh castShadow position={[0, 0.88, 0]}>
+            <mesh position={[0, 0.88, 0]}>
               <boxGeometry args={[1.02, 0.1, 0.52]} />
               <meshLambertMaterial color="#ffffff" />
             </mesh>
             {!simple ? (
-              <mesh castShadow position={[0, 1.18, 0.27]} rotation={[0, 0, Math.PI / 4]}>
+              <mesh position={[0, 1.18, 0.27]} rotation={[0, 0, Math.PI / 4]}>
                 <boxGeometry args={[0.18, 0.18, 0.04]} />
                 <meshLambertMaterial color="#ff8fab" />
               </mesh>
@@ -1436,7 +1534,7 @@ const Avatar: React.FC<AvatarProps> = ({
       case 'crowd':
       default:
         return (
-          <mesh castShadow position={[0, 1.20, 0.262]}>
+          <mesh position={[0, 1.20, 0.262]}>
             <boxGeometry args={[0.98, 0.14, 0.03]} />
             <meshLambertMaterial color="#ffffff" />
           </mesh>
@@ -1459,7 +1557,7 @@ const Avatar: React.FC<AvatarProps> = ({
           </mesh>
         ),
       )}
-      <mesh castShadow position={[0, 0.42, 0.35]}>
+      <mesh position={[0, 0.42, 0.35]}>
         <boxGeometry args={[0.12, 0.04, 0.03]} />
         <meshLambertMaterial color="#22262c" />
       </mesh>
@@ -1468,9 +1566,9 @@ const Avatar: React.FC<AvatarProps> = ({
 
   const spikyHair = (spikeHeight: number) => (
     <group>
-      <mesh castShadow position={[0, 0.63, -0.02]}>
+      <mesh position={[0, 0.63, -0.02]}>
         <roundedBoxGeometry args={[0.68, 0.17, 0.64, 2, 0.050]} />
-        <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+        <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
       </mesh>
       {[
         {x: -0.25, z: 0.1, rz: 0.42, rx: -0.15},
@@ -1485,7 +1583,7 @@ const Avatar: React.FC<AvatarProps> = ({
           rotation={[spike.rx, 0, spike.rz]}
         >
           <boxGeometry args={[0.15, spikeHeight, 0.15]} />
-          <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+          <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
         </mesh>
       ))}
     </group>
@@ -1499,7 +1597,7 @@ const Avatar: React.FC<AvatarProps> = ({
             {[-0.33, 0.33].map((hairX) => (
               <mesh key={`huss-hair-${hairX}`} position={[hairX, 0.42, 0]}>
                 <boxGeometry args={[0.09, 0.36, 0.56]} />
-                <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+                <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
               </mesh>
             ))}
             {/* Forward blue cap with yellow H */}
@@ -1510,20 +1608,20 @@ const Avatar: React.FC<AvatarProps> = ({
                 Math.sin(t * 3.1 - 0.9) * 0.03,
               ]}
             >
-              <mesh castShadow position={[0, 0.68, -0.02]}>
+              <mesh position={[0, 0.68, -0.02]}>
                 <roundedBoxGeometry args={[0.72, 0.2, 0.68, 2, 0.050]} />
                 <meshLambertMaterial color="#1b5bd7" />
               </mesh>
-              <mesh castShadow position={[0, 0.68, 0.325]}>
+              <mesh position={[0, 0.68, 0.325]}>
                 <planeGeometry args={[0.4, 0.19]} />
                 <meshLambertMaterial map={capTexture} />
               </mesh>
-              <mesh castShadow position={[0, 0.6, 0.5]}>
+              <mesh position={[0, 0.6, 0.5]}>
                 <boxGeometry args={[0.58, 0.06, 0.4]} />
                 <meshLambertMaterial color="#14449e" />
               </mesh>
               {!simple ? (
-                <mesh castShadow position={[0, 0.8, -0.02]}>
+                <mesh position={[0, 0.8, -0.02]}>
                   <boxGeometry args={[0.16, 0.07, 0.16]} />
                   <meshLambertMaterial color="#ffd91a" />
                 </mesh>
@@ -1541,20 +1639,20 @@ const Avatar: React.FC<AvatarProps> = ({
       case 'mom':
         return (
           <group>
-            <mesh castShadow position={[0, 0.62, -0.03]}>
+            <mesh position={[0, 0.62, -0.03]}>
               <roundedBoxGeometry args={[0.68, 0.2, 0.64, 2, 0.050]} />
-              <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+              <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
             {[-0.33, 0.33].map((hairX) => (
               <mesh key={`mom-hair-${hairX}`} position={[hairX, 0.38, -0.05]}>
                 <boxGeometry args={[0.09, 0.42, 0.52]} />
-                <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+                <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
               </mesh>
             ))}
             {/* Bun */}
-            <mesh castShadow position={[0, 0.8, -0.3]}>
+            <mesh position={[0, 0.8, -0.3]}>
               <sphereGeometry args={[0.21, 10, 8]} />
-              <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+              <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
             {!simple
               ? [-0.34, 0.34].map((earX) => (
@@ -1577,18 +1675,18 @@ const Avatar: React.FC<AvatarProps> = ({
             {[-0.33, 0.33].map((hairX) => (
               <mesh key={`teacher-hair-${hairX}`} position={[hairX, 0.46, -0.05]}>
                 <boxGeometry args={[0.09, 0.34, 0.52]} />
-                <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+                <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
               </mesh>
             ))}
-            <mesh castShadow position={[0, 0.52, -0.3]}>
+            <mesh position={[0, 0.52, -0.3]}>
               <boxGeometry args={[0.64, 0.42, 0.08]} />
-              <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+              <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
             {!simple ? glasses(true) : null}
             {/* Stern moustache */}
-            <mesh castShadow position={[0, 0.19, 0.33]}>
+            <mesh position={[0, 0.19, 0.33]}>
               <boxGeometry args={[0.32, 0.07, 0.03]} />
-              <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+              <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
           </group>
         );
@@ -1603,12 +1701,12 @@ const Avatar: React.FC<AvatarProps> = ({
                 <meshLambertMaterial color="#0a0a0f" />
               </mesh>
             ))}
-            <mesh castShadow position={[0, 0.44, 0.345]}>
+            <mesh position={[0, 0.44, 0.345]}>
               <boxGeometry args={[0.1, 0.045, 0.04]} />
               <meshLambertMaterial color="#0a0a0f" />
             </mesh>
             {!simple ? (
-              <mesh castShadow position={[-0.18, 0.44, 0.375]} rotation={[0, 0, -0.5]}>
+              <mesh position={[-0.18, 0.44, 0.375]} rotation={[0, 0, -0.5]}>
                 <boxGeometry args={[0.16, 0.035, 0.01]} />
                 <meshBasicMaterial color="#bfe6ff" />
               </mesh>
@@ -1618,19 +1716,19 @@ const Avatar: React.FC<AvatarProps> = ({
       case 'girl':
         return (
           <group>
-            <mesh castShadow position={[0, 0.62, -0.03]}>
+            <mesh position={[0, 0.62, -0.03]}>
               <roundedBoxGeometry args={[0.68, 0.2, 0.64, 2, 0.050]} />
-              <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+              <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
             {/* Long hair: back panel + sides */}
-            <mesh castShadow position={[0, -0.05, -0.32]}>
+            <mesh position={[0, -0.05, -0.32]}>
               <roundedBoxGeometry args={[0.66, 1.05, 0.14, 2, 0.045]} />
-              <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+              <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
             {[-0.34, 0.34].map((hairX) => (
               <mesh key={`girl-hair-${hairX}`} position={[hairX, 0.12, 0.02]}>
                 <boxGeometry args={[0.1, 0.85, 0.5]} />
-                <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+                <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
               </mesh>
             ))}
             {/* Bow */}
@@ -1646,7 +1744,7 @@ const Avatar: React.FC<AvatarProps> = ({
                     <meshLambertMaterial color="#ff8fab" />
                   </mesh>
                 ))}
-                <mesh castShadow>
+                <mesh>
                   <sphereGeometry args={[0.07, 8, 6]} />
                   <meshLambertMaterial color="#e63b4e" />
                 </mesh>
@@ -1657,17 +1755,27 @@ const Avatar: React.FC<AvatarProps> = ({
       case 'crowd':
       default:
         return (
-          <mesh castShadow position={[0, 0.62, -0.03]}>
+          <mesh position={[0, 0.62, -0.03]}>
             <roundedBoxGeometry args={[0.68, 0.2, 0.64, 2, 0.050]} />
-            <meshPhongMaterial color={hairColor} shininess={55} specular="#9a9a9a" />
+            <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
           </mesh>
         );
     }
   };
 
   const squashXZ = 1 / Math.sqrt(pose.squashY);
+  const airHeight = Math.max(0, pose.bobY);
 
   return (
+    <>
+      <BlobShadow
+        p={[position[0] + pose.shakeX, groundY, position[2] + 0.06]}
+        scale={[
+          (1.6 * scale) / (1 + airHeight * 0.9),
+          (0.66 * scale) / (1 + airHeight * 0.9),
+        ]}
+        opacity={0.38 / (1 + airHeight * 1.4)}
+      />
     <group
       position={[
         position[0] + pose.shakeX,
@@ -1684,7 +1792,7 @@ const Avatar: React.FC<AvatarProps> = ({
         {renderLeg('L')}
         {renderLeg('R')}
 
-        <mesh castShadow position={[0, 0.97, 0]}>
+        <mesh position={[0, 0.97, 0]}>
           <roundedBoxGeometry args={[0.94, 0.76, 0.52, 2, 0.050]} />
           <meshLambertMaterial color={torsoColor} />
         </mesh>
@@ -1697,7 +1805,7 @@ const Avatar: React.FC<AvatarProps> = ({
           position={[0, 1.36, 0]}
           rotation={[pose.headPitch, pose.headYaw + lookYaw, pose.headTiltZ]}
         >
-          <mesh castShadow position={[0, 0.34, 0]}>
+          <mesh position={[0, 0.34, 0]}>
             <roundedBoxGeometry args={[0.72, 0.68, 0.64, 2, 0.050]} />
             <meshLambertMaterial color={skinColor} />
           </mesh>
@@ -1721,7 +1829,7 @@ const Avatar: React.FC<AvatarProps> = ({
             </mesh>
           ) : null}
           {action === 'sleeping' ? (
-            <mesh castShadow position={[0.14, 0.14, 0.4]} scale={bubbleScale / 0.075}>
+            <mesh position={[0.14, 0.14, 0.4]} scale={bubbleScale / 0.075}>
               <sphereGeometry args={[0.075, 12, 10]} />
               <meshBasicMaterial
                 color="#bfe6ff"
@@ -1748,12 +1856,13 @@ const Avatar: React.FC<AvatarProps> = ({
         ) : null}
       </group>
     </group>
+    </>
   );
 };
 
 // ---------------------------------------------------------------------------
-// Location sets — saturated low-poly 3D with depth: Lambert materials,
-// cast/receive shadows, rounded boxes, gradient skies, >=3 depth layers.
+// Location sets — saturated low-poly 3D with depth: unlit vertex-shaded
+// materials + blob shadows (SwiftShader perf), gradient skies, >=3 layers.
 // ---------------------------------------------------------------------------
 
 interface BoxProps {
@@ -1767,14 +1876,30 @@ interface BoxProps {
   noShadow?: boolean;
 }
 
-const B: React.FC<BoxProps> = ({p, s, c, r, map, e, ei, noShadow}) => (
-  <mesh position={p} rotation={r} castShadow={!noShadow} receiveShadow>
-    <roundedBoxGeometry
-      args={[s[0], s[1], s[2], 2, Math.min(0.045, Math.min(s[0], s[1], s[2]) * 0.38)]}
-    />
-    <meshLambertMaterial color={c} map={map} emissive={e ?? '#000000'} emissiveIntensity={ei ?? 0} />
-  </mesh>
-);
+/** Set box: plain geometry + unlit vertex-shaded material (perf). */
+const B: React.FC<BoxProps> = ({p, s, c, r, map}) => {
+  const geo = useMemo(
+    () => shadeGeometry(new THREE.BoxGeometry(s[0], s[1], s[2])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [s[0], s[1], s[2]],
+  );
+  const grounded =
+    !r && p[1] - s[1] / 2 < 0.18 && s[0] >= 0.55 && s[2] >= 0.35 && s[1] > 0.12;
+  return (
+    <>
+      {grounded ? (
+        <BlobShadow
+          p={[p[0], 0.025, p[2] + 0.05]}
+          scale={[s[0] * 1.3, Math.max(0.5, s[2] * 1.6)]}
+          opacity={0.2}
+        />
+      ) : null}
+      <mesh position={p} rotation={r} geometry={geo}>
+        <meshBasicMaterial color={c} map={map} vertexColors />
+      </mesh>
+    </>
+  );
+};
 
 interface PlaneProps {
   p: Vec3;
@@ -1787,16 +1912,15 @@ interface PlaneProps {
   ei?: number;
 }
 
-const P: React.FC<PlaneProps> = ({p, s, c, r, map, opacity, e, ei}) => (
-  <mesh position={p} rotation={r} receiveShadow>
+const P: React.FC<PlaneProps> = ({p, s, c, r, map, opacity}) => (
+  <mesh position={p} rotation={r}>
     <planeGeometry args={s} />
-    <meshLambertMaterial
+    <meshBasicMaterial
       color={c}
       map={map}
-      emissive={e ?? '#000000'}
-      emissiveIntensity={ei ?? 0}
       transparent={opacity !== undefined}
       opacity={opacity}
+      depthWrite={opacity === undefined}
     />
   </mesh>
 );
@@ -1811,18 +1935,32 @@ interface CylProps {
   ei?: number;
 }
 
-const Cyl: React.FC<CylProps> = ({p, args, c, r, opacity, e, ei}) => (
-  <mesh position={p} rotation={r} castShadow receiveShadow>
-    <cylinderGeometry args={args} />
-    <meshLambertMaterial
-      color={c}
-      emissive={e ?? '#000000'}
-      emissiveIntensity={ei ?? 0}
-      transparent={opacity !== undefined}
-      opacity={opacity}
-    />
-  </mesh>
-);
+const Cyl: React.FC<CylProps> = ({p, args, c, r, opacity}) => {
+  const geo = useMemo(
+    () =>
+      shadeGeometry(
+        new THREE.CylinderGeometry(
+          args[0],
+          args[1],
+          args[2],
+          Math.min(12, args[3]),
+        ),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [args[0], args[1], args[2], args[3]],
+  );
+  return (
+    <mesh position={p} rotation={r} geometry={geo}>
+      <meshBasicMaterial
+        color={c}
+        vertexColors
+        transparent={opacity !== undefined}
+        opacity={opacity}
+        depthWrite={opacity === undefined}
+      />
+    </mesh>
+  );
+};
 
 interface SphProps {
   p: Vec3;
@@ -1834,16 +1972,37 @@ interface SphProps {
   flat?: boolean;
 }
 
-const Sph: React.FC<SphProps> = ({p, radius, c, scale, e, ei, flat}) => (
-  <mesh position={p} scale={scale} castShadow={!flat} receiveShadow>
-    <sphereGeometry args={[radius, 14, 11]} />
-    {flat ? (
-      <meshBasicMaterial color={c} />
-    ) : (
-      <meshLambertMaterial color={c} emissive={e ?? '#000000'} emissiveIntensity={ei ?? 0} />
-    )}
-  </mesh>
-);
+const Sph: React.FC<SphProps> = ({p, radius, c, scale, flat}) => {
+  const geo = useMemo(
+    () => shadeGeometry(new THREE.SphereGeometry(radius, 12, 9)),
+    [radius],
+  );
+  const grounded =
+    !flat &&
+    ((radius >= 0.75 && p[1] > 0.8 && p[1] < 3.2) ||
+      (radius >= 0.5 && radius < 1.2 && p[1] > 0 && p[1] <= 0.8));
+  return (
+    <>
+      {grounded ? (
+        <BlobShadow
+          p={[p[0], 0.028, p[2] + 0.08]}
+          scale={[radius * 2.5, radius * 1.1]}
+          opacity={0.2}
+        />
+      ) : null}
+      {flat ? (
+        <mesh position={p} scale={scale}>
+          <sphereGeometry args={[radius, 12, 9]} />
+          <meshBasicMaterial color={c} />
+        </mesh>
+      ) : (
+        <mesh position={p} scale={scale} geometry={geo}>
+          <meshBasicMaterial color={c} vertexColors />
+        </mesh>
+      )}
+    </>
+  );
+};
 
 /** Fake glow halo (cheap bloom substitute). */
 const Glow: React.FC<{p: Vec3; radius: number; c?: string; opacity?: number}> = ({
@@ -1852,9 +2011,9 @@ const Glow: React.FC<{p: Vec3; radius: number; c?: string; opacity?: number}> = 
   c = '#ffd91a',
   opacity = 0.28,
 }) => (
-  <mesh position={p}>
-    <circleGeometry args={[radius, 20]} />
-    <meshBasicMaterial color={c} transparent opacity={opacity} depthWrite={false} fog={false} />
+  <mesh position={p} renderOrder={3}>
+    <circleGeometry args={[radius * 0.72, 12]} />
+    <meshBasicMaterial color={c} transparent opacity={opacity} depthWrite={false} />
   </mesh>
 );
 
@@ -1869,11 +2028,14 @@ function createGradientTexture(top: string, bottom: string): THREE.CanvasTexture
 }
 
 const Sky: React.FC<{top: string; bottom: string}> = ({top, bottom}) => {
-  const tex = useMemo(() => createGradientTexture(top, bottom), [top, bottom]);
+  const tex = useMemo(
+    () => cachedTexture(`sky-${top}-${bottom}`, () => createGradientTexture(top, bottom)),
+    [top, bottom],
+  );
   return (
     <mesh position={[0, 6, -16]}>
       <planeGeometry args={[64, 26]} />
-      <meshBasicMaterial map={tex} fog={false} />
+      <meshBasicMaterial map={tex} />
     </mesh>
   );
 };
@@ -1956,11 +2118,15 @@ function createGroundTexture(
 }
 
 function useGroundTexture(kind: Parameters<typeof createGroundTexture>[0], rx: number, ry: number) {
-  return useMemo(() => {
-    const tex = createGroundTexture(kind);
-    tex.repeat.set(rx, ry);
-    return tex;
-  }, [kind, rx, ry]);
+  return useMemo(
+    () =>
+      cachedTexture(`ground-${kind}-${rx}-${ry}`, () => {
+        const tex = createGroundTexture(kind);
+        tex.repeat.set(rx, ry);
+        return tex;
+      }),
+    [kind, rx, ry],
+  );
 }
 
 /** Lollipop tree: green sphere canopy on a brown cylinder trunk, gentle sway. */
@@ -2016,7 +2182,6 @@ const WindowFrame: React.FC<{x: number; y: number; z: number; w?: number; h?: nu
     <B p={[0, 0, 0.08]} s={[0.07, h, 0.04]} c="#ffffff" />
     <B p={[0, 0, 0.08]} s={[w, 0.07, 0.04]} c="#ffffff" />
     <Sph p={[-w / 4, h / 4, 0.07]} radius={0.17} c="#ffd91a" scale={[1, 1, 0.3]} e="#c9a100" ei={0.7} />
-    <Cloud x={w / 5} y={h / 5} z={0.07} s={0.32} />
   </group>
 );
 
@@ -2031,23 +2196,25 @@ const House: React.FC<{
   num?: string;
 }> = ({x, z, body = '#ffffff', roof = '#e63b4e', s = 1, ry = 0, num}) => {
   const numTex = useMemo(
-    () => (num ? createSignTexture(num, '#ffffff', '#20304a', 128, 128) : null),
+    () => (num ? cachedTexture(`sign-num-${num}`, () => createSignTexture(num, '#ffffff', '#20304a', 128, 128)) : null),
     [num],
   );
   return (
     <group position={[x, 0, z]} scale={s} rotation={[0, ry, 0]}>
       <B p={[0, 1.2, 0]} s={[2.8, 2.4, 1.9]} c={body} />
-      <mesh position={[0, 3.0, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1, 1, 0.72]} castShadow>
+      <mesh position={[0, 3.0, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1, 1, 0.72]}>
         <coneGeometry args={[2.25, 1.25, 4]} />
-        <meshLambertMaterial color={roof} />
+        <meshBasicMaterial color={roof} />
       </mesh>
       <B p={[0.75, 3.15, -0.35]} s={[0.34, 0.8, 0.34]} c="#b5651d" />
       {/* Porch */}
       <B p={[0, 0.14, 1.25]} s={[1.7, 0.28, 0.75]} c="#d9c8a8" />
       <B p={[0, 1.78, 1.28]} s={[1.8, 0.12, 0.85]} c={roof} />
-      {[-0.78, 0.78].map((px) => (
-        <Cyl key={`porch-${px}`} p={[px, 0.95, 1.6]} args={[0.06, 0.06, 1.55, 7]} c="#ffffff" />
-      ))}
+      {s >= 0.8
+        ? [-0.78, 0.78].map((px) => (
+            <Cyl key={`porch-${px}`} p={[px, 0.95, 1.6]} args={[0.06, 0.06, 1.55, 7]} c="#ffffff" />
+          ))
+        : null}
       <B p={[0, 0.82, 0.97]} s={[0.66, 1.64, 0.09]} c="#7a4a26" />
       <Sph p={[0.22, 0.85, 1.05]} radius={0.055} c="#ffd91a" />
       {numTex ? <P p={[0.55, 1.62, 0.98]} s={[0.3, 0.3]} c="#ffffff" map={numTex} /> : null}
@@ -2055,12 +2222,16 @@ const House: React.FC<{
         <group key={`win-${wx}`} position={[wx, 1.62, 0.96]}>
           <B p={[0, 0, 0]} s={[0.66, 0.78, 0.07]} c="#ffffff" />
           <P p={[0, 0, 0.045]} s={[0.52, 0.64]} c="#bfe9ff" e="#5fb8dd" ei={0.5} />
-          <B p={[-0.46, 0, 0.02]} s={[0.2, 0.78, 0.05]} c={roof} />
-          <B p={[0.46, 0, 0.02]} s={[0.2, 0.78, 0.05]} c={roof} />
-          <B p={[0, -0.48, 0.1]} s={[0.8, 0.14, 0.22]} c="#e63b4e" />
-          {[-0.24, 0, 0.24].map((fx) => (
-            <Sph key={`fl-${fx}`} p={[fx, -0.36, 0.14]} radius={0.08} c="#ff5d8f" />
-          ))}
+          {s >= 0.8 ? (
+            <>
+              <B p={[-0.46, 0, 0.02]} s={[0.2, 0.78, 0.05]} c={roof} />
+              <B p={[0.46, 0, 0.02]} s={[0.2, 0.78, 0.05]} c={roof} />
+              <B p={[0, -0.48, 0.1]} s={[0.8, 0.14, 0.22]} c="#e63b4e" />
+              {[-0.24, 0, 0.24].map((fx) => (
+                <Sph key={`fl-${fx}`} p={[fx, -0.36, 0.14]} radius={0.08} c="#ff5d8f" />
+              ))}
+            </>
+          ) : null}
         </group>
       ))}
     </group>
@@ -2070,12 +2241,12 @@ const House: React.FC<{
 const Clock: React.FC<{x: number; y: number; z: number}> = ({x, y, z}) => (
   <group position={[x, y, z]}>
     <mesh>
-      <circleGeometry args={[0.42, 24]} />
-      <meshLambertMaterial color="#ffffff" />
+      <circleGeometry args={[0.42, 18]} />
+      <meshBasicMaterial color="#ffffff" />
     </mesh>
     <mesh position={[0, 0, -0.01]}>
-      <ringGeometry args={[0.42, 0.5, 24]} />
-      <meshLambertMaterial color="#333333" />
+      <ringGeometry args={[0.42, 0.5, 18]} />
+      <meshBasicMaterial color="#333333" />
     </mesh>
     <B p={[0, 0.14, 0.02]} s={[0.05, 0.3, 0.02]} c="#333333" noShadow />
     <B p={[0.11, -0.02, 0.02]} s={[0.26, 0.05, 0.02]} c="#333333" r={[0, 0, -0.5]} noShadow />
@@ -2123,11 +2294,11 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
       <Sph p={[8.8, -0.8, -13.5]} radius={5.2} c="#63c74d" scale={[1.5, 0.5, 0.7]} />
       <mesh position={[4.8, 2.1, -13.8]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[2.9, 4.4, 4]} />
-        <meshLambertMaterial color="#a8b8d8" />
+        <meshBasicMaterial color="#a8b8d8" />
       </mesh>
       <mesh position={[4.8, 3.85, -13.8]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[0.95, 1.5, 4]} />
-        <meshLambertMaterial color="#ffffff" />
+        <meshBasicMaterial color="#ffffff" />
       </mesh>
       <House x={-6.4} z={-10.5} s={0.62} body="#fff6e8" roof="#e63b4e" />
       <House x={-2.2} z={-11.2} s={0.55} body="#ffffff" roof="#1b5bd7" />
@@ -2155,8 +2326,8 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
       {/* Picket fences */}
       {[-3.4, 3.4].map((fx) => (
         <group key={`fence-${fx}`} position={[fx, 0, -3.55]}>
-          {Array.from({length: 7}, (_, i) => (
-            <B key={`picket-${i}`} p={[-1.05 + i * 0.35, 0.42, 0]} s={[0.16, 0.84, 0.06]} c="#ffffff" />
+          {Array.from({length: 5}, (_, i) => (
+            <B key={`picket-${i}`} p={[-1.0 + i * 0.5, 0.42, 0]} s={[0.24, 0.84, 0.06]} c="#ffffff" />
           ))}
           <B p={[0, 0.55, -0.05]} s={[2.4, 0.1, 0.05]} c="#f0f0f0" />
         </group>
@@ -2197,19 +2368,19 @@ const RoomShell: React.FC<{
 
 const Bedroom: React.FC = () => {
   const poster = useMemo(
-    () => createSignTexture('HUSS\n★', '#1b5bd7', '#ffd91a', 384, 512),
+    () => cachedTexture('sign-poster-huss', () => createSignTexture('HUSS\n★', '#1b5bd7', '#ffd91a', 384, 512)),
     [],
   );
   return (
     <group>
       <RoomShell wall="#ffd9e8" floorKind="wood" />
-      <mesh position={[0, 0.02, 0.35]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[1.75, 28]} />
-        <meshLambertMaterial color="#ff8fab" />
+      <mesh position={[0, 0.02, 0.35]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[1.75, 20]} />
+        <meshBasicMaterial color="#ff8fab" />
       </mesh>
       <mesh position={[0, 0.035, 0.35]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.28, 1.48, 28]} />
-        <meshLambertMaterial color="#ffffff" />
+        <ringGeometry args={[1.28, 1.48, 20]} />
+        <meshBasicMaterial color="#ffffff" />
       </mesh>
       {/* Bed with depth, left */}
       <group position={[-3.05, 0, -2.35]} rotation={[0, 0.16, 0]}>
@@ -2240,9 +2411,9 @@ const Bedroom: React.FC = () => {
         <B p={[0, 0.42, 0]} s={[0.74, 0.84, 0.64]} c="#bd8449" />
         <B p={[0, 0.62, 0.34]} s={[0.5, 0.07, 0.04]} c="#8a5a33" noShadow />
         <Cyl p={[0, 1.06, 0]} args={[0.05, 0.07, 0.45, 7]} c="#333333" />
-        <mesh position={[0, 1.44, 0]} castShadow>
+        <mesh position={[0, 1.44, 0]}>
           <coneGeometry args={[0.32, 0.4, 12, 1, true]} />
-          <meshLambertMaterial color="#ffd91a" emissive="#c9a100" emissiveIntensity={0.55} side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#ffd91a" side={THREE.DoubleSide} />
         </mesh>
         <Glow p={[0, 1.4, 0.2]} radius={0.5} opacity={0.2} />
       </group>
@@ -2324,9 +2495,9 @@ const Kitchen: React.FC = () => (
       </group>
     ))}
     <Cyl p={[0.7, 4.85, -1.5]} args={[0.03, 0.03, 1.2, 6]} c="#333333" />
-    <mesh position={[0.7, 4.12, -1.5]} castShadow>
-      <coneGeometry args={[0.52, 0.54, 14, 1, true]} />
-      <meshLambertMaterial color="#ff8a3d" emissive="#a64d00" emissiveIntensity={0.5} side={THREE.DoubleSide} />
+    <mesh position={[0.7, 4.12, -1.5]}>
+      <coneGeometry args={[0.52, 0.54, 12, 1, true]} />
+      <meshBasicMaterial color="#ff8a3d" side={THREE.DoubleSide} />
     </mesh>
     <Sph p={[0.7, 3.94, -1.5]} radius={0.15} c="#fff3b0" e="#ffca3a" ei={1.3} />
     <Glow p={[0.7, 3.94, -1.32]} radius={0.62} opacity={0.24} />
@@ -2347,7 +2518,7 @@ const Desk: React.FC<{x: number; z: number; book: string; ry?: number}> = ({x, z
 );
 
 const Classroom: React.FC = () => {
-  const board = useMemo(createBlackboardTexture, []);
+  const board = useMemo(() => cachedTexture('blackboard', createBlackboardTexture), []);
   return (
     <group>
       <RoomShell wall="#dff2ff" floorKind="wood" floorTint="#e8d8bc" />
@@ -2362,7 +2533,7 @@ const Classroom: React.FC = () => {
             rotation={[Math.PI, 0, 0]}
           >
             <coneGeometry args={[0.32, 0.58, 3]} />
-            <meshLambertMaterial color={c} />
+            <meshBasicMaterial color={c} />
           </mesh>
         ),
       )}
@@ -2401,9 +2572,9 @@ const Classroom: React.FC = () => {
       <Desk x={-3.55} z={0.45} book="#1b5bd7" ry={0.22} />
       <Desk x={3.6} z={0.55} book="#3fae4a" ry={-0.22} />
       {/* Rug */}
-      <mesh position={[0, 0.02, 0.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[1.9, 28]} />
-        <meshLambertMaterial color="#7ed957" />
+      <mesh position={[0, 0.02, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[1.9, 20]} />
+        <meshBasicMaterial color="#7ed957" />
       </mesh>
     </group>
   );
@@ -2411,7 +2582,7 @@ const Classroom: React.FC = () => {
 
 const Basketball: React.FC<{frame: number}> = ({frame}) => {
   const court = useGroundTexture('court', 6, 4);
-  const windows = useMemo(createCityWindowsTexture, []);
+  const windows = useMemo(() => cachedTexture('city-windows', createCityWindowsTexture), []);
   const bulbPhase = Math.floor(frame / 12) % 2;
   return (
     <group>
@@ -2442,13 +2613,13 @@ const Basketball: React.FC<{frame: number}> = ({frame}) => {
       {/* Court */}
       <P p={[0, 0, -0.4]} s={[24, 15]} c="#ffffff" map={court} r={[-Math.PI / 2, 0, 0]} />
       <mesh position={[0, 0.02, -0.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.4, 1.58, 36]} />
+        <ringGeometry args={[1.4, 1.58, 20]} />
         <meshBasicMaterial color="#ffffff" />
       </mesh>
       <B p={[0, 0.02, -0.5]} s={[16, 0.02, 0.15]} c="#ffffff" noShadow />
       <B p={[0, 0.02, 2.9]} s={[16, 0.02, 0.17]} c="#ffd91a" noShadow />
       <mesh position={[2.5, 0.02, -1.9]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.05, 1.2, 32]} />
+        <ringGeometry args={[1.05, 1.2, 20]} />
         <meshBasicMaterial color="#ffffff" />
       </mesh>
       {/* Hoop right, closer + bigger */}
@@ -2458,9 +2629,9 @@ const Basketball: React.FC<{frame: number}> = ({frame}) => {
         <B p={[-0.48, 3.92, 0]} s={[1.0, 0.11, 0.11]} c="#2f3a45" />
         <B p={[-1.0, 3.58, 0]} s={[0.09, 1.15, 1.65]} c="#ffffff" />
         <B p={[-1.06, 3.44, 0]} s={[0.04, 0.6, 0.78]} c="#ff8a3d" noShadow />
-        <mesh position={[-1.45, 3.16, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-          <torusGeometry args={[0.32, 0.038, 8, 22]} />
-          <meshLambertMaterial color="#ff6b1a" emissive="#7a2d00" emissiveIntensity={0.4} />
+        <mesh position={[-1.45, 3.16, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.32, 0.038, 6, 16]} />
+          <meshBasicMaterial color="#ff6b1a" />
         </mesh>
         <mesh position={[-1.45, 2.9, 0]}>
           <coneGeometry args={[0.3, 0.52, 8, 3, true]} />
@@ -2470,12 +2641,12 @@ const Basketball: React.FC<{frame: number}> = ({frame}) => {
       <group position={[-2.65, 0.36, -0.9]}>
         <Sph p={[0, 0, 0]} radius={0.36} c="#ff8a3d" />
         <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.36, 0.022, 6, 24]} />
-          <meshLambertMaterial color="#7a3a10" />
+          <torusGeometry args={[0.36, 0.022, 5, 16]} />
+          <meshBasicMaterial color="#7a3a10" />
         </mesh>
         <mesh>
-          <torusGeometry args={[0.36, 0.022, 6, 24]} />
-          <meshLambertMaterial color="#7a3a10" />
+          <torusGeometry args={[0.36, 0.022, 5, 16]} />
+          <meshBasicMaterial color="#7a3a10" />
         </mesh>
       </group>
       {/* Bleachers left */}
@@ -2493,14 +2664,14 @@ const Basketball: React.FC<{frame: number}> = ({frame}) => {
       ))}
       <B p={[0, 3.2, -5.1]} s={[15.5, 0.07, 0.07]} c="#8fa3b5" />
       <B p={[0, 1.6, -5.1]} s={[15.5, 0.05, 0.05]} c="#8fa3b5" noShadow />
-      {Array.from({length: 21}, (_, i) => (
-        <B key={`fencebar-${i}`} p={[-7.5 + i * 0.75, 1.6, -5.12]} s={[0.025, 3.2, 0.025]} c="#aebfcf" noShadow />
+      {Array.from({length: 11}, (_, i) => (
+        <B key={`fencebar-${i}`} p={[-7.5 + i * 1.5, 1.6, -5.12]} s={[0.025, 3.2, 0.025]} c="#aebfcf" noShadow />
       ))}
       {/* String lights with glow, two swags */}
       {[0, 1].map((swag) =>
-        Array.from({length: 9}, (_, i) => {
-          const x = -5.6 + swag * 5.6 + i * 0.7;
-          const y = 4.9 - Math.sin((i / 8) * Math.PI) * 0.6;
+        Array.from({length: 7}, (_, i) => {
+          const x = -5.6 + swag * 5.6 + i * 0.93;
+          const y = 4.9 - Math.sin((i / 6) * Math.PI) * 0.6;
           const lit = (i + swag + bulbPhase) % 2 === 0;
           return (
             <group key={`bulb-${swag}-${i}`}>
@@ -2530,7 +2701,7 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
       <Sph p={[9.0, -0.9, -13.5]} radius={5.4} c="#63c74d" scale={[1.5, 0.5, 0.7]} />
       <mesh position={[-5.2, 2.0, -13.6]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[2.7, 4.1, 4]} />
-        <meshLambertMaterial color="#a8b8d8" />
+        <meshBasicMaterial color="#a8b8d8" />
       </mesh>
       <Sph p={[5.8, 5.8, -12]} radius={0.85} c="#ffd91a" flat />
       <Glow p={[5.8, 5.8, -11.8]} radius={1.7} opacity={0.22} />
@@ -2538,9 +2709,9 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
       <Cloud x={1.2} y={6.6} z={-12} s={0.85} frame={frame + 400} />
       <P p={[0, -0.02, -3.5]} s={[36, 20]} c="#ffffff" map={grass} r={[-Math.PI / 2, 0, 0]} />
       {/* Receding path */}
-      <mesh position={[0, 0.015, -1.2]} rotation={[-Math.PI / 2, 0, 0.06]} receiveShadow>
+      <mesh position={[0, 0.015, -1.2]} rotation={[-Math.PI / 2, 0, 0.06]}>
         <planeGeometry args={[2.6, 13]} />
-        <meshLambertMaterial color="#e8d8a8" />
+        <meshBasicMaterial color="#e8d8a8" />
       </mesh>
       {[-4.6, -3.2, -1.8, -0.4, 1.0].map((z) => (
         <B key={`pathstone-${z}`} p={[Math.sin(z * 2) * 0.18, 0.03, z]} s={[1.5, 0.025, 0.55]} c="#dcc48e" noShadow />
@@ -2603,7 +2774,6 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
         <group key={`flower-${i}`} position={[x as number, 0, z as number]}>
           <Cyl p={[0, 0.11, 0]} args={[0.025, 0.025, 0.22, 5]} c="#2f9e57" />
           <Sph p={[0, 0.28, 0]} radius={0.12} c={c as string} />
-          <Sph p={[0, 0.3, 0.07]} radius={0.055} c="#fff3b0" />
         </group>
       ))}
       {/* Foreground bushes */}
@@ -2614,7 +2784,7 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
 };
 
 const Rooftop: React.FC<{frame: number}> = ({frame}) => {
-  const windows = useMemo(createCityWindowsTexture, []);
+  const windows = useMemo(() => cachedTexture('city-windows', createCityWindowsTexture), []);
   const roof = useGroundTexture('concrete', 7, 5);
   const layers: Array<{z: number; tint: string; towers: Array<[number, number]>}> = [
     {z: -12.5, tint: '#8a7bb8', towers: [[-8.5, 6.5], [-5, 8.5], [-1.5, 7], [2.5, 9], [6, 7.5], [9.5, 6]]},
@@ -2662,9 +2832,9 @@ const Rooftop: React.FC<{frame: number}> = ({frame}) => {
       {/* Water tower right */}
       <group position={[3.7, 0, -2.8]}>
         <Cyl p={[0, 2.45, 0]} args={[0.76, 0.82, 1.3, 12]} c="#c06a24" />
-        <mesh position={[0, 3.45, 0]} castShadow>
+        <mesh position={[0, 3.45, 0]}>
           <coneGeometry args={[0.92, 0.68, 12]} />
-          <meshLambertMaterial color="#7a4a26" />
+          <meshBasicMaterial color="#7a4a26" />
         </mesh>
         {[-0.52, 0.52].map((x) => (
           <B key={`leg-${x}`} p={[x, 0.9, 0]} s={[0.14, 1.85, 0.14]} c="#5d3d1e" r={[0, 0, x > 0 ? 0.14 : -0.14]} />
@@ -2675,17 +2845,17 @@ const Rooftop: React.FC<{frame: number}> = ({frame}) => {
       <group position={[-3.55, 0, -2.55]}>
         <B p={[0, 0.58, 0]} s={[1.6, 1.16, 1.05]} c="#c9ced6" />
         <mesh position={[0, 0.64, 0.55]}>
-          <circleGeometry args={[0.38, 20]} />
-          <meshLambertMaterial color="#6e747c" />
+          <circleGeometry args={[0.38, 16]} />
+          <meshBasicMaterial color="#6e747c" />
         </mesh>
         <mesh position={[0, 0.64, 0.57]}>
-          <ringGeometry args={[0.14, 0.34, 20]} />
-          <meshLambertMaterial color="#454d58" />
+          <ringGeometry args={[0.14, 0.34, 16]} />
+          <meshBasicMaterial color="#454d58" />
         </mesh>
         <Cyl p={[1.25, 0.8, -0.2]} args={[0.25, 0.32, 1.6, 10]} c="#9aa0a8" />
-        <mesh position={[1.25, 1.72, -0.2]} castShadow>
+        <mesh position={[1.25, 1.72, -0.2]}>
           <coneGeometry args={[0.42, 0.34, 10]} />
-          <meshLambertMaterial color="#7c828c" />
+          <meshBasicMaterial color="#7c828c" />
         </mesh>
       </group>
       <B p={[-2.3, 0.36, -3.0]} s={[0.72, 0.72, 0.72]} c="#a9743f" r={[0, 0.3, 0]} />
@@ -2707,7 +2877,7 @@ const Rooftop: React.FC<{frame: number}> = ({frame}) => {
           <Sph p={[0.18, 0.3, 0]} radius={0.1} c="#7a90ad" />
           <mesh position={[0.3, 0.28, 0]} rotation={[0, 0, -Math.PI / 2]}>
             <coneGeometry args={[0.045, 0.14, 7]} />
-            <meshLambertMaterial color="#ff8a3d" />
+            <meshBasicMaterial color="#ff8a3d" />
           </mesh>
         </group>
       ))}
@@ -2717,15 +2887,15 @@ const Rooftop: React.FC<{frame: number}> = ({frame}) => {
 
 const Cinema: React.FC<{frame: number}> = ({frame}) => {
   const sign = useMemo(
-    () => createSignTexture('CINEMA', '#fff3c4', '#c81e1e', 1024, 256),
+    () => cachedTexture('sign-cinema', () => createSignTexture('CINEMA', '#fff3c4', '#c81e1e', 1024, 256)),
     [],
   );
   const posterA = useMemo(
-    () => createSignTexture('HUSS\nBLINKS!', '#1b5bd7', '#ffd91a', 384, 512),
+    () => cachedTexture('sign-poster-blinks', () => createSignTexture('HUSS\nBLINKS!', '#1b5bd7', '#ffd91a', 384, 512)),
     [],
   );
   const posterB = useMemo(
-    () => createSignTexture('TELE-\nPORT!', '#e63b4e', '#ffffff', 384, 512),
+    () => cachedTexture('sign-poster-teleport', () => createSignTexture('TELE-\nPORT!', '#e63b4e', '#ffffff', 384, 512)),
     [],
   );
   const bulbPhase = Math.floor(frame / 10) % 2;
@@ -2752,9 +2922,9 @@ const Cinema: React.FC<{frame: number}> = ({frame}) => {
       ))}
       <P p={[0, 0, 0.6]} s={[26, 13]} c="#33334a" r={[-Math.PI / 2, 0, 0]} />
       {/* Trapezoid red carpet widening toward camera */}
-      <mesh position={[0, 0.025, 0.7]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, 0.025, 0.7]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[2.4, 6.4]} />
-        <meshLambertMaterial color="#c81e1e" />
+        <meshBasicMaterial color="#c81e1e" />
       </mesh>
       <B p={[-1.32, 0.03, 0.7]} s={[0.12, 0.03, 6.4]} c="#ffd91a" noShadow />
       <B p={[1.32, 0.03, 0.7]} s={[0.12, 0.03, 6.4]} c="#ffd91a" noShadow />
@@ -2807,9 +2977,9 @@ const Cinema: React.FC<{frame: number}> = ({frame}) => {
       <group position={[4.85, 0, -1.9]} rotation={[0, -0.3, 0]}>
         <B p={[0, 1.05, 0]} s={[1.25, 2.1, 1.0]} c="#c81e1e" />
         <P p={[0, 1.45, 0.52]} s={[0.9, 0.95]} c="#aee7ff" e="#5fb8dd" ei={0.5} />
-        <mesh position={[0, 2.38, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+        <mesh position={[0, 2.38, 0]} rotation={[0, Math.PI / 4, 0]}>
           <coneGeometry args={[1.05, 0.6, 4]} />
-          <meshLambertMaterial color="#ffd91a" />
+          <meshBasicMaterial color="#ffd91a" />
         </mesh>
       </group>
       {/* Queue rope */}
@@ -3144,7 +3314,6 @@ const Scene: React.FC<SceneProps> = ({
 
   const crowdBaseZ = INDOOR.has(beat.location) ? -2.5 : -3.1;
   const lightLevel = beat.lightsOn ? 1 : 0.35;
-  const outdoor = !INDOOR.has(beat.location);
   const focusX = showOther ? hussX * 0.62 + otherX * 0.38 : hussX;
   // Emphasis gestures during idle narration beats.
   const shotIndex = Math.floor(secondsIntoBeat / 2.6);
@@ -3162,9 +3331,6 @@ const Scene: React.FC<SceneProps> = ({
   return (
     <>
       <color attach="background" args={[LOCATION_BG[beat.location]]} />
-      {outdoor ? (
-        <fog attach="fog" args={[LOCATION_BG[beat.location], 15, 36]} />
-      ) : null}
       <hemisphereLight
         args={['#cfe4ff', '#8a7a5a', 0.55 + 0.5 * lightLevel]}
       />
@@ -3173,17 +3339,7 @@ const Scene: React.FC<SceneProps> = ({
         position={[4.5, 7.5, 5.5]}
         intensity={0.7 + 1.15 * lightLevel}
         color="#fff2dd"
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-7}
-        shadow-camera-right={7}
-        shadow-camera-top={7}
-        shadow-camera-bottom={-4}
-        shadow-camera-near={1}
-        shadow-camera-far={24}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.025}
-        shadow-radius={4}
+       
       />
       {/* Single soft point light for evening/night sets */}
       {beat.location === 'basketball' || beat.location === 'cinema' ? (
@@ -3222,6 +3378,7 @@ const Scene: React.FC<SceneProps> = ({
               variant="crowd"
               simple
               scaleOverride={0.95}
+              groundY={beat.location === 'park' ? 0.03 : 0.02}
               torsoColorOverride={member.torso}
               hairColorOverride={member.hair}
               phaseOffset={i * 17}
@@ -3237,6 +3394,7 @@ const Scene: React.FC<SceneProps> = ({
           expression={beat.otherExpression}
           frame={frame}
           variant={beat.otherVariant}
+          groundY={beat.location === 'street' ? 0.115 : beat.location === 'park' ? 0.03 : 0.02}
           holdSide={beat.otherSide === 0 ? -1 : -beat.otherSide}
           phaseOffset={31}
           lookYaw={beat.otherSide === 0 ? 0 : -beat.otherSide * 0.32}
@@ -3252,6 +3410,7 @@ const Scene: React.FC<SceneProps> = ({
         variant="huss"
         scaleOverride={hussScale}
         forceBlink={forceBlink}
+        groundY={beat.location === 'street' ? 0.115 : beat.location === 'park' ? 0.03 : 0.02}
         holdSide={beat.otherSide === 0 ? 1 : beat.otherSide}
         lookYaw={beat.otherVariant ? beat.otherSide * 0.3 : 0}
       />
@@ -3358,8 +3517,7 @@ export const RobloxStory: React.FC = () => {
         width={1080}
         height={1920}
         dpr={1}
-        shadows
-        gl={{antialias: true, stencil: false, powerPreference: 'high-performance'}}
+        gl={{antialias: false, stencil: false, powerPreference: 'high-performance'}}
         camera={{fov: 42, position: [0, 1.62, 5.2], near: 0.1, far: 70}}
       >
         <Scene
