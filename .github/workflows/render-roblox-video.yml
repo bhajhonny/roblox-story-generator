@@ -51,7 +51,7 @@ jobs:
           python scripts/generate_scene.py
 
       - name: Render video with Remotion
-        run: npx remotion render src/index.ts RobloxStory out/raw_video.mp4 --gl=swangle --concurrency=2 --log=error
+        run: npx remotion render src/index.ts RobloxStory out/raw_video.mp4 --gl=swangle --concurrency=4 --image-format=jpeg --jpeg-quality=85 --x264-preset=veryfast --log=info
 
       - name: Mix sound effects into final video
         run: |
