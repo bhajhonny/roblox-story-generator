@@ -172,7 +172,32 @@ jobs:
           fi
           ffmpeg -y -i out/final_roblox_short.mp4 -vf scale=720:1280 -c:v libx264 -preset veryfast -crf 28 -maxrate 2500k -bufsize 5000k -c:a aac -b:a 96k -movflags +faststart out/telegram.mp4
           ls -lh out/telegram.mp4
-          CAPTION=$(python3 -c "import json; m=json.load(open('out/metadata.json')); h=m.get('hashtags',''); h=' '.join(h) if isinstance(h,list) else h; print(m.get('title','') + chr(10) + h)")
+          CAPTION=$(python3 <<'PY'
+          import json
+          m = json.load(open('out/metadata.json'))
+          title = (m.get('title') or '').strip()
+          hashtags = m.get('hashtags', '')
+          if isinstance(hashtags, list):
+              hashtags = ' '.join(str(h) for h in hashtags)
+          hashtags = (hashtags or '').strip()
+          repo_line = 'Repo: bhajhonny/roblox-story-generator'
+          caption = '\n'.join(p for p in (title, hashtags) if p)
+          # Idempotent: drop any existing repo line before appending it once.
+          caption = caption.replace(repo_line, '')
+          caption = '\n'.join(
+              line.rstrip() for line in caption.splitlines() if line.strip()
+          ).strip()
+          suffix = ('\n' + repo_line) if caption else repo_line
+          # Telegram video captions are limited to 1024 characters; reserve
+          # room for the repo line (count UTF-16 units, as Telegram does).
+          def utf16_len(s):
+              return len(s.encode('utf-16-le')) // 2
+          caption = caption[:1024].rstrip()
+          while caption and utf16_len(caption + suffix) > 1024:
+              caption = caption[:-1].rstrip()
+          print((caption + suffix) if caption else repo_line)
+          PY
+          )
           RESPONSE=$(curl -sS -F chat_id="$TG_CHAT_ID" -F video=@out/telegram.mp4 -F caption="$CAPTION" -F supports_streaming=true "https://api.telegram.org/bot$TG_TOKEN/sendVideo")
           echo "$RESPONSE" | head -c 500; echo
           echo "$RESPONSE" | grep -q '"ok":true' || { echo "::error::Telegram send failed"; exit 1; }
