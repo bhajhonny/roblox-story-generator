@@ -2,3 +2,9 @@ node_modules/
 out/
 public/voiceover.mp3
 public/sfx.mp3
+public/narration_mix.wav
+# Model weights are never committed (downloaded at runtime if ever needed)
+models/
+*.onnx
+*.pt
+*.bin

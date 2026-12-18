@@ -16,9 +16,22 @@ The TOPIC environment variable selects a story from STORIES when it exactly
 matches a key; otherwise the default story is used. The raw TOPIC value is
 stored in scene.json either way.
 
+Narration style (NARRATION_STYLE environment variable):
+    hindi_kids    (default) cheerful Hindi kids narration, unchanged.
+    oggy_cartoon  same Hindi script/voice/captions, but exaggerated
+                  cartoon delivery (per-beat rate/pitch swings) plus
+                  synthesized nonverbal vocalizations (laugh, cry, sigh,
+                  grunt) and classic cartoon reaction SFX (honk, horn,
+                  impact) layered into the mix. Inspired by classic
+                  cartoon soundboard style; every sound is synthesized
+                  with ffmpeg lavfi -- no samples, no model weights, no
+                  paid APIs or API keys, pure CPU.
+Unknown values fall back to hindi_kids with a warning.
+
 Outputs:
     public/voiceover.mp3
     public/sfx.mp3
+    public/narration_mix.wav  (voiceover + music/SFX in one WAV)
     public/scene.json
     public/metadata.json
 """
@@ -47,6 +60,71 @@ PITCH = "+18Hz"
 # Hindi TTS is slow (~100 wpm even at +28%); tempo-shift real TTS audio
 # (pitch preserved) so ~215 words land near 100s instead of 131s.
 TEMPO = 1.32
+# oggy_cartoon delivery is already faster per beat, so it needs less
+# tempo shift to land near the same ~100s total.
+TEMPO_OGGY = 1.22
+
+NARRATION_STYLES = ("hindi_kids", "oggy_cartoon")
+
+
+def _resolve_narration_style():
+    value = os.environ.get("NARRATION_STYLE", "hindi_kids").strip().lower()
+    if value in NARRATION_STYLES:
+        return value
+    print(
+        f"WARNING: unknown NARRATION_STYLE={value!r}; "
+        "falling back to 'hindi_kids'.",
+        file=sys.stderr,
+    )
+    return "hindi_kids"
+
+
+NARRATION_STYLE = _resolve_narration_style()
+
+
+def effective_tempo():
+    return TEMPO_OGGY if NARRATION_STYLE == "oggy_cartoon" else TEMPO
+
+
+# oggy_cartoon per-beat delivery: exaggerated rate/pitch swings by beat.
+# Narration stays Hindi (same hi-IN-SwaraNeural voice, script, captions);
+# only the delivery changes. Unknown beat ids fall back to expression.
+OGGY_DELIVERY = {
+    "hook": ("+38%", "+30Hz"),          # excited opener
+    "exception": ("+34%", "+26Hz"),
+    "wardrobe": ("+20%", "+45Hz"),      # scared squeak
+    "fridge": ("+20%", "+45Hz"),        # shock
+    "no_blink": ("+5%", "-10Hz"),       # sad / straining
+    "teachers_desk": ("+32%", "+25Hz"),  # laughing
+    "loophole": ("+30%", "+22Hz"),
+    "basketball": ("+38%", "+30Hz"),    # excited cheer
+    "cinema_montage": ("+38%", "+30Hz"),
+    "bully_passenger": ("+20%", "+45Hz"),  # scared
+    "sneeze_chain": ("+34%", "+35Hz"),  # dizzy panic
+    "rooftop_edge": ("+12%", "+30Hz"),  # wobbly cry
+    "ben_plan": ("+10%", "+5Hz"),       # calm plan
+    "home_kitchen": ("+34%", "+28Hz"),  # happy
+    "ending_loop": ("+30%", "+20Hz"),
+}
+OGGY_DELIVERY_BY_EXPRESSION = {
+    "scared": ("+20%", "+45Hz"),
+    "happy": ("+34%", "+28Hz"),
+    "determined": ("+24%", "+14Hz"),
+    "dizzy": ("+30%", "+35Hz"),
+    "sleeping": ("+2%", "-8Hz"),
+    "normal": ("+32%", "+24Hz"),
+}
+
+
+def delivery_for(beat_dict):
+    """(rate, pitch) for a beat; default style is exactly RATE/PITCH."""
+    if NARRATION_STYLE != "oggy_cartoon":
+        return RATE, PITCH
+    if beat_dict["id"] in OGGY_DELIVERY:
+        return OGGY_DELIVERY[beat_dict["id"]]
+    return OGGY_DELIVERY_BY_EXPRESSION.get(
+        beat_dict.get("hussExpression", "normal"), ("+32%", "+24Hz")
+    )
 # Used only to time the silent fallback so captions/animation stay in sync
 # without real TTS (~200 wpm).
 FALLBACK_WORDS_PER_SECOND = 3.0
@@ -292,13 +370,13 @@ def make_silence(path, duration, sample_rate=24000, channels=1):
     )
 
 
-async def _stream_beat(text, path):
+async def _stream_beat(text, path, rate=RATE, pitch=PITCH):
     """Stream one beat from edge-tts, writing audio and collecting the
     WordBoundary events. Returns [{text, start, end}] in beat-local seconds.
     """
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, VOICE, rate=RATE, pitch=PITCH)
+    communicate = edge_tts.Communicate(text, VOICE, rate=rate, pitch=pitch)
     boundaries = []
     with open(path, "wb") as audio_file:
         async for chunk in communicate.stream():
@@ -317,27 +395,28 @@ async def _stream_beat(text, path):
     return boundaries
 
 
-async def _save_beat(text, path):
+async def _save_beat(text, path, rate=RATE, pitch=PITCH):
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, VOICE, rate=RATE, pitch=PITCH)
+    communicate = edge_tts.Communicate(text, VOICE, rate=rate, pitch=pitch)
     await communicate.save(str(path))
 
 
 
 def apply_tempo(path, boundaries):
-    """Speed up a real-TTS beat file by TEMPO and scale word timings."""
+    """Speed up a real-TTS beat file by the style tempo, scale timings."""
+    tempo = effective_tempo()
     tmp = path.with_suffix(".tempo.mp3")
-    run(["ffmpeg", "-y", "-i", path, "-filter:a", f"atempo={TEMPO}",
+    run(["ffmpeg", "-y", "-i", path, "-filter:a", f"atempo={tempo}",
          "-c:a", "libmp3lame", "-b:a", "128k", tmp])
     tmp.replace(path)
     if boundaries:
         for b in boundaries:
-            b["start"] /= TEMPO
-            b["end"] /= TEMPO
+            b["start"] /= tempo
+            b["end"] /= tempo
     return boundaries
 
-def synthesize_beat(text, path):
+def synthesize_beat(text, path, rate=RATE, pitch=PITCH):
     """Synthesize one beat, never hard-failing.
 
     Returns (local_word_timings_or_None, used_real_tts). Word timings are
@@ -346,7 +425,7 @@ def synthesize_beat(text, path):
     """
     try:
         boundaries = asyncio.run(
-            asyncio.wait_for(_stream_beat(text, path), timeout=60)
+            asyncio.wait_for(_stream_beat(text, path, rate, pitch), timeout=60)
         )
         if not path.exists() or path.stat().st_size == 0:
             raise RuntimeError("edge-tts stream produced an empty file")
@@ -359,7 +438,7 @@ def synthesize_beat(text, path):
         )
 
     try:
-        asyncio.run(asyncio.wait_for(_save_beat(text, path), timeout=60))
+        asyncio.run(asyncio.wait_for(_save_beat(text, path, rate, pitch), timeout=60))
         if not path.exists() or path.stat().st_size == 0:
             raise RuntimeError("edge-tts save produced an empty file")
         print("TTS ok (save fallback, no word boundaries)")
@@ -478,7 +557,8 @@ def generate_voiceover(beats):
     for i, beat in enumerate(beats):
         path = TMP / f"beat_{i:02d}_{beat['id']}.mp3"
         print(f"Beat {beat['id']}: {beat['text']}")
-        timings, _used_tts = synthesize_beat(beat["text"], path)
+        rate, pitch = delivery_for(beat)
+        timings, _used_tts = synthesize_beat(beat["text"], path, rate, pitch)
         beat_files.append(path)
         local_timings.append(timings)
 
@@ -666,6 +746,96 @@ CARTOON_EVENTS = {
 }
 
 
+def synth_oggy_sounds():
+    """oggy_cartoon vocalizations + reaction SFX, lavfi-synthesized.
+
+    Laugh/cry/sigh/grunt are expressive nonverbal vocalizations; honk,
+    horn and impact are classic cartoon reaction cues. All synthesized
+    from sine/noise expressions -- no samples, no model weights.
+    Returns {name: path}. Only called in oggy_cartoon mode.
+    """
+    sounds = {
+        # Laugh: 4-5 descending pitch pulses (ha-ha-ha) with AM envelope.
+        "laugh": (
+            "(sin(2*PI*(560*t-90*t*t))"
+            "+0.35*sin(2*PI*(1120*t-180*t*t)))"
+            "*pow(max(sin(2*PI*5*t),0),2.5)*exp(-1.4*t)*0.95",
+            0.95,
+        ),
+        # Cry: descending wah 760->450 Hz with vibrato.
+        "cry": (
+            "sin(2*PI*(760*t-180*t*t)+0.6*sin(2*PI*7*t))"
+            "*pow(sin(PI*t/0.85),1.3)*0.85",
+            0.85,
+        ),
+        # Grunt: low 120 Hz pain burst + breath noise, fast decay.
+        "grunt": (
+            "(sin(2*PI*120*t)+0.5*sin(2*PI*240*t)"
+            "+0.35*(random(0)-0.5))*exp(-14*t)",
+            0.28,
+        ),
+        # Clown honk: dual-tone 370+466 Hz with harmonics, double honk.
+        "honk": (
+            "(0.55*sin(2*PI*370*t)+0.25*sin(2*PI*1110*t)"
+            "+0.45*sin(2*PI*466*t)+0.2*sin(2*PI*1398*t))"
+            "*pow(sin(PI*t/0.38),0.7)"
+            "*(0.35+0.65*lt(mod(t,0.19),0.13))*0.8",
+            0.38,
+        ),
+        # Horn: 233 Hz saw-ish harmonic stack, swell envelope.
+        "horn": (
+            "(sin(2*PI*233*t)+0.5*sin(2*PI*466*t)"
+            "+0.33*sin(2*PI*699*t)+0.25*sin(2*PI*932*t))"
+            "*pow(sin(PI*t/0.5),0.8)*0.75",
+            0.5,
+        ),
+        # Comedic impact: low thump + noise crash.
+        "impact": (
+            "sin(2*PI*(90*t-40*t*t))*exp(-10*t)"
+            "+0.7*(random(0)-0.5)*exp(-18*t)",
+            0.45,
+        ),
+    }
+    paths = {}
+    for name, (expression, duration) in sounds.items():
+        path = TMP / f"oggy_{name}.mp3"
+        synth_sfx(path, expression, duration)
+        paths[name] = path
+    # Sigh: pink-noise swell through a lowpass (breathy, not harsh).
+    sigh = TMP / "oggy_sigh.mp3"
+    run(
+        [
+            "ffmpeg", "-y", "-f", "lavfi",
+            "-i", "anoisesrc=color=pink:duration=0.7:sample_rate=44100",
+            "-af",
+            "lowpass=f=900,afade=t=in:st=0:d=0.25,"
+            "afade=t=out:st=0.35:d=0.35,volume=1.8",
+            "-c:a", "libmp3lame", "-b:a", "128k",
+            "-ar", "44100", "-ac", "2",
+            sigh,
+        ]
+    )
+    paths["sigh"] = sigh
+    return paths
+
+
+# oggy_cartoon extra placement: beat id -> [(sound, fraction, volume)].
+# Vocalizations land just after the funny/scary line in each beat.
+OGGY_EVENTS = {
+    "wardrobe": [("impact", 0.55, 0.6), ("grunt", 0.62, 0.65)],
+    "fridge": [("impact", 0.5, 0.55), ("grunt", 0.58, 0.6)],
+    "no_blink": [("sigh", 0.82, 0.6)],
+    "teachers_desk": [("laugh", 0.8, 0.6)],
+    "basketball": [("horn", 0.48, 0.55), ("laugh", 0.84, 0.55)],
+    "cinema_montage": [("honk", 0.62, 0.5), ("laugh", 0.86, 0.55)],
+    "bully_passenger": [("honk", 0.66, 0.5)],
+    "sneeze_chain": [("laugh", 0.8, 0.6)],
+    "rooftop_edge": [("cry", 0.5, 0.55)],
+    "home_kitchen": [("laugh", 0.86, 0.55)],
+    "ending_loop": [("laugh", 0.8, 0.55)],
+}
+
+
 # --- Background music -------------------------------------------------------
 # Upbeat playful loop baked into sfx.mp3 under the narration:
 # C-G-Am-F, 2s per chord (8s loop), 120 bpm. Catchy lead melody kids can
@@ -794,6 +964,8 @@ def generate_sfx(beats, total):
     )
     synth_whoosh(whoosh)
     cartoon = synth_cartoon_sounds()
+    if NARRATION_STYLE == "oggy_cartoon":
+        cartoon.update(synth_oggy_sounds())
     music_loop = TMP / "music_loop.mp3"
     generate_music_loop(music_loop)
 
@@ -815,6 +987,12 @@ def generate_sfx(beats, total):
             events.append(
                 (cartoon[sound], beat["start"] + fraction * duration, volume)
             )
+        if NARRATION_STYLE == "oggy_cartoon":
+            for sound, fraction, volume in OGGY_EVENTS.get(beat["id"], []):
+                events.append(
+                    (cartoon[sound],
+                     beat["start"] + fraction * duration, volume)
+                )
         if beat["counter"] is not None and (
             last_counter is None or beat["counter"] > last_counter
         ):
@@ -885,6 +1063,29 @@ def generate_sfx(beats, total):
     run(cmd)
 
 
+
+def mix_narration_wav(total):
+    """Layer voiceover + music/SFX into one public/narration_mix.wav.
+
+    44.1 kHz stereo PCM16, limiter on the sum, trimmed to the scene
+    total. The mp3 outputs the workflow uses are untouched.
+    """
+    run(
+        [
+            "ffmpeg", "-y",
+            "-i", PUBLIC / "voiceover.mp3",
+            "-i", PUBLIC / "sfx.mp3",
+            "-filter_complex",
+            "[0:a][1:a]amix=inputs=2:duration=first:normalize=0,"
+            f"alimiter=limit=0.89,atrim=0:{total:.3f},"
+            "asetpts=PTS-STARTPTS[out]",
+            "-map", "[out]",
+            "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2",
+            PUBLIC / "narration_mix.wav",
+        ]
+    )
+
+
 def main():
     topic = os.environ.get("TOPIC", "")
     story = STORIES.get(topic, STORIES[DEFAULT_TOPIC])
@@ -897,6 +1098,7 @@ def main():
     try:
         beats, words, total = generate_voiceover(story["beats"])
         generate_sfx(beats, total)
+        mix_narration_wav(total)
     finally:
         shutil.rmtree(TMP, ignore_errors=True)
 
@@ -908,6 +1110,7 @@ def main():
         "description": story["description"],
         "hashtags": story["hashtags"],
         "topic": topic,
+        "narrationStyle": NARRATION_STYLE,
         "beats": beats,
         "words": words,
     }
@@ -934,6 +1137,8 @@ def main():
     print(f"  total: {total:.2f}s ({scene['durationInFrames']} frames @ {FPS}fps)")
     print(f"  wrote {PUBLIC / 'voiceover.mp3'}")
     print(f"  wrote {PUBLIC / 'sfx.mp3'}")
+    print(f"  wrote {PUBLIC / 'narration_mix.wav'}")
+    print(f"  narration style: {NARRATION_STYLE}")
     print(f"  wrote {scene_path}")
     print(f"  wrote {metadata_path}")
 
