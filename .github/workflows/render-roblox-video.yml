@@ -162,7 +162,7 @@ jobs:
           fi
           ffmpeg -y -i out/final_roblox_short.mp4 -vf scale=720:1280 -c:v libx264 -preset veryfast -crf 28 -maxrate 2500k -bufsize 5000k -c:a aac -b:a 96k -movflags +faststart out/telegram.mp4
           ls -lh out/telegram.mp4
-          CAPTION=$(python3 -c "import json; m=json.load(open('out/metadata.json')); print(m.get('title','') + chr(10) + m.get('hashtags',''))")
+          CAPTION=$(python3 -c "import json; m=json.load(open('out/metadata.json')); h=m.get('hashtags',''); h=' '.join(h) if isinstance(h,list) else h; print(m.get('title','') + chr(10) + h)")
           RESPONSE=$(curl -sS -F chat_id="$TG_CHAT_ID" -F video=@out/telegram.mp4 -F caption="$CAPTION" -F supports_streaming=true "https://api.telegram.org/bot$TG_TOKEN/sendVideo")
           echo "$RESPONSE" | head -c 500; echo
           echo "$RESPONSE" | grep -q '"ok":true' || { echo "::error::Telegram send failed"; exit 1; }
