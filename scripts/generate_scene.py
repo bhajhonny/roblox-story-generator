@@ -45,8 +45,8 @@ VOICE = "hi-IN-SwaraNeural"
 RATE = "+26%"
 PITCH = "+16Hz"
 # Hindi TTS is slow (~100 wpm even at +26%); tempo-shift real TTS audio
-# (pitch preserved) so 215 words land near 73s instead of 131s.
-TEMPO = 1.8
+# (pitch preserved) so 215 words land near 100s instead of 131s.
+TEMPO = 1.32
 # Used only to time the silent fallback so captions/animation stay in sync
 # without real TTS (~200 wpm).
 FALLBACK_WORDS_PER_SECOND = 3.0
