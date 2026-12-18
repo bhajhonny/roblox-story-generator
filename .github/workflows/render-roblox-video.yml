@@ -15,6 +15,14 @@ name: Render Roblox Video
         options:
         - oggy_cartoon
         - hindi_kids
+      video_style:
+        description: "Video style"
+        required: false
+        default: "oggy_cartoon"
+        type: choice
+        options:
+        - oggy_cartoon
+        - roblox
   schedule:
     - cron: '0 12 * * *'
 
@@ -49,6 +57,7 @@ jobs:
         env:
           TOPIC: ${{ inputs.topic }}
           NARRATION_STYLE: ${{ inputs.narration_style || 'oggy_cartoon' }}
+          VIDEO_STYLE: ${{ inputs.video_style || 'oggy_cartoon' }}
         run: |
           mkdir -p out public
           python scripts/generate_scene.py
