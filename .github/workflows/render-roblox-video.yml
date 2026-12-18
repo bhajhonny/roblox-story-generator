@@ -7,14 +7,14 @@ name: Render Roblox Video
         description: "Optional story topic"
         required: false
         default: ""
-      narration_style:
-      description: "Narration style"
-      required: false
-      default: "oggy_cartoon"
-      type: choice
-      options:
-      - oggy_cartoon
-      - hindi_kids
+          narration_style:
+          description: "Narration style"
+          required: false
+          default: "oggy_cartoon"
+          type: choice
+          options:
+          - oggy_cartoon
+        - hindi_kids
   schedule:
     - cron: '0 12 * * *'
 
