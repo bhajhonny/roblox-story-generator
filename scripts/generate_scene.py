@@ -39,14 +39,14 @@ TMP = PUBLIC / ".tmp_tts"
 FPS = 24
 GAP_SECONDS = 0.12
 TAIL_SECONDS = 0.35
-# Hindi narration for kids: Swara is an expressive Hindi voice; +24%
-# pace with a small pitch lift keeps it bouncy and easy to follow.
+# Hindi narration for kids: Swara is an expressive Hindi voice; +26%
+# pace with a pitch lift keeps it cheerful, bouncy and easy to follow.
 VOICE = "hi-IN-SwaraNeural"
-RATE = "+24%"
-PITCH = "+14Hz"
+RATE = "+26%"
+PITCH = "+16Hz"
 # Used only to time the silent fallback so captions/animation stay in sync
 # without real TTS (~200 wpm).
-FALLBACK_WORDS_PER_SECOND = 2.9
+FALLBACK_WORDS_PER_SECOND = 3.0
 MIN_BEAT_SECONDS = 1.8
 
 
@@ -93,7 +93,7 @@ def beat(
 
 STORIES = {
     "blink-teleport": {
-        "title": "इस शहर में, जब भी मैं पलक झपकाता हूँ, मैं टेलीपोर्ट हो जाता हूँ! 👀",
+        "title": "⭐ इस शहर में, जब भी मैं पलक झपकाता हूँ, मैं टेलीपोर्ट हो जाता हूँ! 👀",
         "description": (
             "दोस्तों, हस जब भी पलक झपकाता है, पॉप! वह टेलीपोर्ट हो जाता है! "
             "आओ देखें, आज हस के साथ क्या मज़ेदार हुआ!"
@@ -102,8 +102,8 @@ STORIES = {
         "beats": [
             beat(
                 "hook",
-                "दोस्तों, इस शहर में जब भी मैं पलक झपकाता हूँ, पॉप! "
-                "मैं टेलीपोर्ट हो जाता हूँ! मैं हूँ हस!",
+                "दोस्तों, बताओ! इस शहर में जब भी मैं पलक झपकाता हूँ... पॉप! "
+                "मैं टेलीपोर्ट हो जाता हूँ! मैं हस!",
                 "street", "wide", "idle", "normal",
                 counter=1, teleport_at=0.75,
                 huss_from=(0, 0), huss_to=(1.2, 0),
@@ -111,7 +111,7 @@ STORIES = {
             beat(
                 "exception",
                 "सब पलक झपकाते हैं, कुछ नहीं होता। "
-                "लेकिन मैं? पॉप! एक कदम आगे!",
+                "लेकिन मैं? पलक झपकाओ... पॉप! एक कदम आगे, जैसे खरगोश!",
                 "street", "medium", "walk", "normal",
                 other_variant="girl", other_action="idle",
                 other_expression="normal", other_side=-1,
@@ -120,16 +120,16 @@ STORIES = {
             ),
             beat(
                 "wardrobe",
-                "सुबह पलक झपकी। "
-                "धड़ाम! मैं अलमारी के अंदर था!",
+                "सुबह पलक झपकी... धड़ाम! मैं अलमारी के अंदर! "
+                "दोस्तों, क्या होगा आगे?",
                 "bedroom", "close", "scared", "scared",
                 counter=3, teleport_at=0.55,
                 huss_from=(0, 0), huss_to=(-1.2, -0.5),
             ),
             beat(
                 "fridge",
-                "नाश्ते में फिर पलक झपकी। "
-                "पॉप! फ्रिज के पास! मम्मी बोलीं, अरे!",
+                "नाश्ते में... पलक झपकाओ... पॉप! "
+                "फ्रिज के पास! मम्मी बोलीं, अरे हस!",
                 "kitchen", "medium", "shock", "scared",
                 other_variant="mom", other_action="shock",
                 other_expression="scared", other_side=1,
@@ -139,15 +139,15 @@ STORIES = {
             beat(
                 "no_blink",
                 "स्कूल जाते समय मैंने पलक नहीं झपकी। "
-                "आँखों में पानी आया!",
+                "एक... दो... तीन... आँखों में पानी आया!",
                 "street", "push", "walk", "determined",
                 crowd=True, counter=None, teleport_at=None,
                 huss_from=(0, 0.2),
             ),
             beat(
                 "teachers_desk",
-                "क्लास में पलक झपकी। पॉप! टीचर की मेज़ पर! "
-                "सब हँस पड़े!",
+                "क्लास में पलक झपकी... पॉप! टीचर की मेज़ पर! "
+                "सब हँस पड़े, हा हा!",
                 "classroom", "wide", "shock", "dizzy",
                 other_variant="teacher", other_action="shock",
                 other_expression="scared", other_side=1,
@@ -157,15 +157,15 @@ STORIES = {
             beat(
                 "loophole",
                 "फिर राज़ समझ आया! जिधर देखता हूँ, "
-                "पलक झपकते ही मैं वहीं पहुँच जाता हूँ!",
+                "पलक झपकते ही मैं वहीं! जैसे सुपरहीरो!",
                 "park", "medium", "think", "determined",
                 counter=None, teleport_at=None,
                 huss_from=(0, 0),
             ),
             beat(
                 "basketball",
-                "बास्केटबॉल में पलक झपकी, बॉल अंदर! वाह! "
-                "टेलीपोर्ट नंबर नौ!",
+                "बास्केटबॉल में बास्केट की तरफ देखा... पलक झपकाओ... पॉप! "
+                "बॉल अंदर! शाबाश! नंबर नौ!",
                 "basketball", "wide", "dunk", "happy",
                 crowd=True, counter=9, teleport_at=0.45,
                 huss_from=(-1.4, 0.3), huss_to=(1.1, -0.4),
@@ -173,8 +173,8 @@ STORIES = {
             ),
             beat(
                 "cinema_montage",
-                "सिनेमा की लाइन में पॉप, पॉप, पॉप! "
-                "मैं सबसे आगे! सोलह!",
+                "सिनेमा की लाइन में गिनो मेरे साथ... पॉप, पॉप, पॉप! "
+                "मैं सबसे आगे! सोलह! मज़ा आ गया!",
                 "cinema", "wide", "run", "happy",
                 other_variant="bully", other_action="shock",
                 other_expression="normal", other_side=1,
@@ -183,8 +183,8 @@ STORIES = {
             ),
             beat(
                 "bully_passenger",
-                "बड़े लड़के ने हाथ पकड़ा। पलक झपकी, "
-                "वह भी साथ आ गया!",
+                "बड़े लड़के ने हाथ पकड़ा। दोस्तों, बताओ क्या होगा? "
+                "पलक झपकी... वह भी साथ आ गया!",
                 "street", "medium", "scared", "scared",
                 other_variant="bully", other_action="hold",
                 other_expression="scared", other_side=1,
@@ -193,16 +193,16 @@ STORIES = {
             ),
             beat(
                 "sneeze_chain",
-                "पार्क में मुझे छींक आई। आछी! पॉप! आछी! पॉप! "
-                "मैं इधर, मैं उधर!",
+                "पार्क में छींक आई। आछी! पॉप! आछी! पॉप! "
+                "मैं इधर, मैं उधर, जैसे गेंद!",
                 "park", "wide", "scared", "dizzy",
                 counter=31, teleport_at=0.3,
                 huss_from=(-1.2, 0), huss_to=(1.2, -0.6),
             ),
             beat(
                 "rooftop_edge",
-                "मैं छत पर पहुँचा। दोस्त बेन ने हाथ पकड़ लिया। "
-                "दोस्त हमेशा मदद करते हैं!",
+                "मैं छत पर पहुँचा। बेन ने हाथ पकड़ लिया। "
+                "दोस्तों, दोस्त हमेशा मदद करते हैं!",
                 "rooftop", "close", "scared", "scared",
                 other_variant="ben", other_action="hold",
                 other_expression="determined", other_side=1,
@@ -211,8 +211,8 @@ STORIES = {
             ),
             beat(
                 "ben_plan",
-                "बेन बोला, आँखें बंद करो। घर सोचो, "
-                "एक बार पलक झपकाओ।",
+                "बेन बोला, आँखें बंद करो। घर सोचो... "
+                "एक... दो... तीन... पलक झपकाओ!",
                 "rooftop", "medium", "idle", "sleeping",
                 other_variant="ben", other_action="point",
                 other_expression="determined", other_side=1,
@@ -221,7 +221,7 @@ STORIES = {
             ),
             beat(
                 "home_kitchen",
-                "घर सोचा, पलक झपकी। पॉप! हम रसोई में थे!",
+                "घर सोचा, पलक झपकी... पॉप! हम रसोई में थे! वाह!",
                 "kitchen", "wide", "shock", "happy",
                 other_variant="ben", other_action="hold",
                 other_expression="dizzy", other_side=1,
@@ -230,8 +230,8 @@ STORIES = {
             ),
             beat(
                 "ending_loop",
-                "मम्मी बोलीं, स्कूल कैसा था? मैंने पलक झपकी। "
-                "इस शहर में, जब भी मैं पलक झपकाता हूँ... पॉप!",
+                "मम्मी बोलीं, स्कूल कैसा था? मैंने पलक झपकी... "
+                "जब भी मैं पलक झपकाता हूँ... पॉप!",
                 "kitchen", "medium", "idle", "happy",
                 other_variant="mom", other_action="idle",
                 other_expression="normal", other_side=-1,
@@ -568,8 +568,9 @@ def synth_whoosh(path):
 
 # --- Background music -------------------------------------------------------
 # Upbeat playful loop baked into sfx.mp3 under the narration:
-# C-G-Am-F, 2s per chord (8s loop), 120 bpm. Pluck arpeggio on eighth
-# notes, soft bass roots, light kick on beats, hat ticks offbeat.
+# C-G-Am-F, 2s per chord (8s loop), 120 bpm. Catchy lead melody kids can
+# hum, pluck arpeggio on eighth notes, sparkle bells an octave up,
+# hand-claps on beats 2/4, soft bass roots, kick on beats, hat ticks.
 # (chord arp frequencies root/3rd/5th/octave, bass root frequency)
 MUSIC_CHORDS = [
     ((523.25, 659.25, 783.99, 1046.50), 130.81),   # C
@@ -578,12 +579,12 @@ MUSIC_CHORDS = [
     ((349.23, 440.00, 523.25, 698.46), 87.31),     # F
 ]
 MUSIC_LOOP_SECONDS = 8.0
-MUSIC_VOLUME = 0.22  # bus gain in final mix (~-22 LUFS under narration)
+MUSIC_VOLUME = 0.34  # bus gain in final mix (~-20 LUFS under -16 LUFS voice)
 
 
 def generate_music_loop(path):
     """Synthesize one 8s music loop from lavfi note inputs."""
-    # (lavfi source, delay_seconds, volume)
+    # (lavfi source, delay_seconds, volume, pre_filter_or_None)
     notes = []
     arp_pattern = [0, 1, 2, 3, 2, 1, 2, 3]
     for chord_i, (arp_freqs, bass_freq) in enumerate(MUSIC_CHORDS):
@@ -593,33 +594,66 @@ def generate_music_loop(path):
             notes.append((
                 f"aevalsrc=exprs='(sin(2*PI*{f}*t)"
                 f"+0.4*sin(2*PI*{2 * f}*t))*exp(-10*t)':s=44100:d=0.28",
-                chord_start + step * 0.25, 0.30,
+                chord_start + step * 0.25, 0.31, None,
             ))
         for beat_i in (0, 2):  # bass root on beats 1 and 3 of the bar
             notes.append((
                 f"aevalsrc=exprs='(0.9*sin(2*PI*{bass_freq}*t)"
                 f"+0.25*sin(2*PI*{3 * bass_freq}*t))"
                 f"*(1-exp(-20*t))*exp(-1.6*t)':s=44100:d=0.95",
-                chord_start + beat_i * 0.5, 0.34,
+                chord_start + beat_i * 0.5, 0.28, None,
             ))
     for beat_i in range(16):  # kick on every beat (120 bpm)
         notes.append((
             "aevalsrc=exprs='sin(2*PI*(60*t+0.6*(1-exp(-50*t))))"
             "*exp(-20*t)':s=44100:d=0.16",
-            beat_i * 0.5, 0.42,
+            beat_i * 0.5, 0.36, None,
         ))
         notes.append((  # hat tick on the offbeat eighth
             "anoisesrc=color=white:duration=0.05:sample_rate=44100",
-            beat_i * 0.5 + 0.25, 0.05,
+            beat_i * 0.5 + 0.25, 0.05, "highpass=f=8000",
         ))
+
+    # Catchy lead melody (quarter notes): C E G E | A G E D | E G A G |
+    # E D C C -- simple enough for kids to hum along. Sine + harmonic
+    # with a gentle vibrato (phase modulation) and soft attack/decay.
+    melody = [523.25, 659.25, 783.99, 659.25,
+              880.00, 783.99, 659.25, 587.33,
+              659.25, 783.99, 880.00, 783.99,
+              659.25, 587.33, 523.25, 523.25]
+    for step, f in enumerate(melody):
+        notes.append((
+            f"aevalsrc=exprs='(sin(2*PI*{f}*t+0.35*sin(2*PI*6*t))"
+            f"+0.35*sin(2*PI*{2 * f}*t+0.35*sin(2*PI*6*t)))"
+            f"*(1-exp(-30*t))*exp(-3.2*t)':s=44100:d=0.48",
+            step * 0.5, 0.33, None,
+        ))
+    # Sparkle bells: chord tones two octaves up, on the off-eighths.
+    for chord_i, (arp_freqs, _bass) in enumerate(MUSIC_CHORDS):
+        for step, tone in enumerate(arp_pattern):
+            f = arp_freqs[tone] * 2
+            notes.append((
+                f"aevalsrc=exprs='sin(2*PI*{f}*t)*exp(-14*t)'"
+                ":s=44100:d=0.22",
+                chord_i * 2.0 + step * 0.25 + 0.125, 0.06, None,
+            ))
+    # Hand-claps on beats 2 and 4 of every bar: band-passed noise burst.
+    for bar in range(4):
+        for beat_i in (1, 3):
+            notes.append((
+                "anoisesrc=color=white:duration=0.14:sample_rate=44100",
+                bar * 2.0 + beat_i * 0.5, 0.20,
+                "bandpass=f=1800:width_type=o:width=1.0,"
+                "afade=t=out:st=0.03:d=0.11",
+            ))
 
     filter_lines = []
     labels = []
-    for i, (source, delay, volume) in enumerate(notes):
+    for i, (source, delay, volume, pre_filter) in enumerate(notes):
         delay_ms = int(round(delay * 1000))
         chain = f"adelay={delay_ms}|{delay_ms},volume={volume}"
-        if source.startswith("anoisesrc"):
-            chain = "highpass=f=8000," + chain
+        if pre_filter:
+            chain = pre_filter + "," + chain
         filter_lines.append(f"[{i}:a]{chain}[n{i}];")
         labels.append(f"[n{i}]")
     filter_lines.append(
@@ -632,7 +666,7 @@ def generate_music_loop(path):
     filter_script.write_text("\n".join(filter_lines) + "\n", encoding="utf-8")
 
     cmd = ["ffmpeg", "-y"]
-    for source, _delay, _volume in notes:
+    for source, _delay, _volume, _pre in notes:
         cmd += ["-f", "lavfi", "-i", source]
     cmd += [
         "-filter_complex_script", filter_script,

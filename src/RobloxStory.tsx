@@ -267,10 +267,10 @@ function createFaceTexture(
   ctx.lineCap = 'round';
 
   const blush = () => {
-    ctx.fillStyle = 'rgba(255,120,120,0.45)';
+    ctx.fillStyle = 'rgba(255,105,160,0.62)';
     ctx.beginPath();
-    ctx.ellipse(48, 155, 21, 12, 0, 0, Math.PI * 2);
-    ctx.ellipse(208, 155, 21, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(44, 158, 30, 17, 0, 0, Math.PI * 2);
+    ctx.ellipse(212, 158, 30, 17, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#1a1a1a';
   };
@@ -293,15 +293,15 @@ function createFaceTexture(
   const dotEyes = () => {
     // Tall oval eyes with a bright highlight — reads at medium shot.
     ctx.beginPath();
-    ctx.ellipse(80, 104, 16, 23, 0, 0, Math.PI * 2);
-    ctx.ellipse(176, 104, 16, 23, 0, 0, Math.PI * 2);
+    ctx.ellipse(80, 104, 20, 29, 0, 0, Math.PI * 2);
+    ctx.ellipse(176, 104, 20, 29, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(86, 95, 5.5, 0, Math.PI * 2);
-    ctx.arc(182, 95, 5.5, 0, Math.PI * 2);
-    ctx.arc(74, 113, 3, 0, Math.PI * 2);
-    ctx.arc(170, 113, 3, 0, Math.PI * 2);
+    ctx.arc(88, 92, 7.5, 0, Math.PI * 2);
+    ctx.arc(184, 92, 7.5, 0, Math.PI * 2);
+    ctx.arc(72, 116, 4, 0, Math.PI * 2);
+    ctx.arc(168, 116, 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#1a1a1a';
   };
@@ -340,20 +340,21 @@ function createFaceTexture(
       for (const cx of [80, 176]) {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.ellipse(cx, 112, 27, 34, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, 112, 31, 39, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#20304a';
         ctx.beginPath();
-        ctx.ellipse(cx, 116, 17, 25, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, 116, 20, 29, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#4db8ff';
         ctx.beginPath();
-        ctx.ellipse(cx, 126, 12, 14, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, 128, 14, 16, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(cx - 6, 102, 6.5, 0, Math.PI * 2);
-        ctx.arc(cx + 7, 122, 3.5, 0, Math.PI * 2);
+        ctx.arc(cx - 7, 100, 8.5, 0, Math.PI * 2);
+        ctx.arc(cx + 8, 124, 4.5, 0, Math.PI * 2);
+        ctx.arc(cx + 11, 104, 3, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.fillStyle = '#1a1a1a';
@@ -378,11 +379,12 @@ function createFaceTexture(
     ctx.stroke();
     ctx.fillStyle = '#1a1a1a';
     ctx.beginPath();
-    ctx.ellipse(176, 104, 15, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(176, 104, 19, 28, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(182, 95, 5, 0, Math.PI * 2);
+    ctx.arc(184, 92, 7, 0, Math.PI * 2);
+    ctx.arc(168, 116, 3.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#1a1a1a';
     blush();
@@ -408,9 +410,9 @@ function createFaceTexture(
     ctx.fillStyle = '#ff2e63';
     for (const cx of [80, 176]) {
       ctx.beginPath();
-      ctx.moveTo(cx, 132);
-      ctx.bezierCurveTo(cx - 34, 104, cx - 22, 72, cx, 88);
-      ctx.bezierCurveTo(cx + 22, 72, cx + 34, 104, cx, 132);
+      ctx.moveTo(cx, 140);
+      ctx.bezierCurveTo(cx - 40, 106, cx - 26, 66, cx, 86);
+      ctx.bezierCurveTo(cx + 26, 66, cx + 40, 106, cx, 140);
       ctx.fill();
     }
     ctx.fillStyle = '#1a1a1a';
@@ -459,21 +461,11 @@ function createFaceTexture(
     } else {
       dotEyes();
     }
-    nose();
     blush();
-    // Smile with a teeth hint
+    // Small cute smile
     ctx.beginPath();
-    ctx.lineWidth = 12;
-    ctx.arc(128, 146, 52, 0.1 * Math.PI, 0.9 * Math.PI);
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(104, 178, 48, 12);
-    ctx.strokeStyle = '#1a1a1a';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(104, 178, 48, 12);
-    ctx.beginPath();
-    ctx.moveTo(128, 178);
-    ctx.lineTo(128, 190);
+    ctx.lineWidth = 11;
+    ctx.arc(128, 162, 34, 0.12 * Math.PI, 0.88 * Math.PI);
     ctx.stroke();
   } else if (expression === 'happy') {
     brows();
@@ -570,10 +562,10 @@ function createFaceTexture(
     // Angled brows slanting down toward the nose
     ctx.lineWidth = 13;
     ctx.beginPath();
-    ctx.moveTo(52, 58);
-    ctx.lineTo(110, 86);
-    ctx.moveTo(204, 58);
-    ctx.lineTo(146, 86);
+    ctx.moveTo(52, 66);
+    ctx.lineTo(110, 84);
+    ctx.moveTo(204, 66);
+    ctx.lineTo(146, 84);
     ctx.stroke();
     ctx.lineWidth = 9;
     if (blink) {
@@ -694,9 +686,28 @@ function createCapTexture(): THREE.CanvasTexture {
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 14;
   ctx.strokeStyle = '#ffffff';
-  ctx.strokeText('H', 128, 86);
+  ctx.strokeText('H', 104, 86);
   ctx.fillStyle = '#ffd91a';
-  ctx.fillText('H', 128, 86);
+  ctx.fillText('H', 104, 86);
+  // Yellow star badge
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 === 0 ? 34 : 15;
+    const x = 196 + Math.cos(a) * r;
+    const y = 80 + Math.sin(a) * r;
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ffd91a';
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
   return toTexture(canvas);
 }
 
@@ -791,6 +802,46 @@ function createZzzTexture(): THREE.CanvasTexture {
   ctx.strokeText('Zzz...', 128, 88);
   ctx.fillStyle = '#bfe0ff';
   ctx.fillText('Zzz...', 128, 88);
+  return toTexture(canvas);
+}
+
+function createHeartTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 128);
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = '#ff5d8f';
+  ctx.beginPath();
+  ctx.moveTo(64, 112);
+  ctx.bezierCurveTo(6, 72, 22, 18, 64, 44);
+  ctx.bezierCurveTo(106, 18, 122, 72, 64, 112);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath();
+  ctx.ellipse(42, 48, 11, 7, -0.6, 0, Math.PI * 2);
+  ctx.fill();
+  return toTexture(canvas);
+}
+
+function createStarTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 128);
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 === 0 ? 56 : 25;
+    const x = 64 + Math.cos(a) * r;
+    const y = 64 + Math.sin(a) * r;
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ffd91a';
+  ctx.fill();
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#ff9f1a';
+  ctx.stroke();
   return toTexture(canvas);
 }
 
@@ -1093,6 +1144,26 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
         squashY: 1 + breath * 0.02,
       };
     }
+    case 'wave': {
+      // One arm up waving, happy little hops (crowd dance)
+      const hop = Math.abs(Math.sin(t * 6.2));
+      return {
+        ...base,
+        armRZ: 2.85 + Math.sin(t * 12.4) * 0.38,
+        elbowR: 0.25 + Math.sin(t * 12.4) * 0.2,
+        armLZ: 0.55 + Math.sin(t * 6.2) * 0.25,
+        elbowL: 0.7,
+        legLX: -0.18,
+        legRX: 0.18,
+        kneeL: 0.3 + (1 - hop) * 0.3,
+        kneeR: 0.3 + (1 - hop) * 0.3,
+        bobY: hop * 0.17,
+        squashY: 0.94 + hop * 0.11,
+        headTiltZ: Math.sin(t * 6.2) * 0.12,
+        rollZ: Math.sin(t * 6.2) * 0.06,
+        headPitch: -0.1,
+      };
+    }
     case 'idle':
     default: {
       const breath = Math.sin(t * 2.1);
@@ -1107,7 +1178,7 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
         elbowR: 0.3 + Math.sin(t * 2.6 + 0.7) * 0.12,
         kneeL: 0.1 + Math.max(0, breath) * 0.08,
         kneeR: 0.1 + Math.max(0, -breath) * 0.08,
-        bobY: Math.abs(Math.sin(t * 2.6)) * 0.055,
+        bobY: Math.abs(Math.sin(t * 3.4)) * 0.085,
         squashY: 1 + breath * 0.02,
         rollZ: Math.sin(t * 1.3) * 0.055,
         headYaw: look * look * look * 0.38,
@@ -1589,8 +1660,8 @@ const Avatar: React.FC<AvatarProps> = ({
           </mesh>
         ) : (
           <mesh key={`lens-${lensX}`} position={[lensX, 0.38, 0.355]}>
-            <torusGeometry args={[0.145, 0.024, 8, 20]} />
-            <meshLambertMaterial color="#22262c" />
+            <torusGeometry args={[0.17, 0.032, 8, 20]} />
+            <meshLambertMaterial color="#8a4b2a" />
           </mesh>
         ),
       )}
@@ -1691,6 +1762,25 @@ const Avatar: React.FC<AvatarProps> = ({
               <sphereGeometry args={[0.23, 10, 8]} />
               <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
+            {/* Big pink bow on the bun */}
+            {!simple ? (
+              <group position={[0.22, 0.98, -0.05]}>
+                {[-1, 1].map((dir) => (
+                  <mesh
+                    key={`mom-bow-${dir}`}
+                    position={[dir * 0.15, 0, 0]}
+                    rotation={[0, 0, dir * 0.5]}
+                  >
+                    <coneGeometry args={[0.14, 0.3, 8]} />
+                    <meshLambertMaterial color="#ff5d8f" />
+                  </mesh>
+                ))}
+                <mesh>
+                  <sphereGeometry args={[0.085, 8, 6]} />
+                  <meshLambertMaterial color="#ffd91a" />
+                </mesh>
+              </group>
+            ) : null}
             {!simple
               ? [-0.34, 0.34].map((earX) => (
                   <mesh key={`earring-${earX}`} position={[earX, 0.16, 0.05]}>
@@ -1774,15 +1864,15 @@ const Avatar: React.FC<AvatarProps> = ({
                 {[-1, 1].map((dir) => (
                   <mesh
                     key={`bow-${dir}`}
-                    position={[dir * 0.13, 0, 0]}
+                    position={[dir * 0.17, 0, 0]}
                     rotation={[0, 0, dir * 0.5]}
                   >
-                    <coneGeometry args={[0.11, 0.24, 8]} />
+                    <coneGeometry args={[0.16, 0.34, 8]} />
                     <meshLambertMaterial color="#ff8fab" />
                   </mesh>
                 ))}
                 <mesh>
-                  <sphereGeometry args={[0.07, 8, 6]} />
+                  <sphereGeometry args={[0.095, 8, 6]} />
                   <meshLambertMaterial color="#e63b4e" />
                 </mesh>
               </group>
@@ -1829,8 +1919,8 @@ const Avatar: React.FC<AvatarProps> = ({
         {renderLeg('L')}
         {renderLeg('R')}
 
-        <mesh position={[0, 0.97, 0]}>
-          <roundedBoxGeometry args={[0.94, 0.76, 0.52, 2, 0.050]} />
+        <mesh position={[0, 0.95, 0]}>
+          <roundedBoxGeometry args={[0.94, 0.72, 0.52, 2, 0.060]} />
           <meshLambertMaterial color={torsoColor} />
         </mesh>
         {torsoDetails()}
@@ -1839,11 +1929,12 @@ const Avatar: React.FC<AvatarProps> = ({
         {renderArm('R')}
 
         <group
-          position={[0, 1.36, 0]}
+          position={[0, 1.34, 0]}
           rotation={[pose.headPitch, pose.headYaw + lookYaw, pose.headTiltZ]}
+          scale={[1.1, 1.08, 1.06]}
         >
           <mesh position={[0, 0.34, 0]}>
-            <roundedBoxGeometry args={[0.72, 0.68, 0.64, 2, 0.050]} />
+            <roundedBoxGeometry args={[0.72, 0.68, 0.64, 2, 0.085]} />
             <meshLambertMaterial color={skinColor} />
           </mesh>
           <mesh position={[0, 0.34, 0.326]}>
@@ -2102,7 +2193,7 @@ function createGroundTexture(
       }
     }
   } else if (kind === 'grass') {
-    ctx.fillStyle = '#4fbf45';
+    ctx.fillStyle = '#5ed94f';
     ctx.fillRect(0, 0, 512, 512);
     let seed = 7;
     const rand = () => {
@@ -2110,7 +2201,7 @@ function createGroundTexture(
       return seed / 2147483648;
     };
     for (let i = 0; i < 900; i++) {
-      ctx.fillStyle = rand() > 0.5 ? '#5fce52' : '#43a83b';
+      ctx.fillStyle = rand() > 0.5 ? '#74e85e' : '#4cc243';
       ctx.fillRect(rand() * 512, rand() * 512, 5, 11);
     }
   } else if (kind === 'court') {
@@ -2199,9 +2290,11 @@ const Cloud: React.FC<{x: number; y: number; z: number; s?: number; frame?: numb
   const drift = ((frame * 0.006 + x + 14) % 28) - 14;
   return (
     <group position={[drift, y, z]} scale={s}>
-      <Sph p={[0, 0, 0]} radius={0.62} c="#ffffff" scale={[1.6, 0.6, 0.7]} flat />
-      <Sph p={[0.72, 0.14, 0]} radius={0.46} c="#ffffff" scale={[1.35, 0.65, 0.7]} flat />
-      <Sph p={[-0.72, 0.1, 0]} radius={0.44} c="#ffffff" scale={[1.35, 0.6, 0.7]} flat />
+      <Sph p={[0, 0, 0]} radius={0.62} c="#fff5fa" scale={[1.6, 0.6, 0.7]} flat />
+      <Sph p={[0.72, 0.14, 0]} radius={0.46} c="#ffd6ec" scale={[1.35, 0.65, 0.7]} flat />
+      <Sph p={[-0.72, 0.1, 0]} radius={0.44} c="#fff5fa" scale={[1.35, 0.6, 0.7]} flat />
+      <Sph p={[-0.42, -0.08, 0.42]} radius={0.13} c="#ff9ec7" scale={[1.4, 0.6, 0.4]} flat />
+      <Sph p={[0.42, -0.08, 0.42]} radius={0.13} c="#ff9ec7" scale={[1.4, 0.6, 0.4]} flat />
     </group>
   );
 };
@@ -2265,7 +2358,7 @@ const House: React.FC<{
               <B p={[0.46, 0, 0.02]} s={[0.2, 0.78, 0.05]} c="#2a9db8" />
               <B p={[0, -0.48, 0.1]} s={[0.8, 0.14, 0.22]} c="#ffffff" />
               {[-0.24, 0, 0.24].map((fx) => (
-                <Sph key={`fl-${fx}`} p={[fx, -0.36, 0.14]} radius={0.08} c="#ff5d8f" />
+                <Sph key={`fl-${fx}`} p={[fx, -0.34, 0.14]} radius={0.115} c="#ff5d8f" />
               ))}
             </>
           ) : null}
@@ -2311,21 +2404,212 @@ const LampPost: React.FC<{x: number; z: number; lit?: boolean; frame?: number}> 
 );
 
 const LOCATION_BG: Record<LocationName, string> = {
-  street: '#b9a8ff',
+  street: '#a8e6ff',
   bedroom: '#ffe3ec',
   kitchen: '#fff3d6',
   classroom: '#e8f6ff',
   basketball: '#4a6aa8',
-  park: '#b9a8ff',
+  park: '#a8e6ff',
   rooftop: '#ffb37a',
   cinema: '#2b1b4a',
+};
+
+/** Rainbow arc: 5 flat torus bands in the sky. */
+const Rainbow: React.FC<{x?: number; y?: number; z?: number; r?: number}> = ({
+  x = 0,
+  y = 0.1,
+  z = -11.5,
+  r = 4.9,
+}) => (
+  <group position={[x, y, z]}>
+    {['#ff5d5d', '#ff9f1a', '#ffd91a', '#5ed94f', '#4db8ff'].map((c, i) => (
+      <mesh key={`rainbow-${i}`}>
+        <torusGeometry args={[r - i * 0.34, 0.17, 6, 28, Math.PI]} />
+        <meshBasicMaterial color={c} transparent opacity={0.85} depthWrite={false} />
+      </mesh>
+    ))}
+  </group>
+);
+
+/** Smiling sun with rosy cheeks and triangle rays. */
+const SmilingSun: React.FC<{x: number; y: number; z: number; frame?: number}> = ({
+  x,
+  y,
+  z,
+  frame = 0,
+}) => {
+  const spin = Math.sin(frame * 0.02) * 0.08;
+  return (
+    <group position={[x, y, z]}>
+      <group rotation={[0, 0, spin]}>
+        {Array.from({length: 8}, (_, i) => {
+          const a = (i / 8) * Math.PI * 2;
+          return (
+            <mesh
+              key={`ray-${i}`}
+              position={[Math.cos(a) * 1.12, Math.sin(a) * 1.12, -0.05]}
+              rotation={[0, 0, a - Math.PI / 2]}
+            >
+              <coneGeometry args={[0.17, 0.5, 6]} />
+              <meshBasicMaterial color="#ffb703" />
+            </mesh>
+          );
+        })}
+      </group>
+      <Sph p={[0, 0, 0]} radius={0.85} c="#ffd91a" flat />
+      {[-0.3, 0.3].map((ex) => (
+        <mesh key={`sun-eye-${ex}`} position={[ex, 0.14, 0.8]}>
+          <circleGeometry args={[0.09, 10]} />
+          <meshBasicMaterial color="#7a4a00" />
+        </mesh>
+      ))}
+      {[-0.48, 0.48].map((cx) => (
+        <mesh key={`sun-cheek-${cx}`} position={[cx, -0.16, 0.78]} scale={[1.4, 0.7, 1]}>
+          <circleGeometry args={[0.13, 10]} />
+          <meshBasicMaterial color="#ff9ec7" transparent opacity={0.85} depthWrite={false} />
+        </mesh>
+      ))}
+      <mesh position={[0, -0.08, 0.82]} rotation={[0, 0, Math.PI]}>
+        <torusGeometry args={[0.3, 0.045, 6, 14, Math.PI]} />
+        <meshBasicMaterial color="#7a4a00" />
+      </mesh>
+      <Glow p={[0, 0, 0.3]} radius={1.9} opacity={0.2} />
+    </group>
+  );
+};
+
+/** Pastel balloon on a string, bobbing. */
+const Balloon: React.FC<{
+  x: number;
+  y: number;
+  z: number;
+  c: string;
+  frame?: number;
+  phase?: number;
+}> = ({x, y, z, c, frame = 0, phase = 0}) => {
+  const bob = Math.sin(frame * 0.07 + phase) * 0.13;
+  const sway = Math.sin(frame * 0.05 + phase * 1.7) * 0.09;
+  return (
+    <group position={[x + sway, y + bob, z]} rotation={[0, 0, sway * 0.8]}>
+      <Sph p={[0, 0.42, 0]} radius={0.34} c={c} scale={[0.92, 1.12, 0.92]} />
+      <Sph p={[-0.13, 0.58, 0.27]} radius={0.09} c="#ffffff" scale={[0.7, 1.1, 0.4]} flat />
+      <mesh position={[0, 0.02, 0]} rotation={[Math.PI, 0, 0]}>
+        <coneGeometry args={[0.07, 0.13, 7]} />
+        <meshBasicMaterial color={c} />
+      </mesh>
+      <Cyl p={[0, -0.42, 0]} args={[0.012, 0.012, 0.78, 4]} c="#ffffff" />
+    </group>
+  );
+};
+
+/** Bunting: sagging string of pastel triangle flags. */
+const Bunting: React.FC<{y: number; z: number; w?: number; frame?: number}> = ({
+  y,
+  z,
+  w = 8.4,
+  frame = 0,
+}) => (
+  <group>
+    {Array.from({length: 9}, (_, i) => {
+      const fx = -w / 2 + (i / 8) * w;
+      const fy = y - Math.sin((i / 8) * Math.PI) * 0.55;
+      const flutter = Math.sin(frame * 0.11 + i * 1.3) * 0.14;
+      return (
+        <mesh
+          key={`bunting-${i}`}
+          position={[fx, fy - 0.3, z]}
+          rotation={[flutter, 0, Math.PI]}
+          scale={[1, 1, 0.25]}
+        >
+          <coneGeometry args={[0.34, 0.62, 3]} />
+          <meshBasicMaterial
+            color={['#ff5d8f', '#ffd91a', '#4db8ff', '#5ed94f', '#c77dff'][i % 5]}
+          />
+        </mesh>
+      );
+    })}
+  </group>
+);
+
+/** Cupcake: wrapper + frosting swirl + cherry. */
+const Cupcake: React.FC<{x: number; y: number; z: number; s?: number; frosting?: string}> = ({
+  x,
+  y,
+  z,
+  s = 1,
+  frosting = '#ff8fab',
+}) => (
+  <group position={[x, y, z]} scale={s}>
+    <Cyl p={[0, 0.16, 0]} args={[0.3, 0.22, 0.32, 10]} c="#c77dff" />
+    <Sph p={[0, 0.42, 0]} radius={0.3} c={frosting} scale={[1.1, 0.75, 1.1]} />
+    <Sph p={[0, 0.6, 0]} radius={0.19} c={frosting} scale={[1, 0.8, 1]} />
+    <Sph p={[0, 0.78, 0]} radius={0.09} c="#e63b4e" />
+  </group>
+);
+
+/** Ice-cream cone with two scoops. */
+const IceCream: React.FC<{x: number; y: number; z: number; s?: number}> = ({
+  x,
+  y,
+  z,
+  s = 1,
+}) => (
+  <group position={[x, y, z]} scale={s}>
+    <mesh position={[0, 0.3, 0]} rotation={[Math.PI, 0, 0]}>
+      <coneGeometry args={[0.24, 0.62, 10]} />
+      <meshBasicMaterial color="#d99a4e" />
+    </mesh>
+    <Sph p={[0, 0.72, 0]} radius={0.3} c="#ff8fab" />
+    <Sph p={[0, 1.02, 0]} radius={0.23} c="#aee7ff" />
+    <Sph p={[0.08, 1.24, 0.1]} radius={0.08} c="#e63b4e" />
+  </group>
+);
+
+/** Slowly floating hearts + stars (textured planes, always face camera). */
+const FloatingCute: React.FC<{frame: number}> = ({frame}) => {
+  const heart = useMemo(() => cachedTexture('cute-heart', createHeartTexture), []);
+  const star = useMemo(() => cachedTexture('cute-star', createStarTexture), []);
+  const items = [
+    {x: -3.1, y: 3.1, z: -2.9, tex: 'heart', s: 0.42},
+    {x: 3.2, y: 3.5, z: -3.0, tex: 'star', s: 0.46},
+    {x: -2.5, y: 4.3, z: -3.3, tex: 'star', s: 0.36},
+    {x: 2.6, y: 2.6, z: -2.7, tex: 'heart', s: 0.34},
+    {x: -3.6, y: 2.2, z: -2.6, tex: 'star', s: 0.32},
+    {x: 3.7, y: 4.5, z: -3.4, tex: 'heart', s: 0.38},
+  ] as const;
+  return (
+    <group>
+      {items.map((item, i) => {
+        const bobY = Math.sin(frame * 0.045 + i * 1.9) * 0.22;
+        const swayX = Math.sin(frame * 0.03 + i * 2.6) * 0.14;
+        const pulse = 1 + Math.sin(frame * 0.09 + i * 1.4) * 0.12;
+        return (
+          <mesh
+            key={`float-${i}`}
+            position={[item.x + swayX, item.y + bobY, item.z]}
+            rotation={[0, 0, Math.sin(frame * 0.04 + i) * 0.18]}
+            scale={pulse}
+            renderOrder={2}
+          >
+            <planeGeometry args={[item.s, item.s]} />
+            <meshBasicMaterial
+              map={item.tex === 'heart' ? heart : star}
+              transparent
+              opacity={0.92}
+              depthWrite={false}
+            />
+          </mesh>
+        );
+      })}
+    </group>
+  );
 };
 
 const Street: React.FC<{frame: number}> = ({frame}) => {
   const grass = useGroundTexture('grass', 10, 6);
   return (
     <group>
-      <Sky top="#8f7bff" bottom="#ffe9f4" />
+      <Sky top="#4fc3ff" bottom="#ffd6f2" />
       {/* Distant hills + pyramid mountain + tiny houses (layer 3) */}
       <Sph p={[-8.5, -0.6, -13]} radius={4.6} c="#7ed957" scale={[1.5, 0.55, 0.7]} />
       <Sph p={[8.8, -0.8, -13.5]} radius={5.2} c="#63c74d" scale={[1.5, 0.5, 0.7]} />
@@ -2340,8 +2624,8 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
       <House x={-6.4} z={-10.5} s={0.62} body="#fff6e8" roof="#e63b4e" />
       <House x={-2.2} z={-11.2} s={0.55} body="#ffffff" roof="#1b5bd7" />
       <House x={8.6} z={-10.8} s={0.6} body="#fff0f6" roof="#e63b4e" />
-      <Sph p={[-5.6, 5.6, -12]} radius={0.85} c="#ffd91a" flat />
-      <Glow p={[-5.6, 5.6, -11.8]} radius={1.7} opacity={0.22} />
+      <Rainbow x={1.6} y={0.2} z={-12.2} r={5.6} />
+      <SmilingSun x={-5.6} y={5.7} z={-12} frame={frame} />
       <Cloud x={3.4} y={5.6} z={-11} frame={frame} />
       <Cloud x={-1.4} y={6.4} z={-12} s={0.85} frame={frame + 300} />
       <Cloud x={7.6} y={6.1} z={-11.5} s={0.7} frame={frame + 600} />
@@ -2375,6 +2659,10 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
       <Tree x={6.1} z={-4.8} s={1.25} frame={frame + 140} />
       <LampPost x={2.55} z={-1.7} frame={frame} />
       <LampPost x={-2.65} z={-2.1} frame={frame} />
+      <Bunting y={4.35} z={-3.15} frame={frame} />
+      <Balloon x={-3.35} y={1.15} z={-3.3} c="#ff5d8f" frame={frame} />
+      <Balloon x={3.45} y={1.3} z={-3.35} c="#4db8ff" frame={frame} phase={2.2} />
+      <Balloon x={2.95} y={2.15} z={-1.85} c="#ffd91a" frame={frame} phase={4.1} />
       {[-2.15, 2.05].map((x) => (
         <Sph key={`bush-${x}`} p={[x, 0.34, -3.7]} radius={0.52} c="#35b84a" scale={[1.45, 0.65, 0.85]} />
       ))}
@@ -2524,6 +2812,7 @@ const Kitchen: React.FC = () => (
       <B p={[0, 1.16, 0]} s={[2.2, 0.12, 1.1]} c="#bd8449" />
       <Sph p={[-0.45, 1.34, 0.1]} radius={0.17} c="#ffffff" scale={[1.3, 0.55, 1.3]} />
       <Cyl p={[0.45, 1.36, -0.12]} args={[0.11, 0.13, 0.28, 10]} c="#3ec6e0" />
+      <Cupcake x={0.02} y={1.22} z={0.28} s={0.8} />
     </group>
     {[-3.85, -2.5].map((x) => (
       <group key={`stool-${x}`} position={[x, 0, 0.55]}>
@@ -2539,6 +2828,8 @@ const Kitchen: React.FC = () => (
     <Sph p={[0.7, 3.94, -1.5]} radius={0.15} c="#fff3b0" e="#ffca3a" ei={1.3} />
     <Glow p={[0.7, 3.94, -1.32]} radius={0.62} opacity={0.24} />
     <Clock x={2.25} y={3.9} z={-3.34} />
+    <Cupcake x={-3.55} y={1.26} z={-2.75} s={0.95} frosting="#aee7ff" />
+    <IceCream x={1.15} y={1.26} z={-2.8} s={0.8} />
   </group>
 );
 
@@ -2733,15 +3024,15 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
   const grass = useGroundTexture('grass', 10, 6);
   return (
     <group>
-      <Sky top="#8f7bff" bottom="#ffe9f4" />
+      <Sky top="#4fc3ff" bottom="#ffd6f2" />
       <Sph p={[-8.8, -0.7, -13]} radius={4.8} c="#7ed957" scale={[1.5, 0.55, 0.7]} />
       <Sph p={[9.0, -0.9, -13.5]} radius={5.4} c="#63c74d" scale={[1.5, 0.5, 0.7]} />
       <mesh position={[-5.2, 2.0, -13.6]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[2.7, 4.1, 4]} />
         <meshBasicMaterial color="#a8b8d8" />
       </mesh>
-      <Sph p={[5.8, 5.8, -12]} radius={0.85} c="#ffd91a" flat />
-      <Glow p={[5.8, 5.8, -11.8]} radius={1.7} opacity={0.22} />
+      <Rainbow x={-1.4} y={0.2} z={-12.4} r={6.0} />
+      <SmilingSun x={5.8} y={5.9} z={-12} frame={frame} />
       <Cloud x={-3.6} y={5.9} z={-11} frame={frame} />
       <Cloud x={1.2} y={6.6} z={-12} s={0.85} frame={frame + 400} />
       <P p={[0, -0.02, -3.5]} s={[36, 20]} c="#ffffff" map={grass} r={[-Math.PI / 2, 0, 0]} />
@@ -2793,6 +3084,9 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
       </group>
       <LampPost x={2.35} z={-2.6} frame={frame} />
       <LampPost x={-2.45} z={-3.0} frame={frame} />
+      <Balloon x={-2.05} y={2.0} z={-2.85} c="#c77dff" frame={frame} phase={1.1} />
+      <Balloon x={2.75} y={2.2} z={-2.45} c="#ff8fab" frame={frame} phase={3.3} />
+      <IceCream x={3.0} y={0.62} z={-1.45} s={0.85} />
       {[-2.0, 2.1].map((x) => (
         <Sph key={`bush-${x}`} p={[x, 0.34, -3.8]} radius={0.58} c="#2f9e57" scale={[1.5, 0.62, 0.85]} />
       ))}
@@ -2809,8 +3103,9 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
         [3.2, 1.2, '#ffd91a'],
       ].map(([x, z, c], i) => (
         <group key={`flower-${i}`} position={[x as number, 0, z as number]}>
-          <Cyl p={[0, 0.11, 0]} args={[0.025, 0.025, 0.22, 5]} c="#2f9e57" />
-          <Sph p={[0, 0.28, 0]} radius={0.12} c={c as string} />
+          <Cyl p={[0, 0.16, 0]} args={[0.03, 0.03, 0.32, 5]} c="#2f9e57" />
+          <Sph p={[0, 0.42, 0]} radius={0.18} c={c as string} />
+          <Sph p={[0, 0.46, 0.13]} radius={0.08} c="#fff3b0" />
         </group>
       ))}
       {/* Foreground bushes */}
@@ -3032,6 +3327,11 @@ const Cinema: React.FC<{frame: number}> = ({frame}) => {
       ))}
       <LampPost x={-4.4} z={-0.7} lit frame={frame} />
       <LampPost x={4.4} z={-0.7} lit frame={frame + 60} />
+      <Bunting y={6.35} z={-3.05} w={9.6} frame={frame} />
+      <Balloon x={-2.6} y={1.35} z={-1.1} c="#ff5d8f" frame={frame} phase={0.6} />
+      <Balloon x={2.65} y={1.5} z={-1.15} c="#5ed94f" frame={frame} phase={2.8} />
+      <Cupcake x={4.15} y={0} z={-1.15} s={1.15} />
+      <IceCream x={-4.25} y={0} z={-1.2} s={1.05} />
     </group>
   );
 };
@@ -3136,16 +3436,16 @@ const CameraRig: React.FC<CameraRigProps> = ({
     // Character is ~2.12 units tall; FOV 42.
     // medium dist ~5.0 -> ~55% frame height; close ~3.55 -> ~78%;
     // wide ~7.6 -> ~37% (establishing, occasional).
-    let distance = 5.0;
+    let distance = 5.2;
     const twoShot = beat.otherVariant !== null;
     let camY = 1.62;
     let lookY = 1.32;
     if (shot === 'close') {
-      distance = twoShot ? 5.5 : 3.55;
+      distance = twoShot ? 5.7 : 3.7;
       camY = 1.72;
       lookY = 1.48;
     } else if (shot === 'wide') {
-      distance = twoShot ? 8.4 : 7.6;
+      distance = twoShot ? 8.6 : 7.85;
       camY = 2.15;
       lookY = 1.25;
     }
@@ -3164,7 +3464,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
     }
 
     if (shot === 'medium' && twoShot) {
-      distance = 6.9;
+      distance = 7.1;
     }
     // Punch-zoom on teleport arrival: quick in, settle back.
     if (secondsSinceTeleport !== null && secondsSinceTeleport >= 0 && secondsSinceTeleport < 0.45) {
@@ -3173,7 +3473,9 @@ const CameraRig: React.FC<CameraRigProps> = ({
     }
     const clampedFocus = Math.max(-1.25, Math.min(1.25, focusX));
     const driftX = Math.sin(frame * 0.02) * 0.025;
-    const driftY = Math.cos(frame * 0.016) * 0.018;
+    // Gentle bounce synced to the 120bpm background music (2Hz, subtle).
+    const musicBounce = Math.abs(Math.sin((frame / 24) * Math.PI * 2)) * 0.035;
+    const driftY = Math.cos(frame * 0.016) * 0.018 + musicBounce;
     const camX = clampedFocus * 0.72 + angleX + driftX;
     camera.position.set(
       camX,
@@ -3199,6 +3501,10 @@ const TeleportRing: React.FC<{x: number; z: number; secondsSince: number}> = ({
   z,
   secondsSince,
 }) => {
+  const heartTexture = useMemo(
+    () => cachedTexture('cute-heart', createHeartTexture),
+    [],
+  );
   if (secondsSince < 0 || secondsSince >= 0.55) {
     return null;
   }
@@ -3229,6 +3535,28 @@ const TeleportRing: React.FC<{x: number; z: number; secondsSince: number}> = ({
           side={THREE.DoubleSide}
         />
       </mesh>
+      {Array.from({length: 6}, (_, i) => {
+        const a = (i / 6) * Math.PI * 2 + 0.6;
+        const dist = 0.35 + secondsSince * 2.1;
+        const py = 0.55 + secondsSince * 2.5 - secondsSince * secondsSince * 2.6;
+        return (
+          <mesh
+            key={`heart-${i}`}
+            position={[Math.cos(a) * dist, Math.max(0.15, py), Math.sin(a) * dist * 0.6 + 0.25]}
+            rotation={[0, 0, Math.sin(secondsSince * 8 + i * 2) * 0.4]}
+            scale={Math.max(0.01, (1 - secondsSince / 0.55) * 0.9)}
+            renderOrder={3}
+          >
+            <planeGeometry args={[0.34, 0.34]} />
+            <meshBasicMaterial
+              map={heartTexture}
+              transparent
+              opacity={ringOpacity}
+              depthWrite={false}
+            />
+          </mesh>
+        );
+      })}
       {Array.from({length: 10}, (_, i) => {
         const a = (i / 10) * Math.PI * 2 + 0.35;
         const dist = 0.25 + secondsSince * 2.6;
@@ -3261,6 +3589,49 @@ const TeleportRing: React.FC<{x: number; z: number; secondsSince: number}> = ({
           />
         </mesh>
       ) : null}
+    </group>
+  );
+};
+
+/** Confetti burst at counter milestones: coloured planes raining down. */
+const ConfettiBurst: React.FC<{secondsSince: number}> = ({secondsSince}) => {
+  if (secondsSince < 0 || secondsSince > 1.7) {
+    return null;
+  }
+  const colors = ['#ff5d8f', '#ffd91a', '#4db8ff', '#5ed94f', '#c77dff', '#ff8a3d'];
+  return (
+    <group>
+      {Array.from({length: 30}, (_, i) => {
+        const seed = Math.sin(i * 127.1) * 43758.5453;
+        const rand = seed - Math.floor(seed);
+        const seed2 = Math.sin(i * 311.7) * 12543.123;
+        const rand2 = seed2 - Math.floor(seed2);
+        const x = (rand - 0.5) * 5.6 + Math.sin(secondsSince * 3 + i) * 0.25;
+        const fall = (secondsSince * (0.85 + rand2 * 0.5)) % 1.7;
+        const y = 4.7 - fall * 2.9;
+        const z = -1.6 + rand2 * 1.6;
+        return (
+          <mesh
+            key={`confetti-${i}`}
+            position={[x, y, z]}
+            rotation={[
+              secondsSince * (4 + rand * 5) + i,
+              secondsSince * 3 + i * 1.7,
+              secondsSince * 2.4,
+            ]}
+            renderOrder={3}
+          >
+            <planeGeometry args={[0.15, 0.22]} />
+            <meshBasicMaterial
+              color={colors[i % colors.length]}
+              transparent
+              opacity={Math.min(1, (1.7 - secondsSince) * 1.6)}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        );
+      })}
     </group>
   );
 };
@@ -3400,6 +3771,12 @@ const Scene: React.FC<SceneProps> = ({
     frame < teleportFrame &&
     frame >= teleportFrame - 3;
 
+  // Quick happy 360 spin in the 0.4s after teleport arrival.
+  const spinY =
+    teleported && framesSinceTeleport !== null && framesSinceTeleport / fps < 0.4
+      ? easeInOutCubic(framesSinceTeleport / fps / 0.4) * Math.PI * 2
+      : 0;
+
   const moving =
     !hasTeleport &&
     (beat.hussAction === 'walk' || beat.hussAction === 'run') &&
@@ -3479,7 +3856,9 @@ const Scene: React.FC<SceneProps> = ({
   // Emphasis gestures during idle narration beats.
   const shotIndex = Math.floor(secondsIntoBeat / 2.6);
   let hussAction = beat.hussAction;
-  if (hussAction === 'idle') {
+  if (beat.hussExpression === 'happy' && (hussAction === 'idle' || hussAction === 'point')) {
+    hussAction = 'cheer'; // hop in place on happy beats
+  } else if (hussAction === 'idle') {
     if (beat.id === 'ending_loop' && progress > 0.45) {
       hussAction = 'cheer';
     } else if (shotIndex === 1) {
@@ -3529,6 +3908,10 @@ const Scene: React.FC<SceneProps> = ({
         }
       />
       <LocationSet location={beat.location} frame={frame} />
+      <FloatingCute frame={frame} />
+      {beat.counter === 9 || beat.counter === 16 || beat.id === 'ending_loop' ? (
+        <ConfettiBurst secondsSince={secondsIntoBeat} />
+      ) : null}
       {INDOOR.has(beat.location) ? (
         <DustSparkles frame={frame} />
       ) : (
@@ -3545,7 +3928,11 @@ const Scene: React.FC<SceneProps> = ({
                 crowdBaseZ + member.zOffset,
               ]}
               rotationY={member.x > 0 ? -0.18 : 0.18}
-              action={member.action}
+              action={
+                ['wave', 'cheer', 'laugh', 'wave'][
+                  (Math.floor(frame / 56) + i) % 4
+                ]
+              }
               expression="happy"
               frame={frame}
               variant="crowd"
@@ -3577,7 +3964,7 @@ const Scene: React.FC<SceneProps> = ({
       {hussVisible ? (
       <Avatar
         position={[hussX, 0, hussZ]}
-        rotationY={hussRotationY}
+        rotationY={hussRotationY + spinY}
         action={hussAction}
         expression={beat.hussExpression}
         frame={frame}
@@ -3670,7 +4057,11 @@ export const RobloxStory: React.FC = () => {
   const word = currentWord(sceneData.words, time);
   // Hindi captions: strip trailing punctuation only (incl. danda ।);
   // never transform the word itself so Devanagari marks stay intact.
-  const wordText = word ? word.text.replace(/[.,!?…।]+$/, '') : '';
+  const rawWord = word ? word.text.replace(/[.,!?…।]+$/, '') : '';
+  // ★ (not emoji) so it renders in Noto Sans on the runner.
+  const wordText = ['पॉप', 'धड़ाम', 'वाह'].includes(rawWord)
+    ? `${rawWord} ★`
+    : rawWord;
   const wordScale = word
     ? interpolate(time - word.start, [0, 0.12], [1.28, 1], {
         extrapolateLeft: 'clamp',
@@ -3741,7 +4132,7 @@ export const RobloxStory: React.FC = () => {
               transform: `scale(${counterScale})`,
             }}
           >
-            {`टेलीपोर्ट: ${beat.counter}`}
+            {`★ टेलीपोर्ट: ${beat.counter} ★`}
           </div>
         </div>
       ) : null}
