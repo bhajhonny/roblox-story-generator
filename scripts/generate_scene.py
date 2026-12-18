@@ -39,13 +39,13 @@ TMP = PUBLIC / ".tmp_tts"
 FPS = 24
 GAP_SECONDS = 0.12
 TAIL_SECONDS = 0.35
-# Hindi narration for kids: Swara is an expressive Hindi voice; +26%
+# Hindi narration for kids: Swara is an expressive Hindi voice; +28%
 # pace with a pitch lift keeps it cheerful, bouncy and easy to follow.
 VOICE = "hi-IN-SwaraNeural"
-RATE = "+26%"
-PITCH = "+16Hz"
-# Hindi TTS is slow (~100 wpm even at +26%); tempo-shift real TTS audio
-# (pitch preserved) so 215 words land near 100s instead of 131s.
+RATE = "+28%"
+PITCH = "+18Hz"
+# Hindi TTS is slow (~100 wpm even at +28%); tempo-shift real TTS audio
+# (pitch preserved) so ~215 words land near 100s instead of 131s.
 TEMPO = 1.32
 # Used only to time the silent fallback so captions/animation stay in sync
 # without real TTS (~200 wpm).
@@ -96,25 +96,23 @@ def beat(
 
 STORIES = {
     "blink-teleport": {
-        "title": "⭐ इस शहर में, जब भी मैं पलक झपकाता हूँ, मैं टेलीपोर्ट हो जाता हूँ! 👀",
+        "title": "⭐ इस शहर में, जब भी मैं पलक झपकाता हूँ, मैं टेलीपोर्ट हो जाता हूँ! 🐱🐶👀",
         "description": (
             "दोस्तों, हस जब भी पलक झपकाता है, पॉप! वह टेलीपोर्ट हो जाता है! "
-            "आओ देखें, आज हस के साथ क्या मज़ेदार हुआ!"
+            "बिल्ली म्याऊ और कुत्ता भौं-भौं भी साथ हैं! आओ देखें, आज क्या मज़ेदार हुआ!"
         ),
         "hashtags": ["#hindi", "#roblox", "#hindikahani", "#kidsshorts", "#shorts"],
         "beats": [
             beat(
                 "hook",
-                "दोस्तों, बताओ! इस शहर में जब भी मैं पलक झपकाता हूँ... पॉप! "
-                "मैं टेलीपोर्ट हो जाता हूँ! मैं हस!",
+                "दोस्तों, बताओ! इस शहर में पलक झपकाओ... पॉप! मैं टेलीपोर्ट! मैं हस, साथ मेरे प्यारे दोस्त बिल्ली और कुत्ता!",
                 "street", "wide", "idle", "normal",
                 counter=1, teleport_at=0.75,
                 huss_from=(0, 0), huss_to=(1.2, 0),
             ),
             beat(
                 "exception",
-                "सब पलक झपकाते हैं, कुछ नहीं होता। "
-                "लेकिन मैं? पलक झपकाओ... पॉप! एक कदम आगे, जैसे खरगोश!",
+                "सब पलक झपकाते हैं, कुछ नहीं। मैं? पलक झपकाओ... पॉप! कुत्ता बोला, भौं-भौं!",
                 "street", "medium", "walk", "normal",
                 other_variant="girl", other_action="idle",
                 other_expression="normal", other_side=-1,
@@ -123,16 +121,14 @@ STORIES = {
             ),
             beat(
                 "wardrobe",
-                "सुबह पलक झपकी... धड़ाम! मैं अलमारी के अंदर! "
-                "दोस्तों, क्या होगा आगे?",
+                "सुबह पलक झपकी... धड़ाम! अलमारी के अंदर! बिल्ली बोली, म्याऊ! क्या होगा आगे?",
                 "bedroom", "close", "scared", "scared",
                 counter=3, teleport_at=0.55,
                 huss_from=(0, 0), huss_to=(-1.2, -0.5),
             ),
             beat(
                 "fridge",
-                "नाश्ते में... पलक झपकाओ... पॉप! "
-                "फ्रिज के पास! मम्मी बोलीं, अरे हस!",
+                "नाश्ते में पलक झपकाओ... पॉप! फ्रिज पर बिल्ली! म्याऊ! मम्मी बोलीं, अरे हस!",
                 "kitchen", "medium", "shock", "scared",
                 other_variant="mom", other_action="shock",
                 other_expression="scared", other_side=1,
@@ -141,16 +137,14 @@ STORIES = {
             ),
             beat(
                 "no_blink",
-                "स्कूल जाते समय मैंने पलक नहीं झपकी। "
-                "एक... दो... तीन... आँखों में पानी आया!",
+                "स्कूल जाते मैंने पलक नहीं झपकी। एक... दो... तीन... कुत्ता भी चुप! आँखों में पानी!",
                 "street", "push", "walk", "determined",
                 crowd=True, counter=None, teleport_at=None,
                 huss_from=(0, 0.2),
             ),
             beat(
                 "teachers_desk",
-                "क्लास में पलक झपकी... पॉप! टीचर की मेज़ पर! "
-                "सब हँस पड़े, हा हा!",
+                "क्लास में पलक झपकी... पॉप! टीचर की मेज़ पर! बिल्ली भी? म्याऊ! सब हँसे!",
                 "classroom", "wide", "shock", "dizzy",
                 other_variant="teacher", other_action="shock",
                 other_expression="scared", other_side=1,
@@ -159,16 +153,14 @@ STORIES = {
             ),
             beat(
                 "loophole",
-                "फिर राज़ समझ आया! जिधर देखता हूँ, "
-                "पलक झपकते ही मैं वहीं! जैसे सुपरहीरो!",
+                "फिर राज़ समझ आया! जिधर देखूँ, पलक झपकते वहीं! बिल्ली-कुत्ता गिनो, एक, दो!",
                 "park", "medium", "think", "determined",
                 counter=None, teleport_at=None,
                 huss_from=(0, 0),
             ),
             beat(
                 "basketball",
-                "बास्केटबॉल में बास्केट की तरफ देखा... पलक झपकाओ... पॉप! "
-                "बॉल अंदर! शाबाश! नंबर नौ!",
+                "बास्केट की तरफ देखा... पलक झपकाओ... पॉप! बॉल अंदर! कुत्ता नाचा, भौं-भौं! नंबर नौ!",
                 "basketball", "wide", "dunk", "happy",
                 crowd=True, counter=9, teleport_at=0.45,
                 huss_from=(-1.4, 0.3), huss_to=(1.1, -0.4),
@@ -176,8 +168,7 @@ STORIES = {
             ),
             beat(
                 "cinema_montage",
-                "सिनेमा की लाइन में गिनो मेरे साथ... पॉप, पॉप, पॉप! "
-                "मैं सबसे आगे! सोलह! मज़ा आ गया!",
+                "सिनेमा लाइन में गिनो साथ... पॉप, पॉप, पॉप! मैं आगे! कुत्ता बोला भौं-भौं! सोलह!",
                 "cinema", "wide", "run", "happy",
                 other_variant="bully", other_action="shock",
                 other_expression="normal", other_side=1,
@@ -186,8 +177,7 @@ STORIES = {
             ),
             beat(
                 "bully_passenger",
-                "बड़े लड़के ने हाथ पकड़ा। दोस्तों, बताओ क्या होगा? "
-                "पलक झपकी... वह भी साथ आ गया!",
+                "बड़े लड़के ने हाथ पकड़ा। बताओ क्या होगा? पलक झपकी... वह, बिल्ली, कुत्ता साथ!",
                 "street", "medium", "scared", "scared",
                 other_variant="bully", other_action="hold",
                 other_expression="scared", other_side=1,
@@ -196,16 +186,14 @@ STORIES = {
             ),
             beat(
                 "sneeze_chain",
-                "पार्क में छींक आई। आछी! पॉप! आछी! पॉप! "
-                "मैं इधर, मैं उधर, जैसे गेंद!",
+                "पार्क में छींक आई। आछी! पॉप! आछी! पॉप! बिल्ली म्याऊ, मैं इधर-उधर गेंद!",
                 "park", "wide", "scared", "dizzy",
                 counter=31, teleport_at=0.3,
                 huss_from=(-1.2, 0), huss_to=(1.2, -0.6),
             ),
             beat(
                 "rooftop_edge",
-                "मैं छत पर पहुँचा। बेन ने हाथ पकड़ लिया। "
-                "दोस्तों, दोस्त हमेशा मदद करते हैं!",
+                "मैं छत पर पहुँचा। बेन ने हाथ पकड़ा। दोस्त और जानवर सच में हमेशा मदद करते हैं!",
                 "rooftop", "close", "scared", "scared",
                 other_variant="ben", other_action="hold",
                 other_expression="determined", other_side=1,
@@ -224,7 +212,7 @@ STORIES = {
             ),
             beat(
                 "home_kitchen",
-                "घर सोचा, पलक झपकी... पॉप! हम रसोई में थे! वाह!",
+                "घर सोचा, पलक झपकी... पॉप! हम रसोई में! कुत्ता भौं-भौं, बिल्ली म्याऊ! वाह!",
                 "kitchen", "wide", "shock", "happy",
                 other_variant="ben", other_action="hold",
                 other_expression="dizzy", other_side=1,
@@ -233,8 +221,7 @@ STORIES = {
             ),
             beat(
                 "ending_loop",
-                "मम्मी बोलीं, स्कूल कैसा था? मैंने पलक झपकी... "
-                "जब भी मैं पलक झपकाता हूँ... पॉप!",
+                "मम्मी बोलीं, स्कूल कैसा था? पलक झपकी... बिल्ली म्याऊ! जब पलक झपकाऊँ... फिर मिलेंगे दोस्तों... पॉप!",
                 "kitchen", "medium", "idle", "happy",
                 other_variant="mom", other_action="idle",
                 other_expression="normal", other_side=-1,
@@ -438,10 +425,32 @@ def measure_integrated_lufs(path):
 
 
 def normalize_voiceover(src, dst):
-    """Gain-stage narration to about -16 LUFS with a limiter so it punches
-    like the reference. A measured static gain (not loudnorm processing)
-    keeps timing/sample alignment exactly as concatenated."""
-    lufs = measure_integrated_lufs(src)
+    """Polish narration, then gain-stage to about -16 LUFS.
+
+    Chain: gentle compression for even level, +2 dB presence shelf at
+    6 kHz for clarity, and a tiny 40 ms room echo for warmth. The chain
+    runs first (trimmed/padded back to the exact source duration so
+    timing/alignment is unchanged), loudness is measured on the
+    processed audio, then a measured static gain + limiter is applied.
+    """
+    duration = probe_duration(src)
+    processed = TMP / "voiceover_processed.mp3"
+    chain = (
+        "acompressor=threshold=-18dB:ratio=3:attack=5:release=120:makeup=2,"
+        "highshelf=f=6000:g=2,"
+        "aecho=0.8:0.7:40:0.15,"
+        f"apad,atrim=0:{duration:.3f},asetpts=PTS-STARTPTS"
+    )
+    run(
+        [
+            "ffmpeg", "-y", "-i", src,
+            "-af", chain,
+            "-c:a", "libmp3lame", "-b:a", "128k",
+            "-ar", "44100", "-ac", "2",
+            processed,
+        ]
+    )
+    lufs = measure_integrated_lufs(processed)
     if lufs is None or lufs < -60:  # silent fallback: nothing to normalize
         gain_db = 0.0
         print(f"Voiceover loudness {lufs} LUFS; skipping gain.")
@@ -450,7 +459,7 @@ def normalize_voiceover(src, dst):
         print(f"Voiceover loudness {lufs:.1f} LUFS; applying {gain_db:+.1f} dB.")
     run(
         [
-            "ffmpeg", "-y", "-i", src,
+            "ffmpeg", "-y", "-i", processed,
             "-af", f"volume={gain_db:.2f}dB,alimiter=limit=0.89",
             "-c:a", "libmp3lame", "-b:a", "128k",
             "-ar", "44100", "-ac", "2",
@@ -583,6 +592,80 @@ def synth_whoosh(path):
 
 
 
+def synth_cartoon_sounds():
+    """Oggy-style cartoon animal/comedy sounds, all lavfi-synthesized.
+
+    Returns {name: path}: meow (pitch-glide sine with vibrato), bark
+    (double भौं-भौं noise+formant bursts), boing/sproing (spring pitch
+    bends), slide whistles up/down, and a slip whistle.
+    """
+    sounds = {
+        # Cat meow: ~700->1100->600 Hz glide (phase-modulated sine +
+        # harmonic), smooth swell envelope, 0.45s.
+        "meow": (
+            "(sin(2*PI*(800*t+25*sin(2*PI*2.2*t)))"
+            "+0.3*sin(2*PI*(1600*t+50*sin(2*PI*2.2*t))))"
+            "*pow(sin(PI*t/0.45),1.5)*0.9",
+            0.45,
+        ),
+        # Dog bark: two short bursts (भौं-भौं), 380 Hz formant + harmonic
+        # + breath noise, fast decay per burst.
+        "bark": (
+            "(0.65*sin(2*PI*380*t)+0.35*sin(2*PI*760*t)"
+            "+0.45*(random(0)-0.5))"
+            "*exp(-26*mod(t,0.23))*lt(t,0.46)",
+            0.46,
+        ),
+        # Boing: spring pitch bend 150->600->200 Hz, damped wobble.
+        "boing": (
+            "sin(2*PI*(320*t+18*sin(2*PI*5.5*t)*exp(-5*t)))*exp(-4*t)",
+            0.5,
+        ),
+        # Sproing: faster, higher spring for wardrobe surprise.
+        "sproing": (
+            "sin(2*PI*(500*t+30*sin(2*PI*9*t)*exp(-7*t)))*exp(-6*t)",
+            0.4,
+        ),
+        # Slide whistle up 600->1800 Hz / down 1800->600 Hz.
+        "slide_up": (
+            "sin(2*PI*(600*t+1200*t*t))*pow(sin(PI*t/0.5),1.2)*0.8",
+            0.5,
+        ),
+        "slide_down": (
+            "sin(2*PI*(1800*t-1200*t*t))*pow(sin(PI*t/0.5),1.2)*0.8",
+            0.5,
+        ),
+        # Cartoon slip whistle: dip-and-recover pitch wobble.
+        "slip": (
+            "sin(2*PI*(1000*t+15*sin(2*PI*3*t)))"
+            "*pow(sin(PI*t/0.45),1.2)*0.8",
+            0.45,
+        ),
+    }
+    paths = {}
+    for name, (expression, duration) in sounds.items():
+        path = TMP / f"{name}.mp3"
+        synth_sfx(path, expression, duration)
+        paths[name] = path
+    return paths
+
+
+# Cartoon sound placement: beat id -> [(sound, fraction_of_beat, volume)].
+# Fractions approximate where the animal/sound word lands in narration.
+CARTOON_EVENTS = {
+    "exception": [("bark", 0.85, 0.56)],
+    "wardrobe": [("sproing", 0.55, 0.45), ("meow", 0.68, 0.60)],
+    "fridge": [("slip", 0.5, 0.41), ("meow", 0.62, 0.60)],
+    "teachers_desk": [("meow", 0.72, 0.52)],
+    "basketball": [("bark", 0.78, 0.52)],
+    "cinema_montage": [("bark", 0.78, 0.56)],
+    "sneeze_chain": [("slide_up", 0.3, 0.45), ("meow", 0.62, 0.60)],
+    "rooftop_edge": [("slide_down", 0.1, 0.45)],
+    "home_kitchen": [("bark", 0.68, 0.56), ("meow", 0.8, 0.60)],
+    "ending_loop": [("meow", 0.55, 0.60)],
+}
+
+
 # --- Background music -------------------------------------------------------
 # Upbeat playful loop baked into sfx.mp3 under the narration:
 # C-G-Am-F, 2s per chord (8s loop), 120 bpm. Catchy lead melody kids can
@@ -710,18 +793,28 @@ def generate_sfx(beats, total):
         0.35,
     )
     synth_whoosh(whoosh)
+    cartoon = synth_cartoon_sounds()
     music_loop = TMP / "music_loop.mp3"
     generate_music_loop(music_loop)
 
     # Timeline of (file, start_seconds, volume) events.
     events = []
     last_counter = None
+    teleport_count = 0
     for beat in beats:
         duration = beat["end"] - beat["start"]
         teleport_moment = None
         if beat["teleportAt"] is not None:
             teleport_moment = beat["start"] + beat["teleportAt"] * duration
             events.append((pop, teleport_moment, 0.9))
+            # Boing on alternating teleports, layered under the pop.
+            if teleport_count % 2 == 1:
+                events.append((cartoon["boing"], teleport_moment, 0.45))
+            teleport_count += 1
+        for sound, fraction, volume in CARTOON_EVENTS.get(beat["id"], []):
+            events.append(
+                (cartoon[sound], beat["start"] + fraction * duration, volume)
+            )
         if beat["counter"] is not None and (
             last_counter is None or beat["counter"] > last_counter
         ):

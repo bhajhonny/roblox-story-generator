@@ -2438,7 +2438,7 @@ const SmilingSun: React.FC<{x: number; y: number; z: number; frame?: number}> = 
   z,
   frame = 0,
 }) => {
-  const spin = Math.sin(frame * 0.02) * 0.08;
+  const spin = frame * 0.005; // rays rotate slowly, continuously
   return (
     <group position={[x, y, z]}>
       <group rotation={[0, 0, spin]}>
@@ -2491,7 +2491,7 @@ const Balloon: React.FC<{
   const sway = Math.sin(frame * 0.05 + phase * 1.7) * 0.09;
   return (
     <group position={[x + sway, y + bob, z]} rotation={[0, 0, sway * 0.8]}>
-      <Sph p={[0, 0.42, 0]} radius={0.34} c={c} scale={[0.92, 1.12, 0.92]} />
+      <Sph p={[0, 0.46, 0]} radius={0.4} c={c} scale={[0.92, 1.12, 0.92]} />
       <Sph p={[-0.13, 0.58, 0.27]} radius={0.09} c="#ffffff" scale={[0.7, 1.1, 0.4]} flat />
       <mesh position={[0, 0.02, 0]} rotation={[Math.PI, 0, 0]}>
         <coneGeometry args={[0.07, 0.13, 7]} />
@@ -2576,6 +2576,11 @@ const FloatingCute: React.FC<{frame: number}> = ({frame}) => {
     {x: 2.6, y: 2.6, z: -2.7, tex: 'heart', s: 0.34},
     {x: -3.6, y: 2.2, z: -2.6, tex: 'star', s: 0.32},
     {x: 3.7, y: 4.5, z: -3.4, tex: 'heart', s: 0.38},
+    {x: -1.7, y: 4.9, z: -3.5, tex: 'star', s: 0.3},
+    {x: 1.8, y: 4.7, z: -3.6, tex: 'heart', s: 0.3},
+    {x: -4.0, y: 3.8, z: -3.2, tex: 'heart', s: 0.3},
+    {x: 4.1, y: 3.1, z: -3.1, tex: 'star', s: 0.34},
+    {x: 0.2, y: 5.3, z: -3.8, tex: 'star', s: 0.36},
   ] as const;
   return (
     <group>
@@ -2624,7 +2629,7 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
       <House x={-6.4} z={-10.5} s={0.62} body="#fff6e8" roof="#e63b4e" />
       <House x={-2.2} z={-11.2} s={0.55} body="#ffffff" roof="#1b5bd7" />
       <House x={8.6} z={-10.8} s={0.6} body="#fff0f6" roof="#e63b4e" />
-      <Rainbow x={1.6} y={0.2} z={-12.2} r={5.6} />
+      <Rainbow x={1.6} y={0.2} z={-12.2} r={6.5} />
       <SmilingSun x={-5.6} y={5.7} z={-12} frame={frame} />
       <Cloud x={3.4} y={5.6} z={-11} frame={frame} />
       <Cloud x={-1.4} y={6.4} z={-12} s={0.85} frame={frame + 300} />
@@ -3031,7 +3036,7 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
         <coneGeometry args={[2.7, 4.1, 4]} />
         <meshBasicMaterial color="#a8b8d8" />
       </mesh>
-      <Rainbow x={-1.4} y={0.2} z={-12.4} r={6.0} />
+      <Rainbow x={-1.4} y={0.2} z={-12.4} r={6.9} />
       <SmilingSun x={5.8} y={5.9} z={-12} frame={frame} />
       <Cloud x={-3.6} y={5.9} z={-11} frame={frame} />
       <Cloud x={1.2} y={6.6} z={-12} s={0.85} frame={frame + 400} />
@@ -3713,6 +3718,306 @@ interface SceneProps {
   secondsIntoBeat: number;
 }
 
+
+// ---------------------------------------------------------------------------
+// Cute animal companions: chibi cat + dog following Huss through the story.
+// Procedural low-poly, basic materials, blob shadows (perf invariants kept).
+// ---------------------------------------------------------------------------
+
+type AnimalMode = 'follow' | 'dance' | 'sleep' | 'chase' | 'wave' | 'sit';
+
+interface AnimalProps {
+  kind: 'cat' | 'dog';
+  x: number;
+  z: number;
+  groundY: number;
+  frame: number;
+  mode: AnimalMode;
+  phase?: number;
+  popScale?: number;
+  secondsSinceTeleport?: number | null;
+}
+
+const Animal: React.FC<AnimalProps> = ({
+  kind,
+  x,
+  z,
+  groundY,
+  frame,
+  mode,
+  phase = 0,
+  popScale = 1,
+  secondsSinceTeleport = null,
+}) => {
+  const isCat = kind === 'cat';
+  const fur = isCat ? '#ff9f43' : '#f7e3c3';
+  const furDark = isCat ? '#e87f2e' : '#b07a45';
+  const cream = '#fff7ec';
+  const t = frame * 0.11 + phase;
+  const sleeping = mode === 'sleep';
+  const dancing = mode === 'dance' || mode === 'wave';
+  const hopping = dancing || mode === 'chase';
+  const hopY = sleeping
+    ? 0
+    : hopping
+      ? Math.abs(Math.sin(t * 1.6)) * 0.16
+      : Math.abs(Math.sin(t)) * 0.045;
+  const bodySquash = sleeping ? 0.62 : 1 + Math.sin(t * 1.6) * (hopping ? 0.06 : 0.02);
+  const headTilt = sleeping
+    ? 0.35
+    : Math.sin(frame * 0.05 + phase) * 0.14;
+  const earWiggle = Math.sin(frame * 0.16 + phase * 2) * 0.12;
+  const tailWag = Math.sin(frame * (dancing ? 0.42 : 0.26) + phase) * 0.55;
+  const trot = mode === 'follow' || mode === 'chase' ? Math.sin(t * 2.2) * 0.55 : 0;
+  // Teleport twirl-pop with Huss on teleport beats.
+  const twirl =
+    secondsSinceTeleport !== null && secondsSinceTeleport < 0.45
+      ? easeInOutCubic(secondsSinceTeleport / 0.45) * Math.PI * 2
+      : 0;
+  const chaseSpin = mode === 'chase' ? frame * 0.14 + phase : 0;
+  const zzz = useMemo(createZzzTexture, []);
+  const heart = useMemo(() => cachedTexture('cute-heart', createHeartTexture), []);
+  const showHearts =
+    secondsSinceTeleport !== null && secondsSinceTeleport < 0.6;
+
+  const leg = (lx: number, lz: number, swing: number, raised = false) => (
+    <group
+      position={[lx, 0.24, lz]}
+      rotation={[raised ? -2.2 + Math.sin(frame * 0.3 + phase) * 0.35 : swing, 0, raised ? -0.5 : 0]}
+    >
+      <Cyl p={[0, -0.11, 0]} args={[0.075, 0.085, 0.24, 8]} c={fur} />
+      <Sph p={[0, -0.23, 0.03]} radius={0.085} c={cream} scale={[1, 0.7, 1.25]} flat />
+    </group>
+  );
+
+  return (
+    <group position={[x, groundY, z]}>
+      <BlobShadow
+        p={[0, 0.012, 0.05]}
+        scale={[0.95 - hopY * 0.8, 0.55 - hopY * 0.4]}
+        opacity={0.34 - hopY * 0.5}
+      />
+      {showHearts
+        ? [-0.35, 0, 0.35].map((hx, i) => (
+            <mesh
+              key={`aheart-${i}`}
+              position={[
+                hx,
+                0.95 + (secondsSinceTeleport as number) * 0.8 + i * 0.12,
+                0.25,
+              ]}
+              renderOrder={3}
+            >
+              <planeGeometry args={[0.26, 0.26]} />
+              <meshBasicMaterial
+                map={heart}
+                transparent
+                opacity={1 - (secondsSinceTeleport as number) / 0.6}
+                depthWrite={false}
+              />
+            </mesh>
+          ))
+        : null}
+      <group
+        position={[0, hopY, 0]}
+        rotation={[0, twirl + chaseSpin, 0]}
+        scale={[popScale * 0.82, popScale * 0.82 * bodySquash, popScale * 0.82]}
+      >
+        {/* Tail: two wagging segments */}
+        <group position={[isCat ? -0.34 : 0.34, 0.42, -0.18]} rotation={[0, 0, (isCat ? 1 : -1) * (0.7 + tailWag * 0.5)]}>
+          <Cyl p={[0, 0.16, 0]} args={[0.055, 0.07, 0.36, 7]} c={furDark} />
+          <Sph p={[0, 0.38, 0]} radius={0.09} c={cream} flat />
+        </group>
+        {/* Body */}
+        <Sph p={[0, 0.4, 0]} radius={0.36} c={fur} scale={[1.05, 0.88, 0.92]} />
+        <Sph p={[0, 0.34, 0.24]} radius={0.24} c={cream} scale={[0.95, 0.85, 0.6]} flat />
+        {isCat ? (
+          <>
+            {/* Orange tabby stripes */}
+            {[-0.16, 0, 0.16].map((sx) => (
+              <B key={`stripe-${sx}`} p={[sx, 0.68, 0.1]} s={[0.07, 0.05, 0.3]} c={furDark} noShadow />
+            ))}
+          </>
+        ) : (
+          <>
+            {/* Brown spots */}
+            <Sph p={[-0.26, 0.52, 0.18]} radius={0.14} c={furDark} scale={[1, 0.8, 0.5]} flat />
+            <Sph p={[0.28, 0.36, 0.2]} radius={0.11} c={furDark} scale={[1, 0.8, 0.5]} flat />
+          </>
+        )}
+        {/* Legs */}
+        {leg(-0.2, 0.16, trot)}
+        {leg(0.2, 0.16, -trot, mode === 'wave')}
+        {leg(-0.2, -0.18, -trot)}
+        {leg(0.2, -0.18, trot)}
+        {/* Collar + bell (cat) / bandana (dog) */}
+        <mesh position={[0, 0.62, 0.1]} rotation={[Math.PI / 2.4, 0, 0]}>
+          <torusGeometry args={[0.24, 0.045, 7, 16]} />
+          <meshBasicMaterial color={isCat ? '#ff5d8f' : '#e63b4e'} />
+        </mesh>
+        {isCat ? (
+          <Sph p={[0, 0.5, 0.36]} radius={0.075} c="#ffd91a" flat />
+        ) : (
+          <mesh position={[0, 0.44, 0.34]} rotation={[0.25, 0, Math.PI]} scale={[1, 1, 0.3]}>
+            <coneGeometry args={[0.17, 0.3, 3]} />
+            <meshBasicMaterial color="#e63b4e" />
+          </mesh>
+        )}
+        {/* Head */}
+        <group
+          position={[0, sleeping ? 0.52 : 0.78, 0.14]}
+          rotation={[sleeping ? 0.3 : Math.sin(frame * 0.06 + phase) * 0.06, 0, headTilt]}
+        >
+          <Sph p={[0, 0, 0]} radius={0.34} c={fur} scale={[1.05, 0.95, 0.95]} />
+          {isCat ? (
+            <>
+              {/* Triangle ears with pink inners */}
+              {[-1, 1].map((side) => (
+                <group
+                  key={`ear-${side}`}
+                  position={[side * 0.22, 0.3, 0]}
+                  rotation={[0, 0, side * (-0.25 + earWiggle * side)]}
+                >
+                  <mesh scale={[1, 1, 0.45]}>
+                    <coneGeometry args={[0.15, 0.32, 4]} />
+                    <meshBasicMaterial color={fur} />
+                  </mesh>
+                  <mesh position={[0, -0.03, 0.055]} scale={[1, 1, 0.3]}>
+                    <coneGeometry args={[0.085, 0.2, 4]} />
+                    <meshBasicMaterial color="#ffb3c8" />
+                  </mesh>
+                </group>
+              ))}
+              {/* Forehead stripes */}
+              {[-0.1, 0, 0.1].map((sx) => (
+                <B key={`fstripe-${sx}`} p={[sx, 0.29, 0.24]} s={[0.045, 0.1, 0.04]} c={furDark} noShadow />
+              ))}
+            </>
+          ) : (
+            <>
+              {/* Floppy ears */}
+              {[-1, 1].map((side) => (
+                <group
+                  key={`ear-${side}`}
+                  position={[side * 0.32, 0.14, 0]}
+                  rotation={[0, 0, side * (0.35 + earWiggle)]}
+                >
+                  <Sph p={[0, -0.16, 0]} radius={0.16} c={furDark} scale={[0.62, 1.5, 0.8]} />
+                </group>
+              ))}
+              {/* Head spot */}
+              <Sph p={[0.18, 0.2, 0.2]} radius={0.15} c={furDark} scale={[1, 0.8, 0.55]} flat />
+            </>
+          )}
+          {/* Muzzle + nose + mouth */}
+          <Sph p={[0, -0.13, 0.27]} radius={0.17} c={cream} scale={[1.15, 0.75, 0.7]} flat />
+          <Sph
+            p={[0, -0.06, 0.42]}
+            radius={0.055}
+            c={isCat ? '#ff7aa2' : '#333333'}
+            scale={[1.25, 0.8, 0.7]}
+            flat
+          />
+          <mesh position={[0, -0.16, 0.4]} rotation={[0, 0, Math.PI]}>
+            <torusGeometry args={[0.07, 0.016, 6, 12, Math.PI]} />
+            <meshBasicMaterial color="#8a4a3a" />
+          </mesh>
+          {isCat && !sleeping ? (
+            <>
+              {/* Tongue blep */}
+              <Sph p={[0.05, -0.22, 0.38]} radius={0.05} c="#ff9ec7" scale={[0.9, 1.2, 0.5]} flat />
+            </>
+          ) : null}
+          {/* Eyes: big + highlights, or closed arcs when sleeping */}
+          {sleeping ? (
+            [-0.15, 0.15].map((ex) => (
+              <mesh key={`eye-${ex}`} position={[ex, 0.05, 0.31]} rotation={[0, 0, Math.PI]}>
+                <torusGeometry args={[0.07, 0.018, 6, 12, Math.PI]} />
+                <meshBasicMaterial color="#333333" />
+              </mesh>
+            ))
+          ) : (
+            [-0.15, 0.15].map((ex) => (
+              <group key={`eye-${ex}`} position={[ex, 0.07, 0.3]}>
+                <mesh scale={[0.85, 1.25, 1]}>
+                  <circleGeometry args={[0.075, 12]} />
+                  <meshBasicMaterial color="#26221f" />
+                </mesh>
+                <mesh position={[0.028, 0.04, 0.012]}>
+                  <circleGeometry args={[0.028, 8]} />
+                  <meshBasicMaterial color="#ffffff" />
+                </mesh>
+                <mesh position={[-0.025, -0.035, 0.012]}>
+                  <circleGeometry args={[0.015, 8]} />
+                  <meshBasicMaterial color="#ffffff" />
+                </mesh>
+              </group>
+            ))
+          )}
+          {/* Blush */}
+          {[-0.26, 0.26].map((cx) => (
+            <mesh key={`blush-${cx}`} position={[cx, -0.1, 0.27]} scale={[1.35, 0.7, 1]}>
+              <circleGeometry args={[0.07, 10]} />
+              <meshBasicMaterial color="#ff9ec7" transparent opacity={0.85} depthWrite={false} />
+            </mesh>
+          ))}
+          {/* Cat whiskers */}
+          {isCat
+            ? [-1, 1].map((side) =>
+                [-0.06, 0.02].map((wy, wi) => (
+                  <mesh
+                    key={`whisker-${side}-${wi}`}
+                    position={[side * 0.34, -0.1 + wy, 0.34]}
+                    rotation={[0, 0, Math.PI / 2 + side * (wi === 0 ? -0.18 : 0.12)]}
+                  >
+                    <cylinderGeometry args={[0.008, 0.008, 0.34, 4]} />
+                    <meshBasicMaterial color="#ffffff" />
+                  </mesh>
+                )),
+              )
+            : null}
+        </group>
+        {sleeping ? (
+          <sprite
+            position={[0.42, 1.05 + Math.sin(frame * 0.05) * 0.08, 0.3]}
+            scale={[0.62, 0.32, 1]}
+          >
+            <spriteMaterial map={zzz} transparent opacity={0.9} depthWrite={false} />
+          </sprite>
+        ) : null}
+      </group>
+    </group>
+  );
+};
+
+/** Falling pink petals for street / park. */
+const Petals: React.FC<{frame: number}> = ({frame}) => (
+  <group>
+    {Array.from({length: 16}, (_, i) => {
+      const fall = ((frame * 0.008 + i * 0.173) % 1 + 1) % 1;
+      const x = -4.2 + ((i * 1.37) % 8.4) + Math.sin(frame * 0.04 + i * 2.1) * 0.35;
+      const y = 4.6 - fall * 4.4;
+      return (
+        <mesh
+          key={`petal-${i}`}
+          position={[x, y, -1.4 - (i % 4) * 0.55]}
+          rotation={[frame * 0.03 + i, i * 1.3, frame * 0.021 + i * 2]}
+          renderOrder={2}
+        >
+          <circleGeometry args={[0.075, 8]} />
+          <meshBasicMaterial
+            color={i % 3 === 0 ? '#ffd6f2' : '#ff9ec7'}
+            transparent
+            opacity={0.9}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      );
+    })}
+  </group>
+);
+
 const Scene: React.FC<SceneProps> = ({
   frame,
   fps,
@@ -3870,6 +4175,85 @@ const Scene: React.FC<SceneProps> = ({
     }
   }
 
+
+  // --- Animal companions (cat left, dog right of Huss) ---------------------
+  const animalGroundY =
+    beat.location === 'street' ? 0.115 : beat.location === 'park' ? 0.03 : 0.02;
+  const clampX = (v: number) => Math.max(-2.7, Math.min(2.7, v));
+  let catX = clampX(hussX - 1.2);
+  let dogX = clampX(hussX + 1.2);
+  let catZ = hussZ + 0.55;
+  let dogZ = hussZ + 0.4;
+  // Front-row stagger keeps animals clear of the partner (z=-0.5) and Huss.
+  if (showOther && beat.otherSide > 0) {
+    dogZ = 0.8;
+    dogX = clampX(hussX + 1.05);
+  } else if (showOther && beat.otherSide < 0) {
+    catZ = 0.8;
+    catX = clampX(hussX - 1.05);
+  }
+  let catMode: AnimalMode = 'follow';
+  let dogMode: AnimalMode = 'follow';
+  const happyBeat =
+    beat.hussExpression === 'happy' ||
+    hussAction === 'cheer' ||
+    hussAction === 'laugh';
+  if (happyBeat) {
+    catMode = 'dance';
+    dogMode = 'dance';
+  }
+  if (beat.id === 'wardrobe') {
+    catMode = 'sleep';
+    catX = -1.95;
+    catZ = 0.65;
+    dogMode = 'sit';
+    dogX = 1.95;
+    dogZ = 0.7;
+  } else if (beat.id === 'teachers_desk') {
+    catMode = 'sit';
+    catX = -2.5;
+    catZ = 0.5;
+    dogMode = 'sit';
+    dogX = 2.5;
+    dogZ = 0.5;
+  } else if (beat.location === 'rooftop') {
+    // Sit safely mid-roof, away from the parapet edge.
+    catMode = beat.id === 'ben_plan' ? 'dance' : 'sit';
+    catX = -2.25;
+    catZ = 0.55;
+    dogMode = beat.id === 'ben_plan' ? 'dance' : 'sit';
+    dogX = 2.25;
+    dogZ = 0.55;
+  } else if (beat.id === 'sneeze_chain') {
+    dogMode = 'chase';
+    catMode = 'dance';
+  } else if (beat.id === 'basketball') {
+    catMode = 'sit';
+    catX = clampX(hussX - 1.5);
+    dogMode = 'dance';
+  } else if (isEnding) {
+    catMode = 'wave';
+    catX = -2.1;
+    catZ = 0.5;
+    dogMode = 'wave';
+    dogX = 0.15;
+    dogZ = 0.6;
+  }
+  const animalPop =
+    secondsIntoBeat < 0.4
+      ? 0.55 +
+        0.45 *
+          spring({
+            frame: Math.round(secondsIntoBeat * fps),
+            fps,
+            config: {damping: 10, stiffness: 200, mass: 0.7},
+          })
+      : 1;
+  const animalTeleport =
+    teleported && framesSinceTeleport !== null
+      ? framesSinceTeleport / fps
+      : null;
+
   return (
     <>
       <color attach="background" args={[LOCATION_BG[beat.location]]} />
@@ -3976,6 +4360,33 @@ const Scene: React.FC<SceneProps> = ({
         lookYaw={beat.otherVariant ? beat.otherSide * 0.3 : 0}
       />
       ) : null}
+
+
+      {beat.location === 'street' || beat.location === 'park' ? (
+        <Petals frame={frame} />
+      ) : null}
+      <Animal
+        kind="cat"
+        x={catX}
+        z={catZ}
+        groundY={animalGroundY}
+        frame={frame}
+        mode={catMode}
+        phase={0.7}
+        popScale={animalPop}
+        secondsSinceTeleport={animalTeleport}
+      />
+      <Animal
+        kind="dog"
+        x={dogX}
+        z={dogZ}
+        groundY={animalGroundY}
+        frame={frame}
+        mode={dogMode}
+        phase={2.9}
+        popScale={animalPop}
+        secondsSinceTeleport={animalTeleport}
+      />
 
       {teleported && framesSinceTeleport !== null ? (
         <TeleportRing
