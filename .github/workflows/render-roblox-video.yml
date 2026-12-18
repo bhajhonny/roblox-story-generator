@@ -13,8 +13,8 @@ name: Render Roblox Video
           default: "oggy_cartoon"
           type: choice
           options:
-          - oggy_cartoon
-        - hindi_kids
+            - oggy_cartoon
+          - hindi_kids
   schedule:
     - cron: '0 12 * * *'
 
