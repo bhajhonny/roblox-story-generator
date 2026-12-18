@@ -7,7 +7,7 @@ name: Render Roblox Video
         description: "Optional story topic"
         required: false
         default: ""
-          narration_style:
+        narration_style:
           description: "Narration style"
           required: false
           default: "oggy_cartoon"
