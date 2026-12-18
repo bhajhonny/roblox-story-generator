@@ -26,6 +26,7 @@ Outputs:
 import asyncio
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,13 +37,17 @@ PUBLIC = ROOT / "public"
 TMP = PUBLIC / ".tmp_tts"
 
 FPS = 24
-GAP_SECONDS = 0.25
-TAIL_SECONDS = 0.5
-VOICE = "en-US-ChristopherNeural"
-RATE = "+8%"
-# Christopher at +8% speaks at roughly 165 wpm; used only to time the
-# silent fallback so captions/animation stay in sync without real TTS.
-FALLBACK_WORDS_PER_SECOND = 2.75
+GAP_SECONDS = 0.12
+TAIL_SECONDS = 0.35
+# Young, expressive narrator to match the reference channel's energetic
+# delivery (~213 wpm). Ana at +38% with a pitch lift lands near that pace:
+# 211 words in roughly 60-70s instead of the old dull 98s.
+VOICE = "en-US-AnaNeural"
+RATE = "+38%"
+PITCH = "+18Hz"
+# Used only to time the silent fallback so captions/animation stay in sync
+# without real TTS (~200 wpm).
+FALLBACK_WORDS_PER_SECOND = 3.3
 MIN_BEAT_SECONDS = 1.8
 
 
@@ -305,7 +310,7 @@ async def _stream_beat(text, path):
     """
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, VOICE, rate=RATE)
+    communicate = edge_tts.Communicate(text, VOICE, rate=RATE, pitch=PITCH)
     boundaries = []
     with open(path, "wb") as audio_file:
         async for chunk in communicate.stream():
@@ -327,7 +332,7 @@ async def _stream_beat(text, path):
 async def _save_beat(text, path):
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, VOICE, rate=RATE)
+    communicate = edge_tts.Communicate(text, VOICE, rate=RATE, pitch=PITCH)
     await communicate.save(str(path))
 
 
@@ -403,6 +408,42 @@ def normalize_words(local_timings, beat_start, beat_end):
     return words
 
 
+def measure_integrated_lufs(path):
+    """Integrated loudness via ffmpeg loudnorm analysis; None if silent."""
+    result = subprocess.run(
+        [
+            "ffmpeg", "-i", str(path),
+            "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
+            "-f", "null", "-",
+        ],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    match = re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"', result.stderr)
+    return float(match.group(1)) if match else None
+
+
+def normalize_voiceover(src, dst):
+    """Gain-stage narration to about -16 LUFS with a limiter so it punches
+    like the reference. A measured static gain (not loudnorm processing)
+    keeps timing/sample alignment exactly as concatenated."""
+    lufs = measure_integrated_lufs(src)
+    if lufs is None or lufs < -60:  # silent fallback: nothing to normalize
+        gain_db = 0.0
+        print(f"Voiceover loudness {lufs} LUFS; skipping gain.")
+    else:
+        gain_db = max(-12.0, min(12.0, -16.0 - lufs))
+        print(f"Voiceover loudness {lufs:.1f} LUFS; applying {gain_db:+.1f} dB.")
+    run(
+        [
+            "ffmpeg", "-y", "-i", src,
+            "-af", f"volume={gain_db:.2f}dB,alimiter=limit=0.89",
+            "-c:a", "libmp3lame", "-b:a", "128k",
+            "-ar", "44100", "-ac", "2",
+            dst,
+        ]
+    )
+
+
 def generate_voiceover(beats):
     """Create per-beat TTS (or silent fallback) and the combined voiceover.
 
@@ -451,6 +492,7 @@ def generate_voiceover(beats):
     lines.append(f"file '{tail.resolve()}'")
     concat_list.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    raw_voiceover = TMP / "voiceover_raw.mp3"
     run(
         [
             "ffmpeg",
@@ -469,9 +511,10 @@ def generate_voiceover(beats):
             "44100",
             "-ac",
             "2",
-            PUBLIC / "voiceover.mp3",
+            raw_voiceover,
         ]
     )
+    normalize_voiceover(raw_voiceover, PUBLIC / "voiceover.mp3")
     return timed_beats, words, total
 
 
@@ -524,6 +567,86 @@ def synth_whoosh(path):
     )
 
 
+
+# --- Background music -------------------------------------------------------
+# Upbeat playful loop baked into sfx.mp3 under the narration:
+# C-G-Am-F, 2s per chord (8s loop), 120 bpm. Pluck arpeggio on eighth
+# notes, soft bass roots, light kick on beats, hat ticks offbeat.
+# (chord arp frequencies root/3rd/5th/octave, bass root frequency)
+MUSIC_CHORDS = [
+    ((523.25, 659.25, 783.99, 1046.50), 130.81),   # C
+    ((493.88, 587.33, 783.99, 987.77), 98.00),     # G
+    ((440.00, 523.25, 659.25, 880.00), 110.00),    # Am
+    ((349.23, 440.00, 523.25, 698.46), 87.31),     # F
+]
+MUSIC_LOOP_SECONDS = 8.0
+MUSIC_VOLUME = 0.22  # bus gain in final mix (~-22 LUFS under narration)
+
+
+def generate_music_loop(path):
+    """Synthesize one 8s music loop from lavfi note inputs."""
+    # (lavfi source, delay_seconds, volume)
+    notes = []
+    arp_pattern = [0, 1, 2, 3, 2, 1, 2, 3]
+    for chord_i, (arp_freqs, bass_freq) in enumerate(MUSIC_CHORDS):
+        chord_start = chord_i * 2.0
+        for step, tone in enumerate(arp_pattern):  # eighth notes, 0.25s
+            f = arp_freqs[tone]
+            notes.append((
+                f"aevalsrc=exprs='(sin(2*PI*{f}*t)"
+                f"+0.4*sin(2*PI*{2 * f}*t))*exp(-10*t)':s=44100:d=0.28",
+                chord_start + step * 0.25, 0.30,
+            ))
+        for beat_i in (0, 2):  # bass root on beats 1 and 3 of the bar
+            notes.append((
+                f"aevalsrc=exprs='(0.9*sin(2*PI*{bass_freq}*t)"
+                f"+0.25*sin(2*PI*{3 * bass_freq}*t))"
+                f"*(1-exp(-20*t))*exp(-1.6*t)':s=44100:d=0.95",
+                chord_start + beat_i * 0.5, 0.34,
+            ))
+    for beat_i in range(16):  # kick on every beat (120 bpm)
+        notes.append((
+            "aevalsrc=exprs='sin(2*PI*(60*t+0.6*(1-exp(-50*t))))"
+            "*exp(-20*t)':s=44100:d=0.16",
+            beat_i * 0.5, 0.42,
+        ))
+        notes.append((  # hat tick on the offbeat eighth
+            "anoisesrc=color=white:duration=0.05:sample_rate=44100",
+            beat_i * 0.5 + 0.25, 0.05,
+        ))
+
+    filter_lines = []
+    labels = []
+    for i, (source, delay, volume) in enumerate(notes):
+        delay_ms = int(round(delay * 1000))
+        chain = f"adelay={delay_ms}|{delay_ms},volume={volume}"
+        if source.startswith("anoisesrc"):
+            chain = "highpass=f=8000," + chain
+        filter_lines.append(f"[{i}:a]{chain}[n{i}];")
+        labels.append(f"[n{i}]")
+    filter_lines.append(
+        "".join(labels)
+        + f"amix=inputs={len(labels)}:duration=longest:normalize=0,"
+        f"atrim=0:{MUSIC_LOOP_SECONDS:.3f},asetpts=PTS-STARTPTS,"
+        "alimiter=limit=0.9[out]"
+    )
+    filter_script = TMP / "music_filter.txt"
+    filter_script.write_text("\n".join(filter_lines) + "\n", encoding="utf-8")
+
+    cmd = ["ffmpeg", "-y"]
+    for source, _delay, _volume in notes:
+        cmd += ["-f", "lavfi", "-i", source]
+    cmd += [
+        "-filter_complex_script", filter_script,
+        "-map", "[out]",
+        "-t", f"{MUSIC_LOOP_SECONDS:.3f}",
+        "-c:a", "libmp3lame", "-b:a", "128k",
+        "-ar", "44100", "-ac", "2",
+        path,
+    ]
+    run(cmd)
+
+
 def generate_sfx(beats, total):
     pop = TMP / "pop.mp3"
     ding = TMP / "ding.mp3"
@@ -538,6 +661,8 @@ def generate_sfx(beats, total):
         0.35,
     )
     synth_whoosh(whoosh)
+    music_loop = TMP / "music_loop.mp3"
+    generate_music_loop(music_loop)
 
     # Timeline of (file, start_seconds, volume) events.
     events = []
@@ -576,6 +701,16 @@ def generate_sfx(beats, total):
             f"[{i}:a]adelay={delay_ms}|{delay_ms},volume={volume}[e{i}];"
         )
         labels.append(f"[e{i}]")
+    # Background music: looped input is last; fade in/out, low bus gain so
+    # narration and cartoon SFX stay on top.
+    music_index = len(events) + 1
+    fade_out_start = max(0.0, total - 1.5)
+    filter_lines.append(
+        f"[{music_index}:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,"
+        f"afade=t=in:st=0:d=0.5,afade=t=out:st={fade_out_start:.3f}:d=1.5,"
+        f"volume={MUSIC_VOLUME}[music];"
+    )
+    labels.append("[music]")
     filter_lines.append(
         "".join(labels)
         + f"amix=inputs={len(labels)}:duration=first:normalize=0,"
@@ -587,6 +722,7 @@ def generate_sfx(beats, total):
     cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
     for path, _at, _volume in events:  # same file may be input many times
         cmd += ["-i", path]
+    cmd += ["-stream_loop", "-1", "-i", music_loop]
     cmd += [
         "-filter_complex_script",
         filter_script,

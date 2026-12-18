@@ -318,13 +318,21 @@ function createFaceTexture(
 
   // --- Variant signature faces (reference style) ---
   if (variant === 'huss' && (expression === 'normal' || expression === 'determined')) {
-    // Big anime eyes, angled brows, cat 'w' mouth, pink blush.
-    ctx.lineWidth = 13;
+    // Big anime eyes, cat 'w' mouth, pink blush. Brows: soft raised arcs
+    // for normal/idle; angled only when determined.
+    ctx.lineWidth = 12;
     ctx.beginPath();
-    ctx.moveTo(46, 62);
-    ctx.lineTo(112, 82);
-    ctx.moveTo(210, 62);
-    ctx.lineTo(144, 82);
+    if (expression === 'determined') {
+      ctx.moveTo(46, 62);
+      ctx.lineTo(112, 82);
+      ctx.moveTo(210, 62);
+      ctx.lineTo(144, 82);
+    } else {
+      ctx.moveTo(48, 74);
+      ctx.quadraticCurveTo(80, 54, 112, 72);
+      ctx.moveTo(144, 72);
+      ctx.quadraticCurveTo(176, 54, 208, 74);
+    }
     ctx.stroke();
     if (blink) {
       closedEyes();
@@ -414,6 +422,36 @@ function createFaceTexture(
     return toTexture(canvas);
   }
 
+  if (variant === 'mom' && expression === 'normal') {
+    // Soft arched brows, lashes, red-lip smile.
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(50, 72);
+    ctx.quadraticCurveTo(80, 56, 110, 70);
+    ctx.moveTo(146, 70);
+    ctx.quadraticCurveTo(176, 56, 206, 72);
+    ctx.stroke();
+    if (blink) {
+      closedEyes();
+    } else {
+      dotEyes();
+      ctx.lineWidth = 7;
+      for (const cx of [62, 194]) {
+        ctx.beginPath();
+        ctx.moveTo(cx, 86);
+        ctx.lineTo(cx + (cx < 128 ? -12 : 12), 76);
+        ctx.stroke();
+      }
+    }
+    blush();
+    ctx.strokeStyle = '#d7264e';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.arc(128, 150, 44, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+    ctx.strokeStyle = '#1a1a1a';
+    return toTexture(canvas);
+  }
   if (expression === 'normal') {
     brows();
     if (blink) {
@@ -562,47 +600,44 @@ function createFaceTexture(
     }
     ctx.stroke();
   } else if (expression === 'scared') {
-    // Wide eyes with small pupils
+    // Proper shock: wide white eyes, tiny pupils, raised arc brows,
+    // open O mouth, sweat drop. No outline rings around the eyes.
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.ellipse(78, 100, 30, 38, 0, 0, Math.PI * 2);
-    ctx.ellipse(178, 100, 30, 38, 0, 0, Math.PI * 2);
+    ctx.ellipse(80, 104, 28, 36, 0, 0, Math.PI * 2);
+    ctx.ellipse(176, 104, 28, 36, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
     ctx.fillStyle = '#1a1a1a';
     ctx.beginPath();
-    ctx.arc(80, 108, 8, 0, Math.PI * 2);
-    ctx.arc(176, 108, 8, 0, Math.PI * 2);
-    ctx.fill();
-    // Raised brows
-    ctx.beginPath();
-    ctx.moveTo(52, 52);
-    ctx.lineTo(108, 40);
-    ctx.moveTo(204, 52);
-    ctx.lineTo(148, 40);
-    ctx.stroke();
-    nose();
-    // Open screaming mouth with teeth
-    ctx.beginPath();
-    ctx.ellipse(128, 192, 30, 40, 0, 0, Math.PI * 2);
+    ctx.arc(80, 110, 7, 0, Math.PI * 2);
+    ctx.arc(176, 110, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(106, 158, 44, 14);
-    ctx.fillRect(112, 214, 32, 12);
-    ctx.strokeStyle = '#1a1a1a';
-    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(121, 158);
-    ctx.lineTo(121, 172);
-    ctx.moveTo(136, 158);
-    ctx.lineTo(136, 172);
+    ctx.arc(83, 106, 2.5, 0, Math.PI * 2);
+    ctx.arc(179, 106, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1a1a1a';
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(50, 58);
+    ctx.quadraticCurveTo(80, 38, 110, 54);
+    ctx.moveTo(146, 54);
+    ctx.quadraticCurveTo(176, 38, 206, 58);
     ctx.stroke();
-    // Sweat drop
+    blush();
+    ctx.beginPath();
+    ctx.ellipse(128, 194, 24, 32, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff7d9c';
+    ctx.beginPath();
+    ctx.ellipse(128, 212, 14, 9, 0, 0, Math.PI);
+    ctx.fill();
     ctx.fillStyle = '#4db8ff';
     ctx.beginPath();
-    ctx.moveTo(224, 60);
-    ctx.quadraticCurveTo(244, 96, 224, 108);
-    ctx.quadraticCurveTo(204, 96, 224, 60);
+    ctx.moveTo(226, 56);
+    ctx.quadraticCurveTo(247, 94, 226, 107);
+    ctx.quadraticCurveTo(205, 94, 226, 56);
     ctx.fill();
   } else {
     // sleeping: closed curved eyes, small snoring mouth
@@ -1064,18 +1099,20 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
       const look = Math.sin(t * 0.55);
       return {
         ...base,
-        armLX: Math.sin(t * 2) * 0.1,
-        armRX: Math.sin(t * 2 + 0.7) * 0.1,
-        elbowL: 0.24 + Math.sin(t * 2) * 0.07,
-        elbowR: 0.24 + Math.sin(t * 2 + 0.7) * 0.07,
-        kneeL: 0.08,
-        kneeR: 0.08,
-        bobY: breath * 0.022,
-        squashY: 1 + breath * 0.013,
-        rollZ: Math.sin(t * 0.8) * 0.035,
+        armLX: Math.sin(t * 2.6) * 0.22,
+        armRX: Math.sin(t * 2.6 + 0.7) * 0.22,
+        armLZ: 0.16 + Math.sin(t * 2.6) * 0.09,
+        armRZ: -0.16 - Math.sin(t * 2.6 + 0.7) * 0.09,
+        elbowL: 0.3 + Math.sin(t * 2.6) * 0.12,
+        elbowR: 0.3 + Math.sin(t * 2.6 + 0.7) * 0.12,
+        kneeL: 0.1 + Math.max(0, breath) * 0.08,
+        kneeR: 0.1 + Math.max(0, -breath) * 0.08,
+        bobY: Math.abs(Math.sin(t * 2.6)) * 0.055,
+        squashY: 1 + breath * 0.02,
+        rollZ: Math.sin(t * 1.3) * 0.055,
         headYaw: look * look * look * 0.38,
-        headPitch: Math.sin(t * 1.3) * 0.05,
-        headTiltZ: Math.sin(t * 1.1) * 0.045,
+        headPitch: Math.sin(t * 1.7) * 0.07,
+        headTiltZ: Math.sin(t * 1.5) * 0.09,
       };
     }
   }
@@ -1398,27 +1435,27 @@ const Avatar: React.FC<AvatarProps> = ({
         return (
           <group>
             <mesh position={[0, 0.97, 0.262]}>
-              <boxGeometry args={[0.34, 0.82, 0.03]} />
+              <boxGeometry args={[0.34, 0.72, 0.03]} />
               <meshLambertMaterial color="#f4f4f4" />
             </mesh>
             {[-0.34, 0.34].map((stripeX) => (
-              <mesh key={`jacket-stripe-${stripeX}`} position={[stripeX, 1.27, 0.265]}>
-                <boxGeometry args={[0.11, 0.86, 0.035]} />
+              <mesh key={`jacket-stripe-${stripeX}`} position={[stripeX, 0.97, 0.265]}>
+                <boxGeometry args={[0.11, 0.72, 0.035]} />
                 <meshLambertMaterial color="#ffffff" />
               </mesh>
             ))}
-            <mesh position={[0, 1.41, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.33, 0.11, 8, 16]} />
+            <mesh position={[0, 1.37, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.27, 0.07, 8, 16]} />
               <meshLambertMaterial color="#1e9e57" />
             </mesh>
             {!simple ? (
-              <group position={[0.27, 1.36, 0.3]} rotation={[scarfSway * 0.6, 0, scarfSway]}>
-                <mesh position={[0, -0.27, 0]}>
-                  <boxGeometry args={[0.22, 0.54, 0.06]} />
+              <group position={[0.25, 1.33, 0.29]} rotation={[scarfSway * 0.6, 0, scarfSway]}>
+                <mesh position={[0, -0.19, 0]}>
+                  <boxGeometry args={[0.18, 0.38, 0.06]} />
                   <meshLambertMaterial color="#1e9e57" />
                 </mesh>
-                <mesh position={[0, -0.5, 0.005]}>
-                  <boxGeometry args={[0.22, 0.09, 0.065]} />
+                <mesh position={[0, -0.36, 0.005]}>
+                  <boxGeometry args={[0.18, 0.08, 0.065]} />
                   <meshLambertMaterial color="#ffd23e" />
                 </mesh>
               </group>
@@ -1442,7 +1479,7 @@ const Avatar: React.FC<AvatarProps> = ({
             {[-1, 1].map((dir) => (
               <mesh
                 key={`collar-${dir}`}
-                position={[dir * 0.14, 1.64, 0.262]}
+                position={[dir * 0.14, 1.3, 0.262]}
                 rotation={[0, 0, dir * 0.6]}
               >
                 <boxGeometry args={[0.3, 0.09, 0.03]} />
@@ -1461,7 +1498,7 @@ const Avatar: React.FC<AvatarProps> = ({
         return (
           <group>
             <mesh position={[0, 0.98, 0.262]}>
-              <boxGeometry args={[0.36, 0.86, 0.03]} />
+              <boxGeometry args={[0.36, 0.72, 0.03]} />
               <meshLambertMaterial color="#f4f4f4" />
             </mesh>
             {/* Red tie + knot */}
@@ -1477,7 +1514,7 @@ const Avatar: React.FC<AvatarProps> = ({
             {[-1, 1].map((dir) => (
               <mesh
                 key={`lapel-${dir}`}
-                position={[dir * 0.3, 1.52, 0.262]}
+                position={[dir * 0.3, 1.16, 0.262]}
                 rotation={[0, 0, dir * 0.35]}
               >
                 <boxGeometry args={[0.16, 0.42, 0.03]} />
@@ -1544,7 +1581,7 @@ const Avatar: React.FC<AvatarProps> = ({
 
   const glasses = (square: boolean) => (
     <group>
-      {[-0.13, 0.13].map((lensX) =>
+      {[-0.135, 0.135].map((lensX) =>
         square ? (
           <mesh key={`lens-${lensX}`} position={[lensX, 0.4, 0.345]}>
             <boxGeometry args={[0.26, 0.2, 0.03]} />
@@ -1552,7 +1589,7 @@ const Avatar: React.FC<AvatarProps> = ({
           </mesh>
         ) : (
           <mesh key={`lens-${lensX}`} position={[lensX, 0.38, 0.355]}>
-            <torusGeometry args={[0.13, 0.022, 8, 20]} />
+            <torusGeometry args={[0.145, 0.024, 8, 20]} />
             <meshLambertMaterial color="#22262c" />
           </mesh>
         ),
@@ -1650,8 +1687,8 @@ const Avatar: React.FC<AvatarProps> = ({
               </mesh>
             ))}
             {/* Bun */}
-            <mesh position={[0, 0.8, -0.3]}>
-              <sphereGeometry args={[0.21, 10, 8]} />
+            <mesh position={[0, 0.86, -0.16]}>
+              <sphereGeometry args={[0.23, 10, 8]} />
               <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
             {!simple
@@ -1684,8 +1721,8 @@ const Avatar: React.FC<AvatarProps> = ({
             </mesh>
             {!simple ? glasses(true) : null}
             {/* Stern moustache */}
-            <mesh position={[0, 0.19, 0.33]}>
-              <boxGeometry args={[0.32, 0.07, 0.03]} />
+            <mesh position={[0, 0.265, 0.33]}>
+              <boxGeometry args={[0.3, 0.06, 0.03]} />
               <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
           </group>
@@ -2224,9 +2261,9 @@ const House: React.FC<{
           <P p={[0, 0, 0.045]} s={[0.52, 0.64]} c="#bfe9ff" e="#5fb8dd" ei={0.5} />
           {s >= 0.8 ? (
             <>
-              <B p={[-0.46, 0, 0.02]} s={[0.2, 0.78, 0.05]} c={roof} />
-              <B p={[0.46, 0, 0.02]} s={[0.2, 0.78, 0.05]} c={roof} />
-              <B p={[0, -0.48, 0.1]} s={[0.8, 0.14, 0.22]} c="#e63b4e" />
+              <B p={[-0.46, 0, 0.02]} s={[0.2, 0.78, 0.05]} c="#2a9db8" />
+              <B p={[0.46, 0, 0.02]} s={[0.2, 0.78, 0.05]} c="#2a9db8" />
+              <B p={[0, -0.48, 0.1]} s={[0.8, 0.14, 0.22]} c="#ffffff" />
               {[-0.24, 0, 0.24].map((fx) => (
                 <Sph key={`fl-${fx}`} p={[fx, -0.36, 0.14]} radius={0.08} c="#ff5d8f" />
               ))}
@@ -2278,7 +2315,7 @@ const LOCATION_BG: Record<LocationName, string> = {
   bedroom: '#ffe3ec',
   kitchen: '#fff3d6',
   classroom: '#e8f6ff',
-  basketball: '#35507a',
+  basketball: '#4a6aa8',
   park: '#b9a8ff',
   rooftop: '#ffb37a',
   cinema: '#2b1b4a',
@@ -2311,12 +2348,12 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
       {/* Ground: grass, sidewalk, indigo road with one-point perspective */}
       <P p={[0, -0.02, -4]} s={[36, 20]} c="#ffffff" map={grass} r={[-Math.PI / 2, 0, 0]} />
       <B p={[0, 0.05, -0.7]} s={[22, 0.1, 3.4]} c="#d8dde2" />
-      <P p={[0, 0.015, 2.75]} s={[30, 3.6]} c="#343d8f" r={[-Math.PI / 2, 0, 0]} />
+      <P p={[0, 0.015, 3.35]} s={[30, 2.5]} c="#3d47a8" r={[-Math.PI / 2, 0, 0]} />
       {[-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((x) => (
-        <B key={`dash-${x}`} p={[x, 0.035, 2.75]} s={[1.5, 0.02, 0.2]} c="#ffd91a" noShadow />
+        <B key={`dash-${x}`} p={[x, 0.035, 3.35]} s={[1.5, 0.02, 0.2]} c="#ffd91a" noShadow />
       ))}
-      <B p={[0, 0.03, 1.08]} s={[30, 0.025, 0.14]} c="#ffffff" noShadow />
-      <B p={[0, 0.03, 4.42]} s={[30, 0.025, 0.14]} c="#ffffff" noShadow />
+      <B p={[0, 0.03, 2.18]} s={[30, 0.025, 0.14]} c="#ffffff" noShadow />
+      <B p={[0, 0.03, 4.52]} s={[30, 0.025, 0.14]} c="#ffffff" noShadow />
       {/* Houses (layer 2) + side houses for depth (layer 1) */}
       <House x={-4.7} z={-6.2} body="#ffffff" roof="#e63b4e" num="7" />
       <House x={-0.4} z={-6.9} body="#fff6e8" roof="#c81e1e" s={1.08} num="8" />
@@ -2522,9 +2559,9 @@ const Classroom: React.FC = () => {
   return (
     <group>
       <RoomShell wall="#dff2ff" floorKind="wood" floorTint="#e8d8bc" />
-      <B p={[0, 2.9, -3.36]} s={[5.4, 2.5, 0.12]} c="#8a5a33" />
-      <P p={[0, 2.9, -3.28]} s={[5.05, 2.18]} c="#ffffff" map={board} />
-      <B p={[0, 1.6, -3.22]} s={[5.4, 0.09, 0.24]} c="#a9743f" />
+      <B p={[0, 2.62, -3.36]} s={[5.4, 2.5, 0.12]} c="#8a5a33" />
+      <P p={[0, 2.62, -3.28]} s={[5.05, 2.18]} c="#ffffff" map={board} />
+      <B p={[0, 1.32, -3.22]} s={[5.4, 0.09, 0.24]} c="#a9743f" />
       {['#e63b4e', '#ff8a3d', '#ffd91a', '#3fae4a', '#1b5bd7', '#7b3fd4', '#ff5d8f'].map(
         (c, i) => (
           <mesh
@@ -2586,7 +2623,7 @@ const Basketball: React.FC<{frame: number}> = ({frame}) => {
   const bulbPhase = Math.floor(frame / 12) % 2;
   return (
     <group>
-      <Sky top="#1d2f5e" bottom="#7a5aa8" />
+      <Sky top="#2b4a8f" bottom="#b18fd8" />
       {[
         [-6.5, 7.2],
         [-3.8, 8.0],
@@ -2601,17 +2638,17 @@ const Basketball: React.FC<{frame: number}> = ({frame}) => {
       <Glow p={[-5.4, 6.3, -12.3]} radius={1.35} c="#fff3b0" opacity={0.2} />
       {/* Skyline towers with lit windows (layer 3) */}
       {[
-        [-7.2, 5.6, '#2c3e6e'],
-        [-4.2, 7.4, '#24355e'],
-        [-0.8, 6.2, '#2c3e6e'],
-        [2.8, 8.0, '#1e2f52'],
-        [6.2, 6.6, '#2c3e6e'],
-        [9.0, 5.2, '#24355e'],
+        [-7.2, 5.6, '#4a639e'],
+        [-4.2, 7.4, '#3d5790'],
+        [-0.8, 6.2, '#4a639e'],
+        [2.8, 8.0, '#35507f'],
+        [6.2, 6.6, '#4a639e'],
+        [9.0, 5.2, '#3d5790'],
       ].map(([x, h, c], i) => (
         <B key={`tower-${i}`} p={[x as number, (h as number) / 2 - 0.4, -9.5]} s={[2.5, h as number, 0.9]} c={c as string} map={windows} noShadow />
       ))}
       {/* Court */}
-      <P p={[0, 0, -0.4]} s={[24, 15]} c="#ffffff" map={court} r={[-Math.PI / 2, 0, 0]} />
+      <P p={[0, 0, -0.4]} s={[24, 15]} c="#ffe0b8" map={court} r={[-Math.PI / 2, 0, 0]} />
       <mesh position={[0, 0.02, -0.5]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[1.4, 1.58, 20]} />
         <meshBasicMaterial color="#ffffff" />
@@ -2676,7 +2713,7 @@ const Basketball: React.FC<{frame: number}> = ({frame}) => {
           return (
             <group key={`bulb-${swag}-${i}`}>
               <Sph p={[x, y, -4.2]} radius={0.12} c={lit ? '#ffd91a' : '#ff8a3d'} e="#ffca3a" ei={lit ? 1.6 : 0.7} />
-              {lit ? <Glow p={[x, y, -4.05]} radius={0.42} opacity={0.3} /> : null}
+              {lit ? <Glow p={[x, y, -4.05]} radius={0.58} opacity={0.38} /> : null}
             </group>
           );
         }),
@@ -3063,6 +3100,7 @@ interface CameraRigProps {
   hussX: number;
   hussZ: number;
   focusX: number;
+  secondsSinceTeleport: number | null;
 }
 
 const CameraRig: React.FC<CameraRigProps> = ({
@@ -3072,6 +3110,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
   hussX,
   hussZ,
   focusX,
+  secondsSinceTeleport,
 }) => {
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
@@ -3080,8 +3119,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
     // Reference post look: ACES tone mapping, slightly hot exposure.
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = 1.22;
-    gl.shadowMap.enabled = true;
-    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    gl.shadowMap.enabled = false; // blob shadows only (SwiftShader perf)
 
     // Shot subdivision: hard cut every ~2.6s, slow push-in within the shot.
     const shotLength = 2.6;
@@ -3103,7 +3141,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
     let camY = 1.62;
     let lookY = 1.32;
     if (shot === 'close') {
-      distance = twoShot ? 4.3 : 3.55;
+      distance = twoShot ? 5.5 : 3.55;
       camY = 1.72;
       lookY = 1.48;
     } else if (shot === 'wide') {
@@ -3126,7 +3164,12 @@ const CameraRig: React.FC<CameraRigProps> = ({
     }
 
     if (shot === 'medium' && twoShot) {
-      distance = 6.3;
+      distance = 6.9;
+    }
+    // Punch-zoom on teleport arrival: quick in, settle back.
+    if (secondsSinceTeleport !== null && secondsSinceTeleport >= 0 && secondsSinceTeleport < 0.45) {
+      const pt = secondsSinceTeleport;
+      distance *= pt < 0.18 ? lerp(1.1, 0.92, pt / 0.18) : lerp(0.92, 1, (pt - 0.18) / 0.27);
     }
     const clampedFocus = Math.max(-1.25, Math.min(1.25, focusX));
     const driftX = Math.sin(frame * 0.02) * 0.025;
@@ -3142,7 +3185,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
     perspective.fov = 42;
     camera.updateProjectionMatrix();
     void hussX;
-  }, [camera, gl, frame, beat, secondsIntoBeat, hussX, hussZ, focusX]);
+  }, [camera, gl, frame, beat, secondsIntoBeat, hussX, hussZ, focusX, secondsSinceTeleport]);
 
   return null;
 };
@@ -3156,7 +3199,7 @@ const TeleportRing: React.FC<{x: number; z: number; secondsSince: number}> = ({
   z,
   secondsSince,
 }) => {
-  if (secondsSince < 0 || secondsSince >= 0.45) {
+  if (secondsSince < 0 || secondsSince >= 0.55) {
     return null;
   }
   const ringScale = interpolate(secondsSince, [0, 0.45], [0.3, 2.2], {
@@ -3186,6 +3229,27 @@ const TeleportRing: React.FC<{x: number; z: number; secondsSince: number}> = ({
           side={THREE.DoubleSide}
         />
       </mesh>
+      {Array.from({length: 10}, (_, i) => {
+        const a = (i / 10) * Math.PI * 2 + 0.35;
+        const dist = 0.25 + secondsSince * 2.6;
+        const py = 0.25 + secondsSince * 2.2 - secondsSince * secondsSince * 3.2;
+        return (
+          <mesh
+            key={`spark-${i}`}
+            position={[Math.cos(a) * dist, Math.max(0.06, py), Math.sin(a) * dist * 0.7]}
+            rotation={[secondsSince * 9 + i, secondsSince * 7, 0]}
+            scale={Math.max(0.01, 1 - secondsSince / 0.45)}
+          >
+            <octahedronGeometry args={[0.09]} />
+            <meshBasicMaterial
+              color={i % 2 ? '#ffd91a' : '#7ee6ff'}
+              transparent
+              opacity={ringOpacity}
+              depthWrite={false}
+            />
+          </mesh>
+        );
+      })}
       {flashOpacity > 0 ? (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
           <circleGeometry args={[0.62, 28]} />
@@ -3215,10 +3279,55 @@ const CROWD_MEMBERS: Array<{
   {x: -2.0, zOffset: 0, torso: '#ff8a3d', hair: '#141414', action: 'cheer'},
   {x: -1.05, zOffset: -0.45, torso: '#3ec6e0', hair: '#6b3f1d', action: 'laugh'},
   {x: 1.05, zOffset: -0.45, torso: '#7ed957', hair: '#3a2a18', action: 'cheer'},
-  {x: 2.0, zOffset: 0, torso: '#c77dff', hair: '#0d0d0d', action: 'idle'},
+  {x: 2.0, zOffset: 0, torso: '#c77dff', hair: '#0d0d0d', action: 'cheer'},
 ];
 
 const INDOOR: ReadonlySet<LocationName> = new Set(['bedroom', 'kitchen', 'classroom']);
+
+/** Three simple birds crossing the sky, wings flapping (outdoor life). */
+const Birds: React.FC<{frame: number}> = ({frame}) => (
+  <group>
+    {[0, 1, 2].map((i) => {
+      const x = (((frame * 0.035 + i * 4.2) % 24) + 24) % 24 - 12;
+      const y = 5.1 + i * 0.55 + Math.sin(frame * 0.06 + i * 2) * 0.18;
+      const flap = Math.sin(frame * 0.55 + i * 1.8) * 0.75;
+      return (
+        <group key={`bird-${i}`} position={[x, y, -8.5 - i * 0.8]}>
+          <mesh rotation={[0, 0, flap]} position={[-0.22, 0, 0]}>
+            <boxGeometry args={[0.5, 0.05, 0.14]} />
+            <meshBasicMaterial color="#20304a" />
+          </mesh>
+          <mesh rotation={[0, 0, -flap]} position={[0.22, 0, 0]}>
+            <boxGeometry args={[0.5, 0.05, 0.14]} />
+            <meshBasicMaterial color="#20304a" />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[0.11, 8, 6]} />
+            <meshBasicMaterial color="#20304a" />
+          </mesh>
+        </group>
+      );
+    })}
+  </group>
+);
+
+/** Subtle floating dust sparkles for indoor sets. */
+const DustSparkles: React.FC<{frame: number}> = ({frame}) => (
+  <group>
+    {Array.from({length: 14}, (_, i) => {
+      const x = Math.sin(i * 12.9898) * 3.4;
+      const y = 0.7 + ((i * 0.37 + frame * 0.004) % 2.6);
+      const z = -2.4 + (i % 5) * 0.55;
+      const tw = 0.5 + Math.sin(frame * 0.12 + i * 2.4) * 0.5;
+      return (
+        <mesh key={`dust-${i}`} position={[x + Math.sin(frame * 0.02 + i) * 0.15, y, z]}>
+          <octahedronGeometry args={[0.035 + tw * 0.03]} />
+          <meshBasicMaterial color="#fff3b0" transparent opacity={0.25 + tw * 0.45} depthWrite={false} />
+        </mesh>
+      );
+    })}
+  </group>
+);
 
 // ---------------------------------------------------------------------------
 // 3D scene (all animation driven by the frame prop — no clock dependence)
@@ -3307,14 +3416,66 @@ const Scene: React.FC<SceneProps> = ({
   const showOther =
     beat.otherVariant !== null && beat.otherAction !== 'missing';
   const holding = beat.otherAction === 'hold' || beat.hussAction === 'hold';
-  const otherX =
-    beat.otherSide === 0 ? 0 : beat.otherSide * (holding ? 1.05 : 1.22);
-  const otherZ = beat.otherSide === 0 ? -1.4 : -0.3;
-  const otherRotationY = -beat.otherSide * 0.35;
+  const isEnding = beat.id === 'ending_loop';
+  // Wide partner separation + z stagger so heads/bodies never merge.
+  let otherX =
+    beat.otherSide === 0 ? 0 : beat.otherSide * (holding ? 1.4 : 1.55);
+  const otherZ = beat.otherSide === 0 ? -1.4 : -0.5;
+  const otherRotationY = -beat.otherSide * 0.3;
+  let otherAction = beat.otherAction;
+  let otherExpression = beat.otherExpression;
+
+  if (showOther && beat.otherSide !== 0 && !isEnding) {
+    // Enforce >=1.6 units between Huss and partner regardless of scripted
+    // teleport destinations (which often land right on the partner).
+    hussX =
+      beat.otherSide > 0
+        ? Math.min(hussX, otherX - 1.6)
+        : Math.max(hussX, otherX + 1.6);
+  }
+
+  // Ending: Mom stays in frame reacting; Huss pops out, then peeks back.
+  let hussVisible = true;
+  let endingFocus: number | null = null;
+  if (isEnding) {
+    otherX = -1.05;
+    if (!teleported) {
+      hussX = 0.8;
+      hussZ = 0;
+      endingFocus = -0.1;
+    } else if (progress > 0.9) {
+      // Peek back in from the right edge for the loop point.
+      hussX = 1.7;
+      hussZ = 0.1;
+      endingFocus = 0.25;
+      otherAction = 'laugh';
+      otherExpression = 'happy';
+    } else {
+      hussVisible = false;
+      endingFocus = -0.75;
+      const sincePop = framesSinceTeleport !== null ? framesSinceTeleport / fps : 0;
+      if (sincePop < 1.1) {
+        otherAction = 'shock';
+        otherExpression = 'scared';
+      } else {
+        otherAction = 'laugh';
+        otherExpression = 'happy';
+      }
+    }
+  }
 
   const crowdBaseZ = INDOOR.has(beat.location) ? -2.5 : -3.1;
-  const lightLevel = beat.lightsOn ? 1 : 0.35;
-  const focusX = showOther ? hussX * 0.62 + otherX * 0.38 : hussX;
+  const lightLevel = beat.lightsOn
+    ? beat.location === 'basketball'
+      ? 1.3
+      : 1
+    : 0.35;
+  const focusX =
+    endingFocus !== null
+      ? endingFocus
+      : showOther
+        ? hussX * 0.5 + otherX * 0.5
+        : hussX;
   // Emphasis gestures during idle narration beats.
   const shotIndex = Math.floor(secondsIntoBeat / 2.6);
   let hussAction = beat.hussAction;
@@ -3323,6 +3484,8 @@ const Scene: React.FC<SceneProps> = ({
       hussAction = 'cheer';
     } else if (shotIndex === 1) {
       hussAction = 'point';
+    } else if (shotIndex === 2) {
+      hussAction = 'laugh';
     } else if (shotIndex === 3) {
       hussAction = 'cheer';
     }
@@ -3346,7 +3509,7 @@ const Scene: React.FC<SceneProps> = ({
         <pointLight
           position={[0, 3.6, 2.5]}
           color="#ffd9a0"
-          intensity={16}
+          intensity={30}
           distance={16}
           decay={2}
         />
@@ -3359,21 +3522,31 @@ const Scene: React.FC<SceneProps> = ({
         hussX={hussX}
         hussZ={hussZ}
         focusX={focusX}
+        secondsSinceTeleport={
+          teleported && framesSinceTeleport !== null
+            ? framesSinceTeleport / fps
+            : null
+        }
       />
       <LocationSet location={beat.location} frame={frame} />
+      {INDOOR.has(beat.location) ? (
+        <DustSparkles frame={frame} />
+      ) : (
+        <Birds frame={frame} />
+      )}
 
       {beat.crowd
         ? CROWD_MEMBERS.map((member, i) => (
             <Avatar
               key={`crowd-${i}`}
               position={[
-                member.x + Math.sin(frame * 0.045 + i * 1.7) * 0.22,
+                member.x + Math.sin(frame * 0.07 + i * 1.7) * 0.3,
                 0,
                 crowdBaseZ + member.zOffset,
               ]}
               rotationY={member.x > 0 ? -0.18 : 0.18}
               action={member.action}
-              expression={member.action === 'idle' ? 'normal' : 'happy'}
+              expression="happy"
               frame={frame}
               variant="crowd"
               simple
@@ -3390,8 +3563,8 @@ const Scene: React.FC<SceneProps> = ({
         <Avatar
           position={[otherX, 0, otherZ]}
           rotationY={otherRotationY}
-          action={beat.otherAction}
-          expression={beat.otherExpression}
+          action={otherAction}
+          expression={otherExpression}
           frame={frame}
           variant={beat.otherVariant}
           groundY={beat.location === 'street' ? 0.115 : beat.location === 'park' ? 0.03 : 0.02}
@@ -3401,6 +3574,7 @@ const Scene: React.FC<SceneProps> = ({
         />
       ) : null}
 
+      {hussVisible ? (
       <Avatar
         position={[hussX, 0, hussZ]}
         rotationY={hussRotationY}
@@ -3414,11 +3588,12 @@ const Scene: React.FC<SceneProps> = ({
         holdSide={beat.otherSide === 0 ? 1 : beat.otherSide}
         lookYaw={beat.otherVariant ? beat.otherSide * 0.3 : 0}
       />
+      ) : null}
 
       {teleported && framesSinceTeleport !== null ? (
         <TeleportRing
-          x={beat.hussTo[0]}
-          z={beat.hussTo[1]}
+          x={isEnding ? 0.8 : beat.hussTo[0]}
+          z={isEnding ? 0 : beat.hussTo[1]}
           secondsSince={framesSinceTeleport / fps}
         />
       ) : null}
@@ -3543,7 +3718,7 @@ export const RobloxStory: React.FC = () => {
         <div
           style={{
             position: 'absolute',
-            top: '6%',
+            top: '4.5%',
             left: 0,
             right: 0,
             display: 'flex',
@@ -3555,10 +3730,10 @@ export const RobloxStory: React.FC = () => {
             style={{
               backgroundColor: 'rgba(0,0,0,0.55)',
               borderRadius: 999,
-              padding: '18px 44px',
+              padding: '13px 34px',
               fontFamily: "'Arial Black', Arial, sans-serif",
               fontWeight: 900,
-              fontSize: 54,
+              fontSize: 45,
               letterSpacing: 2,
               color: '#FFD91A',
               transform: `scale(${counterScale})`,
@@ -3574,16 +3749,16 @@ export const RobloxStory: React.FC = () => {
         <div
           style={{
             position: 'absolute',
-            top: '64%',
+            top: '71%',
             left: 0,
             right: 0,
             textAlign: 'center',
             fontFamily: "'Arial Black', Arial, sans-serif",
             fontWeight: 900,
-            fontSize: 106,
+            fontSize: 100,
             lineHeight: 1.1,
             color: '#FFD91A',
-            WebkitTextStroke: '4px #000',
+            WebkitTextStroke: '5px #000',
             textShadow:
               '0 4px 0 #000, 4px 0 0 #000, -4px 0 0 #000, 0 -4px 0 #000, 0 8px 18px rgba(0,0,0,.35)',
             transform: `translateY(-50%) scale(${wordScale})`,
