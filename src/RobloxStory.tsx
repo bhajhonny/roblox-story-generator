@@ -229,6 +229,17 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
   const floorTexture = useMemo(createFloorTexture, []);
   const posterTexture = useMemo(createPosterTexture, []);
   const lightZ = [3, 0, -3, -6, -9, -12, -15];
+  // Unlit materials for the big surfaces (fast on software GL); dim the
+  // colors manually to fake the blackout instead of per-pixel lighting.
+  const dim = 0.14 + 0.86 * lightLevel;
+  const shade = (hex: string): string =>
+    `#${new THREE.Color(hex).multiplyScalar(dim).getHexString()}`;
+  const panelColor = `#${new THREE.Color('#232a32')
+    .lerp(new THREE.Color('#ffffff'), lightLevel)
+    .getHexString()}`;
+  const windowColor = `#${new THREE.Color('#274b5e')
+    .lerp(new THREE.Color('#bfe6ff'), 0.25 + 0.75 * lightLevel)
+    .getHexString()}`;
   const doorZ = [1.8, -1.6, -5.2, -8.8, -12.4];
 
   return (
@@ -236,45 +247,45 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
       {/* Floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -6]}>
         <planeGeometry args={[6, 24]} />
-        <meshLambertMaterial map={floorTexture} />
+        <meshBasicMaterial map={floorTexture} color={shade('#ffffff')} />
       </mesh>
       {/* Ceiling */}
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 4.2, -6]}>
         <planeGeometry args={[6, 24]} />
-        <meshLambertMaterial color="#e8e4da" />
+        <meshBasicMaterial color={shade('#e8e4da')} />
       </mesh>
       {/* Left wall */}
       <mesh rotation={[0, Math.PI / 2, 0]} position={[-3, 2.1, -6]}>
         <planeGeometry args={[24, 4.2]} />
-        <meshLambertMaterial color="#dfe6d8" />
+        <meshBasicMaterial color={shade('#dfe6d8')} />
       </mesh>
       {/* Right wall */}
       <mesh rotation={[0, -Math.PI / 2, 0]} position={[3, 2.1, -6]}>
         <planeGeometry args={[24, 4.2]} />
-        <meshLambertMaterial color="#d8e2ea" />
+        <meshBasicMaterial color={shade('#d8e2ea')} />
       </mesh>
       {/* Back wall */}
       <mesh position={[0, 2.1, -18]}>
         <planeGeometry args={[6, 4.2]} />
-        <meshLambertMaterial color="#cfd8cf" />
+        <meshBasicMaterial color={shade('#cfd8cf')} />
       </mesh>
       {/* Baseboards */}
       <mesh position={[-2.96, 0.14, -6]}>
         <boxGeometry args={[0.08, 0.28, 24]} />
-        <meshLambertMaterial color="#3c4a57" />
+        <meshBasicMaterial color={shade('#3c4a57')} />
       </mesh>
       <mesh position={[2.96, 0.14, -6]}>
         <boxGeometry args={[0.08, 0.28, 24]} />
-        <meshLambertMaterial color="#3c4a57" />
+        <meshBasicMaterial color={shade('#3c4a57')} />
       </mesh>
       {/* Wall stripe */}
       <mesh rotation={[0, Math.PI / 2, 0]} position={[-2.99, 3.35, -6]}>
         <planeGeometry args={[24, 0.35]} />
-        <meshLambertMaterial color="#2e6fb7" />
+        <meshBasicMaterial color={shade('#2e6fb7')} />
       </mesh>
       <mesh rotation={[0, -Math.PI / 2, 0]} position={[2.99, 3.35, -6]}>
         <planeGeometry args={[24, 0.35]} />
-        <meshLambertMaterial color="#2e6fb7" />
+        <meshBasicMaterial color={shade('#2e6fb7')} />
       </mesh>
 
       {/* Ceiling light panels */}
@@ -282,14 +293,12 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
         <group key={`light-${z}`} position={[0, 4.14, z]}>
           <mesh>
             <boxGeometry args={[2.4, 0.1, 1.05]} />
-            <meshLambertMaterial color="#39424d" />
+            <meshBasicMaterial color={shade('#39424d')} />
           </mesh>
           <mesh position={[0, -0.06, 0]}>
             <boxGeometry args={[2.2, 0.05, 0.88]} />
-            <meshLambertMaterial
-              color="#f5f7fa"
-              emissive="#ffffff"
-              emissiveIntensity={2.4 * lightLevel}
+            <meshBasicMaterial
+              color={panelColor}
             />
           </mesh>
         </group>
@@ -300,19 +309,17 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
         <group key={`door-${z}`} position={[0, 0, z]}>
           <mesh position={[-2.95, 1.32, 0]}>
             <boxGeometry args={[0.1, 2.64, 1.16]} />
-            <meshLambertMaterial color="#8a5a33" />
+            <meshBasicMaterial color={shade('#8a5a33')} />
           </mesh>
           <mesh position={[-2.88, 1.82, 0]}>
             <boxGeometry args={[0.05, 0.78, 0.46]} />
-            <meshLambertMaterial
-              color="#9fd4e8"
-              emissive="#6fb6d8"
-              emissiveIntensity={0.25 + 0.55 * lightLevel}
+            <meshBasicMaterial
+              color={windowColor}
             />
           </mesh>
           <mesh position={[-2.86, 1.28, 0.42]}>
             <boxGeometry args={[0.09, 0.07, 0.2]} />
-            <meshLambertMaterial color="#c9ced6" />
+            <meshBasicMaterial color={shade('#c9ced6')} />
           </mesh>
         </group>
       ))}
@@ -320,7 +327,7 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
       {/* Red poster on the left wall */}
       <mesh rotation={[0, Math.PI / 2, 0]} position={[-2.97, 2.05, -3.4]}>
         <planeGeometry args={[1.15, 1.58]} />
-        <meshLambertMaterial map={posterTexture} />
+        <meshBasicMaterial map={posterTexture} color={shade('#ffffff')} />
       </mesh>
 
       {/* Back double doors with glowing windows + exit sign */}
@@ -329,24 +336,20 @@ const Hallway: React.FC<{lightLevel: number}> = ({lightLevel}) => {
           <group key={`back-door-${x}`} position={[x, 0, 0]}>
             <mesh position={[0, 1.35, 0]}>
               <boxGeometry args={[1.16, 2.7, 0.1]} />
-              <meshLambertMaterial color="#4a5a68" />
+              <meshBasicMaterial color={shade('#4a5a68')} />
             </mesh>
             <mesh position={[0, 1.9, 0.07]}>
               <boxGeometry args={[0.5, 0.85, 0.04]} />
-              <meshLambertMaterial
-                color="#bfe6ff"
-                emissive="#8fc9ee"
-                emissiveIntensity={0.5}
+              <meshBasicMaterial
+                color={windowColor}
               />
             </mesh>
           </group>
         ))}
         <mesh position={[0, 3.05, 0.08]}>
           <boxGeometry args={[0.95, 0.34, 0.08]} />
-          <meshLambertMaterial
-            color="#7a0d0d"
-            emissive="#ff2222"
-            emissiveIntensity={1.4}
+          <meshBasicMaterial
+            color="#d81f1f"
           />
         </mesh>
       </group>
@@ -1033,39 +1036,12 @@ const Scene: React.FC<SceneProps> = ({
     <>
       <color attach="background" args={[bg]} />
       <fog attach="fog" args={[bg, 11, 27]} />
-      <ambientLight intensity={0.12 + 0.78 * lightLevel} />
+      <ambientLight intensity={0.2 + 1.0 * lightLevel} />
       <directionalLight
         position={[2.5, 5, 7]}
-        intensity={0.15 + 1.15 * lightLevel}
+        intensity={0.2 + 1.6 * lightLevel}
         color="#fff4e0"
       />
-      <pointLight
-        position={[0, 3.7, -2]}
-        color="#ffffff"
-        intensity={lightLevel * 26}
-        distance={16}
-        decay={2}
-      />
-      {/* Extra flashlight fill during any dark beat */}
-      {lightLevel < 0.5 && sam.action !== 'flashlight' ? (
-        <pointLight
-          position={[sam.position[0] + 0.5, 1.7, sam.position[2] + 0.6]}
-          color="#ffd9a0"
-          intensity={(1 - lightLevel) * 16}
-          distance={13}
-          decay={2}
-        />
-      ) : null}
-      {/* Subtle red glow around the monster in the dark */}
-      {monsterVisible ? (
-        <pointLight
-          position={[monster.position[0], 2.4, monster.position[2] + 0.6]}
-          color="#ff2a2a"
-          intensity={(1 - lightLevel) * 7}
-          distance={6}
-          decay={2}
-        />
-      ) : null}
 
       <CameraRig
         frame={frame}
@@ -1181,7 +1157,7 @@ export const RobloxStory: React.FC = () => {
         width={1080}
         height={1920}
         dpr={1}
-        gl={{antialias: true, stencil: false, powerPreference: 'high-performance'}}
+        gl={{antialias: false, stencil: false, powerPreference: 'high-performance'}}
         camera={{fov: 55, position: [0, 2.2, 9], near: 0.1, far: 60}}
       >
         <Scene
