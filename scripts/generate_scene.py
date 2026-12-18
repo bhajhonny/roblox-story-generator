@@ -62,7 +62,7 @@ PITCH = "+18Hz"
 TEMPO = 1.32
 # oggy_cartoon delivery is already faster per beat, so it needs less
 # tempo shift to land near the same ~100s total.
-TEMPO_OGGY = 1.22
+TEMPO_OGGY = 1.41
 
 NARRATION_STYLES = ("hindi_kids", "oggy_cartoon")
 
