@@ -44,6 +44,9 @@ TAIL_SECONDS = 0.35
 VOICE = "hi-IN-SwaraNeural"
 RATE = "+26%"
 PITCH = "+16Hz"
+# Hindi TTS is slow (~100 wpm even at +26%); tempo-shift real TTS audio
+# (pitch preserved) so 215 words land near 73s instead of 131s.
+TEMPO = 1.8
 # Used only to time the silent fallback so captions/animation stay in sync
 # without real TTS (~200 wpm).
 FALLBACK_WORDS_PER_SECOND = 3.0
@@ -334,6 +337,19 @@ async def _save_beat(text, path):
     await communicate.save(str(path))
 
 
+
+def apply_tempo(path, boundaries):
+    """Speed up a real-TTS beat file by TEMPO and scale word timings."""
+    tmp = path.with_suffix(".tempo.mp3")
+    run(["ffmpeg", "-y", "-i", path, "-filter:a", f"atempo={TEMPO}",
+         "-c:a", "libmp3lame", "-b:a", "128k", tmp])
+    tmp.replace(path)
+    if boundaries:
+        for b in boundaries:
+            b["start"] /= TEMPO
+            b["end"] /= TEMPO
+    return boundaries
+
 def synthesize_beat(text, path):
     """Synthesize one beat, never hard-failing.
 
@@ -348,7 +364,7 @@ def synthesize_beat(text, path):
         if not path.exists() or path.stat().st_size == 0:
             raise RuntimeError("edge-tts stream produced an empty file")
         print(f"TTS ok (stream, {len(boundaries)} word boundaries)")
-        return (boundaries or None), True
+        return (apply_tempo(path, boundaries) or None), True
     except Exception as exc:  # noqa: BLE001 - fallback must never hard-fail
         print(
             f"WARNING: edge-tts stream failed ({exc!r}); trying save().",
@@ -360,6 +376,7 @@ def synthesize_beat(text, path):
         if not path.exists() or path.stat().st_size == 0:
             raise RuntimeError("edge-tts save produced an empty file")
         print("TTS ok (save fallback, no word boundaries)")
+        apply_tempo(path, None)
         return None, True
     except Exception as exc:  # noqa: BLE001 - fallback must never hard-fail
         words = len(text.split())
