@@ -39,15 +39,14 @@ TMP = PUBLIC / ".tmp_tts"
 FPS = 24
 GAP_SECONDS = 0.12
 TAIL_SECONDS = 0.35
-# Young, expressive narrator to match the reference channel's energetic
-# delivery (~213 wpm). Ana at +38% with a pitch lift lands near that pace:
-# 211 words in roughly 60-70s instead of the old dull 98s.
-VOICE = "en-US-AnaNeural"
-RATE = "+38%"
-PITCH = "+18Hz"
+# Hindi narration for kids: Swara is an expressive Hindi voice; +24%
+# pace with a small pitch lift keeps it bouncy and easy to follow.
+VOICE = "hi-IN-SwaraNeural"
+RATE = "+24%"
+PITCH = "+14Hz"
 # Used only to time the silent fallback so captions/animation stay in sync
 # without real TTS (~200 wpm).
-FALLBACK_WORDS_PER_SECOND = 3.3
+FALLBACK_WORDS_PER_SECOND = 2.9
 MIN_BEAT_SECONDS = 1.8
 
 
@@ -94,25 +93,25 @@ def beat(
 
 STORIES = {
     "blink-teleport": {
-        "title": "In This Town, Every Time I Blink, I Teleport 👀",
+        "title": "इस शहर में, जब भी मैं पलक झपकाता हूँ, मैं टेलीपोर्ट हो जाता हूँ! 👀",
         "description": (
-            "I'm Huss, and every blink teleports me one step forward. "
-            "Can I learn to control it before I blink somewhere dangerous?"
+            "दोस्तों, हस जब भी पलक झपकाता है, पॉप! वह टेलीपोर्ट हो जाता है! "
+            "आओ देखें, आज हस के साथ क्या मज़ेदार हुआ!"
         ),
-        "hashtags": ["#inthistown", "#roblox", "#robloxstory", "#shorts"],
+        "hashtags": ["#hindi", "#roblox", "#hindikahani", "#kidsshorts", "#shorts"],
         "beats": [
             beat(
                 "hook",
-                "In this town, every time I blink, I teleport. "
-                "I'm Huss, and today was crazy.",
+                "दोस्तों, इस शहर में जब भी मैं पलक झपकाता हूँ, पॉप! "
+                "मैं टेलीपोर्ट हो जाता हूँ! मैं हूँ हस!",
                 "street", "wide", "idle", "normal",
                 counter=1, teleport_at=0.75,
                 huss_from=(0, 0), huss_to=(1.2, 0),
             ),
             beat(
                 "exception",
-                "Everyone else blinks normally. "
-                "But I pop one step forward every time.",
+                "सब पलक झपकाते हैं, कुछ नहीं होता। "
+                "लेकिन मैं? पॉप! एक कदम आगे!",
                 "street", "medium", "walk", "normal",
                 other_variant="girl", other_action="idle",
                 other_expression="normal", other_side=-1,
@@ -121,16 +120,16 @@ STORIES = {
             ),
             beat(
                 "wardrobe",
-                "This morning I woke up and blinked. "
-                "Suddenly I was inside my wardrobe!",
+                "सुबह पलक झपकी। "
+                "धड़ाम! मैं अलमारी के अंदर था!",
                 "bedroom", "close", "scared", "scared",
                 counter=3, teleport_at=0.55,
                 huss_from=(0, 0), huss_to=(-1.2, -0.5),
             ),
             beat(
                 "fridge",
-                "At breakfast I blinked again. "
-                "I popped into the fridge door, and Mom screamed!",
+                "नाश्ते में फिर पलक झपकी। "
+                "पॉप! फ्रिज के पास! मम्मी बोलीं, अरे!",
                 "kitchen", "medium", "shock", "scared",
                 other_variant="mom", other_action="shock",
                 other_expression="scared", other_side=1,
@@ -139,16 +138,16 @@ STORIES = {
             ),
             beat(
                 "no_blink",
-                "I tried not blinking all the way to school. "
-                "My eyes watered, everyone stared.",
+                "स्कूल जाते समय मैंने पलक नहीं झपकी। "
+                "आँखों में पानी आया!",
                 "street", "push", "walk", "determined",
                 crowd=True, counter=None, teleport_at=None,
                 huss_from=(0, 0.2),
             ),
             beat(
                 "teachers_desk",
-                "In class I blinked at my desk. "
-                "I popped onto the teacher's desk, everyone laughed!",
+                "क्लास में पलक झपकी। पॉप! टीचर की मेज़ पर! "
+                "सब हँस पड़े!",
                 "classroom", "wide", "shock", "dizzy",
                 other_variant="teacher", other_action="shock",
                 other_expression="scared", other_side=1,
@@ -157,16 +156,16 @@ STORIES = {
             ),
             beat(
                 "loophole",
-                "Then I figured it out. "
-                "I teleport wherever I'm looking when I blink.",
+                "फिर राज़ समझ आया! जिधर देखता हूँ, "
+                "पलक झपकते ही मैं वहीं पहुँच जाता हूँ!",
                 "park", "medium", "think", "determined",
                 counter=None, teleport_at=None,
                 huss_from=(0, 0),
             ),
             beat(
                 "basketball",
-                "At basketball, I blinked past every defender and scored. "
-                "That was teleport number nine!",
+                "बास्केटबॉल में पलक झपकी, बॉल अंदर! वाह! "
+                "टेलीपोर्ट नंबर नौ!",
                 "basketball", "wide", "dunk", "happy",
                 crowd=True, counter=9, teleport_at=0.45,
                 huss_from=(-1.4, 0.3), huss_to=(1.1, -0.4),
@@ -174,8 +173,8 @@ STORIES = {
             ),
             beat(
                 "cinema_montage",
-                "After school, I blinked past the cinema queue, inside, "
-                "and past the bully. Sixteen!",
+                "सिनेमा की लाइन में पॉप, पॉप, पॉप! "
+                "मैं सबसे आगे! सोलह!",
                 "cinema", "wide", "run", "happy",
                 other_variant="bully", other_action="shock",
                 other_expression="normal", other_side=1,
@@ -184,8 +183,8 @@ STORIES = {
             ),
             beat(
                 "bully_passenger",
-                "The bully grabbed my arm. I blinked, he teleported with me! "
-                "Touching means passenger.",
+                "बड़े लड़के ने हाथ पकड़ा। पलक झपकी, "
+                "वह भी साथ आ गया!",
                 "street", "medium", "scared", "scared",
                 other_variant="bully", other_action="hold",
                 other_expression="scared", other_side=1,
@@ -194,16 +193,16 @@ STORIES = {
             ),
             beat(
                 "sneeze_chain",
-                "Then I got a sneezing fit in the park. "
-                "Blink, blink, blink! Rooftop, street!",
+                "पार्क में मुझे छींक आई। आछी! पॉप! आछी! पॉप! "
+                "मैं इधर, मैं उधर!",
                 "park", "wide", "scared", "dizzy",
                 counter=31, teleport_at=0.3,
                 huss_from=(-1.2, 0), huss_to=(1.2, -0.6),
             ),
             beat(
                 "rooftop_edge",
-                "I landed near the rooftop edge. "
-                "My friend Ben grabbed my hand, just in time.",
+                "मैं छत पर पहुँचा। दोस्त बेन ने हाथ पकड़ लिया। "
+                "दोस्त हमेशा मदद करते हैं!",
                 "rooftop", "close", "scared", "scared",
                 other_variant="ben", other_action="hold",
                 other_expression="determined", other_side=1,
@@ -212,8 +211,8 @@ STORIES = {
             ),
             beat(
                 "ben_plan",
-                "Ben said, close your eyes. "
-                "Think of home, and blink one more time.",
+                "बेन बोला, आँखें बंद करो। घर सोचो, "
+                "एक बार पलक झपकाओ।",
                 "rooftop", "medium", "idle", "sleeping",
                 other_variant="ben", other_action="point",
                 other_expression="determined", other_side=1,
@@ -222,8 +221,7 @@ STORIES = {
             ),
             beat(
                 "home_kitchen",
-                "I thought of home and blinked. "
-                "We popped into my kitchen, because Ben held on!",
+                "घर सोचा, पलक झपकी। पॉप! हम रसोई में थे!",
                 "kitchen", "wide", "shock", "happy",
                 other_variant="ben", other_action="hold",
                 other_expression="dizzy", other_side=1,
@@ -232,8 +230,8 @@ STORIES = {
             ),
             beat(
                 "ending_loop",
-                "Mom asked, how was school? I blinked. "
-                "In this town, every time I blink... I teleport.",
+                "मम्मी बोलीं, स्कूल कैसा था? मैंने पलक झपकी। "
+                "इस शहर में, जब भी मैं पलक झपकाता हूँ... पॉप!",
                 "kitchen", "medium", "idle", "happy",
                 other_variant="mom", other_action="idle",
                 other_expression="normal", other_side=-1,

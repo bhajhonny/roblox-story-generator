@@ -669,7 +669,7 @@ function createSignTexture(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const setFont = () => {
-    ctx.font = `900 ${fontSize}px 'Arial Black', Arial, sans-serif`;
+    ctx.font = `900 ${fontSize}px 'Noto Sans Devanagari', 'Arial Black', sans-serif`;
   };
   setFont();
   const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
@@ -747,18 +747,18 @@ function createBlackboardTexture(): THREE.CanvasTexture {
   ctx.textAlign = 'center';
   ctx.font = "700 104px 'Comic Sans MS', 'Segoe Print', cursive";
   ctx.fillText('2 + 2 = ?', 512, 150);
-  ctx.font = "900 92px 'Arial Black', Arial, sans-serif";
+  ctx.font = "900 92px 'Noto Sans Devanagari', 'Arial Black', sans-serif";
   ctx.fillStyle = '#ffd91a';
-  ctx.fillText('NO BLINKING!', 512, 300);
+  ctx.fillText('पलक झपकाओ!', 512, 300);
   ctx.strokeStyle = '#f4f7f2';
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.moveTo(240, 345);
   ctx.lineTo(784, 345);
   ctx.stroke();
-  ctx.font = "700 52px 'Comic Sans MS', cursive";
+  ctx.font = "700 52px 'Noto Sans Devanagari', 'Comic Sans MS', cursive";
   ctx.fillStyle = '#bfe0ff';
-  ctx.fillText('Huss was here', 512, 410);
+  ctx.fillText('हस यहाँ था', 512, 410);
   return toTexture(canvas);
 }
 
@@ -2924,11 +2924,11 @@ const Rooftop: React.FC<{frame: number}> = ({frame}) => {
 
 const Cinema: React.FC<{frame: number}> = ({frame}) => {
   const sign = useMemo(
-    () => cachedTexture('sign-cinema', () => createSignTexture('CINEMA', '#fff3c4', '#c81e1e', 1024, 256)),
+    () => cachedTexture('sign-cinema', () => createSignTexture('सिनेमा', '#fff3c4', '#c81e1e', 1024, 256)),
     [],
   );
   const posterA = useMemo(
-    () => cachedTexture('sign-poster-blinks', () => createSignTexture('HUSS\nBLINKS!', '#1b5bd7', '#ffd91a', 384, 512)),
+    () => cachedTexture('sign-poster-blinks', () => createSignTexture('हस\nपलक!', '#1b5bd7', '#ffd91a', 384, 512)),
     [],
   );
   const posterB = useMemo(
@@ -3668,7 +3668,9 @@ export const RobloxStory: React.FC = () => {
       });
 
   const word = currentWord(sceneData.words, time);
-  const wordText = word ? word.text.replace(/[.,!?…]+$/, '').toUpperCase() : '';
+  // Hindi captions: strip trailing punctuation only (incl. danda ।);
+  // never transform the word itself so Devanagari marks stay intact.
+  const wordText = word ? word.text.replace(/[.,!?…।]+$/, '') : '';
   const wordScale = word
     ? interpolate(time - word.start, [0, 0.12], [1.28, 1], {
         extrapolateLeft: 'clamp',
@@ -3731,7 +3733,7 @@ export const RobloxStory: React.FC = () => {
               backgroundColor: 'rgba(0,0,0,0.55)',
               borderRadius: 999,
               padding: '13px 34px',
-              fontFamily: "'Arial Black', Arial, sans-serif",
+              fontFamily: "'Noto Sans Devanagari', 'Arial Black', sans-serif",
               fontWeight: 900,
               fontSize: 45,
               letterSpacing: 2,
@@ -3739,7 +3741,7 @@ export const RobloxStory: React.FC = () => {
               transform: `scale(${counterScale})`,
             }}
           >
-            {`TELEPORTS: ${beat.counter}`}
+            {`टेलीपोर्ट: ${beat.counter}`}
           </div>
         </div>
       ) : null}
@@ -3753,9 +3755,9 @@ export const RobloxStory: React.FC = () => {
             left: 0,
             right: 0,
             textAlign: 'center',
-            fontFamily: "'Arial Black', Arial, sans-serif",
+            fontFamily: "'Noto Sans Devanagari', 'Arial Black', sans-serif",
             fontWeight: 900,
-            fontSize: 100,
+            fontSize: 96,
             lineHeight: 1.1,
             color: '#FFD91A',
             WebkitTextStroke: '5px #000',
