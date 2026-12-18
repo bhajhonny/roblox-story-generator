@@ -13,6 +13,7 @@ import {extend, useThree} from '@react-three/fiber';
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import sceneJson from '../public/scene.json';
+import {OggyCartoon} from './OggyCartoon';
 
 extend({RoundedBoxGeometry});
 
@@ -89,6 +90,7 @@ interface SceneData {
   description?: string;
   hashtags?: string[];
   topic?: string;
+  videoStyle?: string;
   beats: Beat[];
   words: Word[];
 }
@@ -137,6 +139,7 @@ const sceneData: SceneData = {
   description: rawScene.description,
   hashtags: rawScene.hashtags,
   topic: rawScene.topic,
+  videoStyle: rawScene.videoStyle === 'oggy_cartoon' ? 'oggy_cartoon' : 'roblox',
   beats:
     rawScene.beats && rawScene.beats.length > 0
       ? rawScene.beats.map(normalizeBeat)
@@ -4492,6 +4495,15 @@ export const RobloxStory: React.FC = () => {
 
   return (
     <AbsoluteFill style={{backgroundColor: LOCATION_BG[beat.location]}}>
+      {sceneData.videoStyle === 'oggy_cartoon' ? (
+        <OggyCartoon
+          frame={frame}
+          fps={fps}
+          beat={beat}
+          progress={progress}
+          secondsIntoBeat={secondsIntoBeat}
+        />
+      ) : (
       <ThreeCanvas
         width={1080}
         height={1920}
@@ -4508,6 +4520,7 @@ export const RobloxStory: React.FC = () => {
           secondsIntoBeat={secondsIntoBeat}
         />
       </ThreeCanvas>
+      )}
 
       <Audio src={staticFile('voiceover.mp3')} />
 

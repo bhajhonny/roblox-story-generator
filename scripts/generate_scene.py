@@ -28,6 +28,16 @@ Narration style (NARRATION_STYLE environment variable):
                   paid APIs or API keys, pure CPU.
 Unknown values fall back to hindi_kids with a warning.
 
+Video style (VIDEO_STYLE environment variable):
+    roblox        (default) Huss blink-teleport story, unchanged.
+    oggy_cartoon  Hindi slapstick story: blue cat hero ओगी vs three
+                  mischievous cockroaches (fridge-cheese chase, banana
+                  slip, honk/laugh/grunt moments), same 15-beat
+                  structure/locations so the renderer works unchanged.
+                  Defaults NARRATION_STYLE to oggy_cartoon unless it is
+                  explicitly set.
+Unknown values fall back to roblox with a warning.
+
 Outputs:
     public/voiceover.mp3
     public/sfx.mp3
@@ -64,11 +74,31 @@ TEMPO = 1.32
 # tempo shift to land near the same ~100s total.
 TEMPO_OGGY = 1.41
 
+VIDEO_STYLES = ("roblox", "oggy_cartoon")
+
+
+def _resolve_video_style():
+    value = os.environ.get("VIDEO_STYLE", "roblox").strip().lower()
+    if value in VIDEO_STYLES:
+        return value
+    print(
+        f"WARNING: unknown VIDEO_STYLE={value!r}; "
+        "falling back to 'roblox'.",
+        file=sys.stderr,
+    )
+    return "roblox"
+
+
+VIDEO_STYLE = _resolve_video_style()
+
 NARRATION_STYLES = ("hindi_kids", "oggy_cartoon")
 
 
 def _resolve_narration_style():
-    value = os.environ.get("NARRATION_STYLE", "hindi_kids").strip().lower()
+    # oggy_cartoon video defaults to oggy_cartoon narration unless the
+    # narration style was explicitly set in the environment.
+    default = "oggy_cartoon" if VIDEO_STYLE == "oggy_cartoon" else "hindi_kids"
+    value = os.environ.get("NARRATION_STYLE", default).strip().lower()
     if value in NARRATION_STYLES:
         return value
     print(
@@ -311,6 +341,51 @@ STORIES = {
 }
 
 DEFAULT_TOPIC = "blink-teleport"
+
+# --- Oggy cartoon story ---------------------------------------------------
+# Hindi kids slapstick: blue cat hero ओगी vs three mischievous
+# cockroaches. Same 15 beat ids/params/locations as blink-teleport
+# (teleport beats become pop/chase jumps) so the renderer, cartoon SFX
+# placement and oggy delivery map all work unchanged; only texts differ.
+OGGY_BEAT_TEXTS = [
+    "दोस्तों, देखो! मैं नीली बिल्ली ओगी! मेरे पीछे तीन शरारती कॉकरोच! पकड़ो पकड़ो... पॉप! म्याऊ!",
+    "कॉकरोच बोले, चीज़ हमारी! एक, दो, तीन! ओगी दौड़ा... धड़ाम! हा हा! कॉकरोच हँस पड़े!",
+    "सुबह ओगी जागा... अलमारी से आवाज़! कॉकरोच मोज़े पहनकर नाच रहे! ऊँह! म्याऊ! क्या होगा आगे?",
+    "फ्रिज खुला... चीज़ गायब! कॉकरोच चीज़ पर सवारी! पकड़ो पकड़ो... पॉप! ओगी फिसला, धड़ाम!",
+    "ओगी चुपके चला। एक... दो... तीन... केले का छिलका! फिसल गया ओगी! ऊँह ऊँह!",
+    "क्लास में कॉकरोच टीचर की मेज़ पर! घंटी बजाई, टिन टिन! सब हँसे, हा हा!",
+    "फिर ओगी को तरकीब सूझी! चीज़ की खुशबू! कॉकरोच गिनो साथ, एक, दो, तीन!",
+    "बास्केटबॉल कोर्ट में चीज़ उछली... पकड़ो पकड़ो... पॉप! बॉल अंदर! कॉकरोच नाचे, हा हा! नंबर नौ!",
+    "सिनेमा लाइन में गिनो साथ... पॉप, पॉप, पॉप! कॉकरोच सबसे आगे! टिकट भी नहीं! सोलह!",
+    "बड़े कुत्ते ने रास्ता रोका। बताओ क्या होगा? कॉकरोच ने हॉर्न बजाया... पॉप! सब भागे!",
+    "पार्क में छींक आई। आछी! पॉप! आछी! पॉप! कॉकरोच इधर, ओगी उधर, जैसे गेंद!",
+    "ओगी छत पर पहुँचा। कॉकरोच किनारे पर! ओगी बोला, रुको दोस्तों! दोस्ती में मज़ा है!",
+    "ओगी बोला, आँखें बंद करो। चीज़ सोचो... एक... दो... तीन... पकड़ो पकड़ो!",
+    "चीज़ सोची, कूद लगाया... पॉप! सब रसोई में! चीज़ बाँटकर खाई! म्याऊ! वाह!",
+    "कॉकरोच बोले, कल फिर खेलेंगे? ओगी हँसा, हा हा! पकड़ो पकड़ो... फिर मिलेंगे दोस्तों... पॉप!",
+]
+
+
+def _oggy_story():
+    base_beats = STORIES[DEFAULT_TOPIC]["beats"]
+    assert len(OGGY_BEAT_TEXTS) == len(base_beats)
+    return {
+        "title": "🐱 नीली बिल्ली ओगी और तीन शरारती कॉकरोच! 🪳 चीज़ की दौड़!",
+        "description": (
+            "दोस्तों, नीली बिल्ली ओगी के पीछे तीन शरारती कॉकरोच! "
+            "फ्रिज की चीज़, केले का छिलका और ढेर सारी हँसी! "
+            "पकड़ो पकड़ो... पॉप! आओ देखें, आज क्या मज़ेदार हुआ!"
+        ),
+        "hashtags": ["#oggy", "#hindi", "#cartoon", "#kidsshorts", "#shorts"],
+        "beats": [
+            {**base, "text": text}
+            for base, text in zip(base_beats, OGGY_BEAT_TEXTS)
+        ],
+    }
+
+
+OGGY_STORY = _oggy_story()
+
 
 # Beats that also get a whoosh: the sneeze-chain reversal and the
 # think-of-home twist.
@@ -1088,7 +1163,10 @@ def mix_narration_wav(total):
 
 def main():
     topic = os.environ.get("TOPIC", "")
-    story = STORIES.get(topic, STORIES[DEFAULT_TOPIC])
+    if VIDEO_STYLE == "oggy_cartoon":
+        story = OGGY_STORY
+    else:
+        story = STORIES.get(topic, STORIES[DEFAULT_TOPIC])
 
     PUBLIC.mkdir(parents=True, exist_ok=True)
     if TMP.exists():
@@ -1111,6 +1189,7 @@ def main():
         "hashtags": story["hashtags"],
         "topic": topic,
         "narrationStyle": NARRATION_STYLE,
+        "videoStyle": VIDEO_STYLE,
         "beats": beats,
         "words": words,
     }
@@ -1139,6 +1218,7 @@ def main():
     print(f"  wrote {PUBLIC / 'sfx.mp3'}")
     print(f"  wrote {PUBLIC / 'narration_mix.wav'}")
     print(f"  narration style: {NARRATION_STYLE}")
+    print(f"  video style: {VIDEO_STYLE}")
     print(f"  wrote {scene_path}")
     print(f"  wrote {metadata_path}")
 

@@ -57,6 +57,28 @@ ffmpeg -i out/raw_video.mp4 -i public/sfx.mp3 \
   out/final_roblox_short.mp4
 ```
 
+## Video styles
+
+Pick the story with the `VIDEO_STYLE` environment variable:
+
+```bash
+# Default: Huss blink-teleport Roblox story
+python scripts/generate_scene.py
+
+# Oggy cartoon: Hindi slapstick story — blue cat hero ओगी vs three
+# mischievous cockroaches (fridge-cheese chase, banana slip, honks and
+# laughs), same 15-beat structure/locations. Narration defaults to the
+# oggy_cartoon style below unless NARRATION_STYLE is explicitly set.
+VIDEO_STYLE=oggy_cartoon python scripts/generate_scene.py
+
+# Both styles together, explicitly:
+VIDEO_STYLE=oggy_cartoon NARRATION_STYLE=oggy_cartoon \
+  python scripts/generate_scene.py
+```
+
+Unknown `VIDEO_STYLE` values fall back to `roblox` with a warning. The
+chosen style is recorded as `videoStyle` in `public/scene.json`.
+
 ## Narration styles
 
 Narration is Hindi (Devanagari script and captions, `hi-IN-SwaraNeural`
