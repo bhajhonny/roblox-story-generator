@@ -4,6 +4,7 @@ Stories are respectful, family-friendly retellings of well-known episodes.
 The visual engine uses stylized characters and cinematic environments.
 """
 import datetime
+import secrets
 
 STORIES = {
     "shiva-kailash": {
@@ -199,13 +200,90 @@ STORIES = {
     },
 }
 
+# Alternate Hanuman episodes make every default generation a fresh story.
+_base_hanuman = STORIES["hanuman-sanjeevani"]
+STORIES["hanuman-ramdoot"] = {
+    **_base_hanuman,
+    "title_hi": "हनुमान जी बने प्रभु राम के दूत",
+    "title_en": "Hanuman Carries Rama's Message",
+    "description_hi": "हनुमान जी की बुद्धिमानी, विनम्रता और प्रभु राम के प्रति अटूट भक्ति की कथा।",
+    "description_en": "A respectful retelling of Hanuman's wisdom, humility, and devotion.",
+    "places": ["forest","mountain","forest","river","forest","cave","forest","mountain","sky","forest","camp","sunrise"],
+    "props": ["gada","bow","lotus","clouds","herbs","aura","lotus","mountain","clouds","bow","gada","sun"],
+    "hi": [
+        "प्रभु राम ने हनुमान जी को माता सीता का पता लगाने का दायित्व सौंपा।",
+        "हनुमान जी ने विनम्रता से प्रणाम किया और वानर दल के साथ यात्रा शुरू की।",
+        "घने वन में पेड़ों पर बंदर कूदते और पत्तों के बीच पक्षी गाते थे।",
+        "दल एक विशाल नदी के किनारे पहुँचा और आगे का मार्ग खोजने लगा।",
+        "हनुमान जी ने सबको धैर्य रखने और एक-दूसरे की सहायता करने को कहा।",
+        "एक पर्वतीय गुफा के पास उन्हें दूर से आती आशा की सूचना मिली।",
+        "हनुमान जी ने अपनी शक्ति को याद किया और समुद्र पार करने का निश्चय किया।",
+        "उन्होंने पर्वत से ऊँची छलाँग लगाई और आकाश में उड़ चले।",
+        "बादलों और पक्षियों के बीच उनका मन प्रभु राम के संदेश पर केंद्रित रहा।",
+        "उन्होंने माता सीता को प्रभु राम की अंगूठी और उनका संदेश पहुँचाया।",
+        "माता सीता को आशा मिली और हनुमान जी लौटकर प्रभु राम के पास आए।",
+        "सबने सीखा कि सच्ची शक्ति सेवा, साहस और विनम्रता में होती है।"
+    ],
+    "en": [
+        "Lord Rama entrusted Hanuman with the mission of finding Mother Sita.",
+        "Hanuman bowed humbly and began the journey with the vanara team.",
+        "Monkeys leapt through the forest trees while birds sang among the leaves.",
+        "The team reached a great river and searched for the way ahead.",
+        "Hanuman reminded everyone to stay patient and help one another.",
+        "Near a mountain cave, they heard a hopeful clue from far away.",
+        "Hanuman remembered his strength and prepared to cross the ocean.",
+        "He leapt from the mountain and soared into the open sky.",
+        "Between clouds and birds, his thoughts stayed with Rama's message.",
+        "He delivered Rama's ring and reassuring message to Mother Sita.",
+        "Sita found new hope, and Hanuman returned to Lord Rama.",
+        "Everyone learned that true strength combines service, courage, and humility."
+    ]
+}
+STORIES["hanuman-lanka-message"] = {
+    **_base_hanuman,
+    "title_hi": "हनुमान जी का साहस और राम नाम",
+    "title_en": "Hanuman's Courage and the Name of Rama",
+    "description_hi": "राम नाम के सहारे कठिन यात्रा पूरी करने की प्रेरक कथा।",
+    "description_en": "An uplifting story of courage guided by devotion to Rama.",
+    "places": ["forest","mountain","sky","forest","cave","forest","mountain","sky","camp","forest","camp","sunrise"],
+    "props": ["gada","clouds","sun","herbs","aura","bow","mountain","clouds","lotus","gada","bow","sun"],
+    "hi": [
+        "वन में प्रभु राम का नाम लेते हुए हनुमान जी ने कठिन यात्रा शुरू की।",
+        "ऊँचे पर्वत और गहरी घाटियाँ उनके रास्ते में आईं, पर वे नहीं रुके।",
+        "उन्होंने विशाल छलाँग लगाई और बादलों के ऊपर से उड़ने लगे।",
+        "जंगल के बंदर और पक्षी उन्हें देखकर उत्साह से पुकारने लगे।",
+        "एक शांत गुफा में उन्होंने रुककर अगले कदम की योजना बनाई।",
+        "हनुमान जी ने सबको याद दिलाया कि बुद्धि और धैर्य भी शक्ति हैं।",
+        "उन्होंने पर्वत की चोटी से दूर तक फैले मार्ग को देखा।",
+        "राम नाम का स्मरण कर वे फिर आकाश में आगे बढ़े।",
+        "शिविर में लौटकर उन्होंने प्रभु राम को अपना समाचार सुनाया।",
+        "सभी साथियों ने मिलकर आगे की सेवा का संकल्प लिया।",
+        "प्रभु राम ने हनुमान जी की निष्ठा और विनम्रता की सराहना की।",
+        "कथा सिखाती है कि भक्ति से साहस और सेवा को दिशा मिलती है।"
+    ],
+    "en": [
+        "Remembering Lord Rama, Hanuman began a challenging journey through the forest.",
+        "High mountains and deep valleys appeared along the path, but he continued.",
+        "He made a mighty leap and flew high above the clouds.",
+        "Forest monkeys and birds called out with excitement as he passed.",
+        "Inside a quiet cave, he paused to plan the next step.",
+        "Hanuman reminded his companions that wisdom and patience are strengths too.",
+        "From a mountain peak, he looked across the long road ahead.",
+        "Remembering Rama, he rose into the sky and continued onward.",
+        "Back at the camp, he shared his news with Lord Rama.",
+        "The companions promised to continue serving together.",
+        "Rama praised Hanuman's loyalty, courage, and humility.",
+        "The story reminds us that devotion can guide courage toward service."
+    ]
+}
+
 def build_story(make_beat, topic="", english=False, deity_filter=None):
     keys = [key for key, item in STORIES.items() if deity_filter is None or item["deity"] == deity_filter]
     if not keys:
         raise ValueError(f"No mythology stories found for deity: {deity_filter}")
     requested = (topic or "").strip().lower()
     day = datetime.date.today().timetuple().tm_yday
-    selected = requested if requested in keys else keys[day % len(keys)]
+    selected = requested if requested in keys else secrets.choice(keys)
     data = STORIES[selected]
     texts = data["en" if english else "hi"]
     places = data["places"]
@@ -250,6 +328,6 @@ def build_story(make_beat, topic="", english=False, deity_filter=None):
                      "#HindiStories" if not english else "#EnglishStories"],
         "beats": beats,
         "selection": {"requestedTopic": requested, "selectedTopic": selected,
-                      "mode": "explicit" if requested in STORIES else "daily-rotation",
-                      "dayOfYear": day if not requested else None},
+                      "mode": "explicit" if requested in keys else "random-per-run",
+                      "dayOfYear": None},
     }
