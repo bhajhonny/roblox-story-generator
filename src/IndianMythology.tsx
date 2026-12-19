@@ -95,6 +95,10 @@ const Deity: React.FC<{kind: string; frame: number; mood: string; action: string
     <mesh position={[0,1.92,0]}><sphereGeometry args={[0.48,16,12]}/><meshStandardMaterial color={skin}/></mesh>
     <mesh position={[0,2.42,0]}><coneGeometry args={[0.28,0.68,7]}/><meshStandardMaterial color="#e6b84f" metalness={0.35}/></mesh>
     <mesh position={[0,2.12,0.39]}><boxGeometry args={[0.38,0.07,0.035]}/><meshBasicMaterial color="#b43e36"/></mesh>
+    <mesh position={[0,1.84,0.43]}><sphereGeometry args={[0.055,10,8]}/><meshStandardMaterial color="#b77d61"/></mesh>
+    <mesh position={[0,1.76,0.41]}><torusGeometry args={[0.075,0.018,6,14,Math.PI]}/><meshBasicMaterial color="#5a2525"/></mesh>
+    {[-0.16,0.16].map((x,i)=><mesh key={"brow"+i} position={[x,2.08,0.42]} rotation={[0,0,i===0?0.12:-0.12]}><boxGeometry args={[0.15,0.035,0.035]}/><meshStandardMaterial color={kind==="shiva"?"#25252b":"#57372b"}/></mesh>)}
+    {Array.from({length:5},(_,i)=><mesh key={"bead"+i} position={[-0.28+i*0.14,1.55-Math.sin(i/4*Math.PI)*0.16,0.39]}><sphereGeometry args={[0.045,8,6]}/><meshStandardMaterial color={i%2?"#f2cf70":"#a84e38"} metalness={0.35}/></mesh>)}
     {[-0.16,0.16].map((x)=><mesh key={x} position={[x,1.99,0.42]}><sphereGeometry args={[0.045,8,8]}/><meshBasicMaterial color="#211c1a"/></mesh>)}
     <mesh position={[-0.53,1.05,0]} rotation={[0,0,gesture]}><capsuleGeometry args={[0.12,0.62,4,8]}/><meshStandardMaterial color={skin}/></mesh>
     <mesh position={[0.53,1.05,0]} rotation={[0,0,-gesture]}><capsuleGeometry args={[0.12,0.62,4,8]}/><meshStandardMaterial color={skin}/></mesh>
@@ -105,7 +109,10 @@ const Deity: React.FC<{kind: string; frame: number; mood: string; action: string
     <mesh position={[0,0.12,0]} scale={[0.55,0.18,0.38]}><sphereGeometry args={[1,16,10]}/><meshStandardMaterial color={kind==='hanuman'?'#b94335':'#bd3f4a'}/></mesh>
     <mesh position={[0,2.9,-0.04]}><torusGeometry args={[0.82,0.045,8,28]}/><meshBasicMaterial color="#ffd76a" transparent opacity={0.75}/></mesh>
     {kind === 'shiva' ? <>
-      <mesh position={[0,2.55,-0.02]}><sphereGeometry args={[0.28,10,8]}/><meshStandardMaterial color="#24252b"/></mesh>
+      <mesh position={[0,2.55,-0.02]} scale={[1.25,1.35,1]}><sphereGeometry args={[0.28,16,12]}/><meshStandardMaterial color="#24252b" roughness={0.9}/></mesh>
+      <mesh position={[0,2.88,-0.08]}><torusGeometry args={[0.24,0.06,8,20]}/><meshStandardMaterial color="#24252b"/></mesh>
+      <mesh position={[-0.34,2.48,-0.03]} rotation={[0,0,0.35]}><capsuleGeometry args={[0.07,0.42,4,8]}/><meshStandardMaterial color="#24252b"/></mesh>
+      <mesh position={[0,2.35,0.45]}><sphereGeometry args={[0.055,10,8]}/><meshBasicMaterial color="#d53c37"/></mesh>
       <mesh position={[0,2.15,0.43]}><boxGeometry args={[0.3,0.045,0.035]}/><meshBasicMaterial color="#f4eee0"/></mesh>
       <mesh position={[0,2.23,0.43]}><boxGeometry args={[0.3,0.045,0.035]}/><meshBasicMaterial color="#f4eee0"/></mesh>
       <mesh position={[0,2.31,0.43]}><boxGeometry args={[0.3,0.045,0.035]}/><meshBasicMaterial color="#f4eee0"/></mesh>
