@@ -42,22 +42,22 @@ The workflow also runs automatically every day at 12:00 UTC.
 The **Indian Mythology** video style is a separate, original hybrid composition: stylized 3D deity characters, cinematic Himalayan/temple environments, animated camera moves, devotional props, atmospheric lighting, word-synced captions, original narration and synthesized sound design. It does not reuse film/TV footage or third-party character assets.
 
 Run it from **Actions → Render Roblox Video → Run workflow**:
-Choose one separate generation mode:
-- `roblox`: English-only In This Town stories (~100 seconds).
-- `hanuman_hindi`: Hindi-only Hanuman / Sanjeevani story.
-- `shiva_hindi`: Hindi-only Shiva stories, rotating among three original storylines:
+Choose one separate generation mode from the workflow dropdown:
+- `in_this_town`: English-only Roblox "In This Town" stories (~100 seconds).
+- `hanuman`: Hindi-only Hanuman stories; each default run randomly selects from the Sanjeevani mission, Rama's messenger, and a courage/devotion episode.
+- `shiva`: Hindi-only Shiva stories; each default run randomly selects from three original storylines:
   1. Mahadev and the calm message of Mount Kailash.
   2. Shiva and the sacred descent of the Ganga.
   3. Neelkanth and the selfless protection of creation.
 
 Shiva videos include the Hindi mantra refrain **"ॐ नमः शिवाय, हर हर महादेव"**, an original locally synthesized devotional instrumental bed (drone, pulse and bell-like tones), and original Hindi narration. The generated track is not a recording or imitation of a commercial devotional song. Hanuman and Shiva remain separate modes; the Roblox topic field applies only to Roblox stories.
 
-The two mythology modes create Hindi narration and render the `IndianMythology` Remotion composition at 1080×1920 / 24fps. Hanuman's story follows the Sanjeevani mission; Shiva's story focuses on compassion and balance on Kailash. Retellings are respectful, family-friendly interpretations; they are not presented as verbatim scripture.
+Every default generation chooses a story at random, so running the workflow again can produce a different script even on the same day. Set the optional `topic` input to pin a specific story. The two mythology modes create Hindi narration and render the `IndianMythology` Remotion composition at 1080×1920 / 24fps. Hanuman scenes feature a dense forest, monkeys, hanging vines, drifting leaves, birds, grass and stones inscribed with राम. Shiva scenes feature snowy ice mountains, skull ornaments, drifting incense smoke, birds, grass and stones inscribed with ॐ. Retellings are respectful, family-friendly interpretations; they are not presented as verbatim scripture.
 
 Local generation:
 ```bash
 VIDEO_STYLE=hanuman_hindi python scripts/generate_mythology.py
-VIDEO_STYLE=shiva_hindi python scripts/generate_mythology.py  # rotates across 3 Shiva stories
+VIDEO_STYLE=shiva_hindi python scripts/generate_mythology.py  # random Shiva story each run
 npx remotion render src/index.ts IndianMythology out/mythology.mp4 \
   --gl=swangle --concurrency=3
 ```
