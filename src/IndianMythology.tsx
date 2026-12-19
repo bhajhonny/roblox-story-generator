@@ -50,6 +50,67 @@ const River: React.FC<{frame: number}> = ({frame}) => (
   </group>
 );
 
+
+const InscribedStone: React.FC<{word: string; x: number; z: number; tint: string}> = ({word,x,z,tint}) => {
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0,0,512,256);
+      ctx.font = 'bold 150px "Noto Sans Devanagari", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 10; ctx.strokeStyle = '#34271f'; ctx.strokeText(word,256,132);
+      ctx.fillStyle = tint; ctx.fillText(word,256,132);
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  },[word,tint]);
+  return <group position={[x,0.12,z]} rotation={[0,0.08*Math.sin(x),0]}>
+    <mesh scale={[0.62,0.34,0.46]}><dodecahedronGeometry args={[0.72,0]}/><meshStandardMaterial color="#8b9290" roughness={1}/></mesh>
+    <mesh position={[0,0.13,0.43]}><planeGeometry args={[0.66,0.31]}/><meshBasicMaterial map={texture} transparent depthWrite={false}/></mesh>
+  </group>;
+};
+
+const ForestMonkeys: React.FC<{frame:number}> = ({frame}) => <group>
+  {[-4.6,-1.7,2.2,4.8].map((x,i)=><group key={i} position={[x,1.7+(i%2)*0.8,-3.3]} rotation={[0,0,Math.sin(frame*0.035+i)*0.08]}>
+    <mesh><sphereGeometry args={[0.34,12,10]}/><meshStandardMaterial color={i%2?'#9a6444':'#b77a50'}/></mesh>
+    <mesh position={[0,0.42,0.04]}><sphereGeometry args={[0.25,12,10]}/><meshStandardMaterial color="#b77a50"/></mesh>
+    {[-0.17,0.17].map((dx,j)=><mesh key={j} position={[dx,0.47,0.18]}><sphereGeometry args={[0.09,8,6]}/><meshStandardMaterial color="#d69a70"/></mesh>)}
+    <mesh position={[0,0.37,0.25]}><sphereGeometry args={[0.12,10,8]}/><meshStandardMaterial color="#e5b28a"/></mesh>
+    <mesh position={[0.25,-0.25,0]} rotation={[0,0,Math.sin(frame*0.06+i)*0.3]}><torusGeometry args={[0.42,0.045,6,18,Math.PI*1.45]}/><meshStandardMaterial color="#9a6444"/></mesh>
+    <mesh position={[-0.13,-0.35,0]}><capsuleGeometry args={[0.07,0.34,4,6]}/><meshStandardMaterial color="#9a6444"/></mesh>
+    <mesh position={[0.13,-0.35,0]}><capsuleGeometry args={[0.07,0.34,4,6]}/><meshStandardMaterial color="#9a6444"/></mesh>
+  </group>)}
+</group>;
+
+const BirdFlock: React.FC<{frame:number}> = ({frame}) => <group>
+  {Array.from({length:8},(_,i)=><group key={i} position={[-5.2+(i*1.42)%10,3.5+(i%3)*0.48+Math.sin(frame*0.04+i)*0.12,-5.2]} rotation={[0,0,Math.sin(frame*0.035+i)*0.08]}>
+    <mesh scale={[0.13,0.045,0.06]}><sphereGeometry args={[1,8,6]}/><meshBasicMaterial color="#263743"/></mesh>
+    <mesh position={[-0.12,0.06,0]} rotation={[0,0,0.45+Math.sin(frame*0.12+i)*0.2]}><boxGeometry args={[0.22,0.035,0.045]}/><meshBasicMaterial color="#263743"/></mesh>
+    <mesh position={[0.12,0.06,0]} rotation={[0,0,-0.45-Math.sin(frame*0.12+i)*0.2]}><boxGeometry args={[0.22,0.035,0.045]}/><meshBasicMaterial color="#263743"/></mesh>
+  </group>)}
+</group>;
+
+const SkullProps: React.FC<{frame:number}> = ({frame}) => <group>
+  {[-4.7,-3.4,3.5,4.8].map((x,i)=><group key={i} position={[x,0.25,-1.5-(i%2)*0.5]} rotation={[0,0,(i%2?1:-1)*0.12]}>
+    <mesh><sphereGeometry args={[0.25,12,10]}/><meshStandardMaterial color="#e5dfca" roughness={0.95}/></mesh>
+    <mesh position={[0,-0.17,0.04]}><boxGeometry args={[0.24,0.13,0.28]}/><meshStandardMaterial color="#e5dfca"/></mesh>
+    {[-0.09,0.09].map((x,j)=><mesh key={j} position={[x,0.015,0.22]}><sphereGeometry args={[0.065,8,6]}/><meshBasicMaterial color="#332c2a"/></mesh>)}
+  </group>)}
+</group>;
+
+const ShivaSmoke: React.FC<{frame:number}> = ({frame}) => <group>
+  {Array.from({length:6},(_,i)=><mesh key={i} position={[2.8+Math.sin(frame*0.025+i)*0.18,0.5+i*0.42,-1.3]}>
+    <sphereGeometry args={[0.18+i*0.025,10,8]}/><meshBasicMaterial color="#d7dce0" transparent opacity={0.22-i*0.018}/>
+  </mesh>)}
+  <group position={[2.8,0.18,-1.3]}>
+    <mesh><cylinderGeometry args={[0.16,0.22,0.3,8]}/><meshStandardMaterial color="#a16a3e"/></mesh>
+    {[-0.12,0,0.12].map((x,i)=><mesh key={i} position={[x,0.24,0]} rotation={[0,0,(i-1)*0.55]}><sphereGeometry args={[0.11,8,6]}/><meshStandardMaterial color="#5b8b45"/></mesh>)}
+  </group>
+</group>;
+
 const Prop: React.FC<{kind: string; frame: number}> = ({kind,frame}) => {
   const gold = '#e9b84e';
   if (kind === 'trident') return <group position={[1.15,1.2,0.1]} rotation={[0,0,-0.12]}>
