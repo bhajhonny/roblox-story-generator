@@ -4,6 +4,7 @@ import datetime
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from pathlib import Path
 requested_style = os.environ.get("VIDEO_STYLE", "hanuman_hindi").strip().lower()
 MODE_TO_STORY = {
     "hanuman_hindi": "hanuman-sanjeevani",
-    "shiva_hindi": "shiva-kailash",
+    "shiva_hindi": "",
     "indian_mythology": "",
 }
 if requested_style not in MODE_TO_STORY:
@@ -30,6 +31,39 @@ ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
 TMP = PUBLIC / ".tmp_tts"
 
+def generate_original_shiva_music(total_seconds):
+    """Create an original synthesized devotional drone, pulse and bell motif."""
+    output = PUBLIC / "shiva_original_music.mp3"
+    duration = max(8.0, float(total_seconds))
+    # All tones are synthesized locally; no commercial song or recording is used.
+    expression = (
+        "0.10*sin(2*PI*110*t)+0.065*sin(2*PI*164.81*t)+"
+        "0.045*sin(2*PI*220*t)+"
+        "0.018*sin(2*PI*440*t)*pow(max(0,sin(2*PI*0.125*t)),10)+"
+        "0.012*sin(2*PI*880*t)*pow(max(0,sin(2*PI*0.25*t)),24)"
+    )
+    subprocess.run([
+        "ffmpeg", "-y", "-f", "lavfi", "-i",
+        f"aevalsrc={expression}:s=44100:d={duration:.3f}:c=stereo",
+        "-af", "lowpass=f=5000,afade=t=in:st=0:d=2,"
+               f"afade=t=out:st={max(0,duration-3):.3f}:d=3",
+        "-codec:a", "libmp3lame", "-b:a", "128k", str(output)
+    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    base = PUBLIC / "sfx.mp3"
+    mixed = PUBLIC / "sfx-devotional.mp3"
+    subprocess.run([
+        "ffmpeg", "-y", "-i", str(base), "-i", str(output),
+        "-filter_complex",
+        "[0:a]volume=0.82[a0];[1:a]volume=0.30[a1];"
+        "[a0][a1]amix=inputs=2:duration=first:normalize=0,"
+        "alimiter=limit=0.95[out]",
+        "-map", "[out]", "-codec:a", "libmp3lame", "-b:a", "160k",
+        str(mixed)
+    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    mixed.replace(base)
+
+
 def main():
     PUBLIC.mkdir(parents=True, exist_ok=True)
     if TMP.exists():
@@ -40,9 +74,12 @@ def main():
             audio_engine.beat,
             topic=MODE_TO_STORY[requested_style] or os.environ.get("TOPIC", ""),
             english=False,
+            deity_filter="shiva" if requested_style == "shiva_hindi" else "hanuman",
         )
         timed_beats, words, total = audio_engine.generate_voiceover(story["beats"])
         audio_engine.generate_sfx(timed_beats, total)
+        if story["deity"] == "shiva":
+            generate_original_shiva_music(total)
         audio_engine.mix_narration_wav(total)
     finally:
         shutil.rmtree(TMP, ignore_errors=True)
@@ -62,6 +99,8 @@ def main():
         "videoStyle": "indian_mythology",
         "counterLabel": "SCENE" if narration == "english_kids" else "दृश्य",
         "deity": story["deity"],
+        "originalDevotionalAudio": story["deity"] == "shiva",
+        "audioNote": "Original synthesized instrumental bed and original Hindi mantra/lyric narration; no commercial song recording." if story["deity"] == "shiva" else "Original synthesized sound design and Hindi narration.",
         "beats": timed_beats,
         "words": words,
     }
