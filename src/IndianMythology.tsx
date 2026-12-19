@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useMemo} from 'react';
 import {AbsoluteFill, Audio, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Composition} from 'remotion';
 import {ThreeCanvas} from '@remotion/three';
@@ -182,7 +182,9 @@ const SupportingCast: React.FC<{storyId: string; beatIndex: number; frame: numbe
   </group>;
 };
 
-const Environment: React.FC<{place: string; frame: number}> = ({place,frame}) => {
+const Environment: React.FC<{place: string; frame: number; deity: string; storyId: string}> = ({place,frame,deity,storyId}) => {
+  const isHanuman = deity === 'hanuman';
+  const isShiva = deity === 'shiva';
   const sky = places[place] || '#a9cbe5';
   return <group>
     <color attach="background" args={[sky]}/>
@@ -192,13 +194,38 @@ const Environment: React.FC<{place: string; frame: number}> = ({place,frame}) =>
     <Mountain x={-5} z={-5} h={6.5} c="#6d8fa8"/>
     <Mountain x={-2.5} z={-6} h={8} c="#a7bdcb"/>
     <Mountain x={3.8} z={-6} h={7} c="#7895ad"/>
-    <Mountain x={6} z={-4} h={5} c="#a7bdcb"/>
+    <Mountain x={6} z={-4} h={5} c={isShiva?'#d9edf5':'#a7bdcb'}/>
+    {isShiva ? <>
+      <Mountain x={-5.4} z={-7.2} h={9.2} c="#e9f6fb"/>
+      <Mountain x={-1.8} z={-7.8} h={10.5} c="#f5fbff"/>
+      <Mountain x={2.4} z={-7.4} h={9.4} c="#dcecf5"/>
+      <Mountain x={5.4} z={-7.1} h={7.6} c="#eff8fc"/>
+    </> : null}
     {place==='temple'||place==='vrindavan'||place==='village'||place==='camp' ? <Temple x={-3.4} z={-2.2}/> : null}
     {place==='river'||place==='lake'||place==='vrindavan' ? <River frame={frame}/> : null}
     {Array.from({length:6},(_,i)=><group key={'tree'+i} position={[-6+i*2.35,0,-3.5-(i%2)*1.4]}><mesh position={[0,0.75,0]}><cylinderGeometry args={[0.12,0.2,1.5,7]}/><meshStandardMaterial color="#725039"/></mesh><mesh position={[0,1.75,0]}><coneGeometry args={[0.85,1.8,7]}/><meshStandardMaterial color={i%2?'#4f8760':'#6b9a62'}/></mesh><mesh position={[0,2.2,0]}><coneGeometry args={[0.55,1.25,7]}/><meshStandardMaterial color="#82aa6a"/></mesh></group>)}
     {Array.from({length:10},(_,i)=><mesh key={'rock'+i} position={[-6+i*1.3,0.03,-2.5-(i%3)*0.8]} scale={[0.5,0.22,0.38]}><dodecahedronGeometry args={[0.45,0]}/><meshStandardMaterial color={i%2?'#7d8990':'#a0a6a4'}/></mesh>)}
     {Array.from({length:7},(_,i)=><mesh key={i} position={[-6+i*2,3.8+Math.sin(frame*0.012+i)*0.12,-7]}><sphereGeometry args={[0.55,7,6]}/><meshBasicMaterial color="#ffffff" transparent opacity={0.38}/></mesh>)}
-    <mesh position={[0,4,-8]}><sphereGeometry args={[0.8,12,10]}/><meshBasicMaterial color="#ffe3a1"/></mesh>
+    <mesh position={[0,4,-8]}><sphereGeometry args={[0.8,12,10]}/><meshBasicMaterial color={isShiva?'#e9f6ff':'#ffe3a1'}/></mesh>
+    <BirdFlock frame={frame}/>
+    {Array.from({length:30},(_,i)=><mesh key={'grass'+i} position={[-6+(i*0.47)%12,0.08,-1.2-(i%4)*0.62]} rotation={[0,0,Math.sin(frame*0.035+i)*0.12]}>
+      <coneGeometry args={[0.055,0.42+(i%3)*0.08,4]}/><meshStandardMaterial color={i%2?'#4f8b45':'#78a85a'}/>
+    </mesh>)}
+    {Array.from({length:12},(_,i)=><mesh key={'leaf'+i} position={[-5+(i*0.91)%10,1.2+(i%4)*0.55+Math.sin(frame*0.025+i)*0.18,-2.4-(i%3)]} rotation={[0,0,frame*0.018+i]}>
+      <sphereGeometry args={[0.12,7,5]}/><meshStandardMaterial color={i%2?'#4d8c48':'#8ab95c'}/>
+    </mesh>)}
+    {isHanuman ? <>
+      <ForestMonkeys frame={frame}/>
+      {[-5.2,-2.8,0.7,3.1,5.2].map((x,i)=><mesh key={'vine'+i} position={[x,1.45,-3.1]} rotation={[0,0,Math.sin(frame*0.025+i)*0.12]}>
+        <torusGeometry args={[0.48,0.045,6,20,Math.PI*1.4]}/><meshStandardMaterial color="#397447"/>
+      </mesh>)}
+      {[-4.4,-1.8,1.8,4.2].map((x,i)=><InscribedStone key={i} word="राम" x={x} z={-0.4-(i%2)*0.35} tint="#f6d9a2"/>)}
+    </> : null}
+    {isShiva ? <>
+      <SkullProps frame={frame}/>
+      <ShivaSmoke frame={frame}/>
+      {[-4.2,-1.7,1.7,4.1].map((x,i)=><InscribedStone key={i} word="ॐ" x={x} z={-0.35-(i%2)*0.42} tint="#f7e5a5"/>)}
+    </> : null}
   </group>;
 };
 
@@ -222,7 +249,7 @@ export const IndianMythologyStory: React.FC = () => {
   const entrance = spring({frame:Math.max(0,frame-Math.round(active.start*fps)),fps,config:{damping:14,stiffness:120}});
   return <AbsoluteFill style={{backgroundColor:'#a9cbe5'}}>
     <ThreeCanvas width={1080} height={1920} dpr={1} gl={{antialias:false,stencil:false,powerPreference:'high-performance'}} camera={{fov:39,position:[cameraX,3.1,cameraZ]}}>
-      <Environment place={active.place || 'kailash'} frame={frame}/>
+      <Environment place={active.place || 'kailash'} frame={frame} deity={active.deity || 'shiva'} storyId={data.storyId || ''}/>
       <group position={[0,0.1,0]} scale={1.08+0.08*entrance}>
         <Deity kind={active.deity || 'shiva'} frame={frame} mood={active.mood || 'wonder'} action={active.action || 'idle'} prop={active.prop || 'aura'}/>
         <SupportingCast storyId={data.storyId || ''} beatIndex={Math.max(0,beats.indexOf(active))} frame={frame}/>
