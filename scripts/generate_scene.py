@@ -12,9 +12,11 @@ timed at an estimated speaking rate, with word timings distributed across
 the beat. All sound effects are synthesized with ffmpeg lavfi filters
 (cartoon pop / ding / whoosh); no external audio assets are required.
 
-The TOPIC environment variable selects a story from STORIES when it exactly
-matches a key; otherwise the default story is used. The raw TOPIC value is
-stored in scene.json either way.
+The TOPIC environment variable selects an "In This Town" story idea
+(IDEA_CATALOGUE) in roblox mode: a full-script idea id renders that
+story, a catalogue-only or unknown id falls back to the default story
+with a warning, and an empty TOPIC rotates deterministically through
+the full-script ideas by day-of-year. Oggy mode ignores TOPIC.
 
 Narration style (NARRATION_STYLE environment variable):
     hindi_kids    (default) cheerful Hindi kids narration, unchanged.
@@ -59,6 +61,7 @@ Outputs:
 """
 
 import asyncio
+import datetime
 import json
 import os
 import re
@@ -413,6 +416,330 @@ def _oggy_story():
 
 
 OGGY_STORY = _oggy_story()
+
+# --- "In This Town" story idea picker (roblox mode) -----------------------
+# Original Hindi kids town-rule catalogue: one absurd, instantly visual
+# rule per idea, escalating examples, a loophole/twist and a loop payoff.
+# Four ideas have full 15-beat scripts (blink-teleport above, plus
+# rain-laugh / flower-steps / nose-lie derived from its beat templates);
+# the other eight are catalogue-only for now and fall back to the
+# default story with a clear warning. Locations are from the existing
+# eight sets only.
+IDEA_CATALOGUE = [
+    {
+        "id": "blink-teleport",
+        "title": "इस शहर में, जब भी मैं पलक झपकाता हूँ, मैं टेलीपोर्ट हो जाता हूँ!",
+        "rule": "हस पलक झपकाए तो वहीं पहुँच जाता है जिधर वह देख रहा हो।",
+        "hook": "पलक झपकाओ... पॉप! हस दूसरी जगह!",
+        "escalation": ["अलमारी और फ्रिज पर पहुँचना", "टीचर की मेज़ पर पॉप",
+                       "बास्केट और सिनेमा लाइन में फायदा", "छींक से इधर-उधर गेंद"],
+        "twist": "जिधर देखो, पलक झपकते वहीं — घर सोचकर घर पहुँचना।",
+        "payoff": "दोस्त और जानवर हमेशा मदद करते हैं; अंत में फिर पॉप!",
+        "lengthTier": "long",
+        "locations": ["street", "bedroom", "kitchen", "classroom",
+                      "basketball", "park", "rooftop", "cinema"],
+        "fullScript": True,
+    },
+    {
+        "id": "rain-laugh",
+        "title": "इस शहर में, जब मैं हँसता हूँ, बारिश होती है!",
+        "rule": "हस जितना ज़ोर से हँसे, उतनी तेज़ बारिश होती है।",
+        "hook": "हा हा! टिप-टिप! मेरे सिर पर बादल!",
+        "escalation": ["छोटी हँसी, छोटी बूँदें", "क्लास में हँसी, छत से बारिश",
+                       "बास्केटबॉल में फिसलन", "सबके हँसने से पूरा शहर भीगा"],
+        "twist": "उदास चेहरा बनाने से बारिश रुकती है, पर दोस्त की हँसी फिर शुरू कर देती है।",
+        "payoff": "बारिश से बगीचा हरा-भरा; मम्मी के मज़ाक पर फिर टिप-टिप!",
+        "lengthTier": "medium",
+        "locations": ["street", "bedroom", "kitchen", "classroom",
+                      "basketball", "park", "rooftop", "cinema"],
+        "fullScript": True,
+    },
+    {
+        "id": "flower-steps",
+        "title": "इस शहर में, मेरे कदमों से फूल खिलते हैं!",
+        "rule": "हस जहाँ कदम रखे, वहाँ रंग-बिरंगा फूल खिल जाता है।",
+        "hook": "एक कदम... पॉप! गुलाब! दूसरा कदम... सूरजमुखी!",
+        "escalation": ["कमरे का कालीन फूलों से भरा", "रसोई में फूलों की कतार",
+                       "क्लास और कोर्ट में फूलों का रास्ता", "छत पर पूरा बगीचा"],
+        "twist": "दौड़ने से फूलों की लंबी लकीर बनती है जिससे खोया रास्ता मिलता है।",
+        "payoff": "शहर सबसे रंगीन बन गया; घर के दरवाज़े पर फिर एक फूल!",
+        "lengthTier": "medium",
+        "locations": ["street", "bedroom", "kitchen", "classroom",
+                      "basketball", "park", "rooftop", "cinema"],
+        "fullScript": True,
+    },
+    {
+        "id": "nose-lie",
+        "title": "इस शहर में, झूठ बोलने पर नाक लंबी हो जाती है!",
+        "rule": "हस झूठ बोले तो नाक लंबी, सच बोले तो नाक छोटी हो जाती है।",
+        "hook": "मैंने कुकी नहीं खाई... अरे! मेरी नाक!",
+        "escalation": ["छोटा झूठ, छोटी नाक", "क्लास में नाक मेज़ तक",
+                       "सिनेमा में नाक से टिकट गिरा", "नाक दरवाज़े में अटकी"],
+        "twist": "सच बोलते ही नाक सिकुड़ती है — सच सबसे आसान रास्ता है।",
+        "payoff": "मम्मी से सच कहा, नाक सामान्य; अंत में छोटा मज़ाक, छोटी नाक!",
+        "lengthTier": "medium",
+        "locations": ["street", "bedroom", "kitchen", "classroom",
+                      "basketball", "park", "rooftop", "cinema"],
+        "fullScript": True,
+    },
+    {
+        "id": "shadow-dance",
+        "title": "इस शहर में, मेरी परछाई मुझसे पहले नाचती है!",
+        "rule": "हस की परछाई हर काम उससे एक पल पहले कर देती है।",
+        "hook": "मैं रुका हूँ, पर मेरी परछाई नाच रही है!",
+        "escalation": ["परछाई ने पहले हाथ हिलाया", "क्लास में परछाई का नाच",
+                       "बास्केट में परछाई ने पहले छलाँग लगाई"],
+        "twist": "परछाई की नकल करने से हस सबसे अच्छा डांसर बन जाता है।",
+        "payoff": "दोनों साथ नाचते हैं; बत्ती बुझते ही परछाई सो जाती है।",
+        "lengthTier": "short",
+        "locations": ["street", "bedroom", "classroom", "basketball", "park"],
+        "fullScript": False,
+    },
+    {
+        "id": "echo-street",
+        "title": "इस शहर में, गली हर बात दो बार बोलती है!",
+        "rule": "इस गली में जो बोलो, वह दो बार गूँजता है।",
+        "hook": "हैलो! हैलो! किसने बोला?",
+        "escalation": ["गुप्त बात पूरे शहर ने सुनी", "क्लास में जवाब दो बार",
+                       "सिनेमा में हँसी की गूँज"],
+        "twist": "धीरे बोलने से गूँज भी धीरे होती है — फुसफुसाना सीखा।",
+        "payoff": "गली में गाना गाया, शहर ने साथ गाया।",
+        "lengthTier": "short",
+        "locations": ["street", "classroom", "cinema", "park", "rooftop"],
+        "fullScript": False,
+    },
+    {
+        "id": "bubble-sneeze",
+        "title": "इस शहर में, छींक से साबुन के बुलबुले निकलते हैं!",
+        "rule": "हस छींके तो रंगीन बुलबुले हवा में उड़ जाते हैं।",
+        "hook": "आछी! वाह! बुलबुले ही बुलबुले!",
+        "escalation": ["रसोई बुलबुलों से भरी", "बुलबुले में बिल्ली की परछाई",
+                       "पार्क में बुलबुलों की बारिश"],
+        "twist": "बड़े बुलबुले पर बैठकर धीरे-धीरे नीचे उतरना।",
+        "payoff": "सब बच्चे बुलबुले फोड़कर हँसते हैं।",
+        "lengthTier": "short",
+        "locations": ["bedroom", "kitchen", "classroom", "park", "street"],
+        "fullScript": False,
+    },
+    {
+        "id": "floating-hats",
+        "title": "इस शहर में, टोपियाँ उड़कर बादल बन जाती हैं!",
+        "rule": "जो टोपी हवा में उड़े, वह छोटा बादल बन जाती है।",
+        "hook": "मेरी टोपी उड़ी... और बादल बन गई!",
+        "escalation": ["स्कूल की टोपियाँ बादल बनीं", "बादलों पर बिल्ली-कुत्ता",
+                       "छत पर बादलों की कतार"],
+        "twist": "बादल को पकड़कर नीचे खींचने से वह फिर टोपी बन जाता है।",
+        "payoff": "हर बच्चे के सिर पर अपनी छोटी टोपी-बादल।",
+        "lengthTier": "medium",
+        "locations": ["street", "classroom", "park", "rooftop", "basketball"],
+        "fullScript": False,
+    },
+    {
+        "id": "mood-houses",
+        "title": "इस शहर में, घरों का रंग मन जैसा होता है!",
+        "rule": "लोग खुश हों तो घर गुलाबी, उदास हों तो नीला हो जाता है।",
+        "hook": "आज हमारा घर गुलाबी है! हम खुश हैं!",
+        "escalation": ["पूरा मोहल्ला इंद्रधनुष", "एक नीला घर अकेला",
+                       "हँसी से घर सुनहरा"],
+        "twist": "नीले घर वाले दोस्त को हँसाने से रंग बदलता है।",
+        "payoff": "शहर का हर घर मुस्कुराता रंग लिए है।",
+        "lengthTier": "medium",
+        "locations": ["street", "bedroom", "kitchen", "park", "rooftop"],
+        "fullScript": False,
+    },
+    {
+        "id": "backward-bell",
+        "title": "इस शहर में, घंटी बजते ही सब उल्टा चलता है!",
+        "rule": "स्कूल की घंटी बजे तो सब एक मिनट उल्टा चलते हैं।",
+        "hook": "टिन-टिन! अरे! सब पीछे चल रहे हैं!",
+        "escalation": ["क्लास में उल्टी कतार", "बास्केटबॉल उल्टा खेला",
+                       "सिनेमा लाइन पीछे खिसकी"],
+        "twist": "उल्टा चलना सीखने से हस सबसे तेज़ पहुँचता है।",
+        "payoff": "घंटी फिर बजी, सब सीधा — हस अब भी उल्टा नाचता है।",
+        "lengthTier": "medium",
+        "locations": ["street", "classroom", "basketball", "cinema", "park"],
+        "fullScript": False,
+    },
+    {
+        "id": "whisper-trees",
+        "title": "इस शहर में, पेड़ फुसफुसाकर रास्ता बताते हैं!",
+        "rule": "पार्क के पेड़ खोए बच्चों को धीरे से रास्ता बताते हैं।",
+        "hook": "पेड़ बोला, इधर से जाओ हस!",
+        "escalation": ["हर पेड़ अलग सलाह", "बिल्ली पेड़ पर चढ़ी",
+                       "छत से पेड़ों की आवाज़"],
+        "twist": "पेड़ों को पानी देने से वे और मीठा बोलते हैं।",
+        "payoff": "हस घर पहुँचा; पेड़ों ने अलविदा कहा।",
+        "lengthTier": "short",
+        "locations": ["park", "street", "rooftop", "bedroom", "kitchen"],
+        "fullScript": False,
+    },
+    {
+        "id": "pocket-rainbow",
+        "title": "इस शहर में, मदद करने पर जेब से इंद्रधनुष निकलता है!",
+        "rule": "हस किसी की मदद करे तो उसकी जेब से छोटा इंद्रधनुष निकलता है।",
+        "hook": "मैंने मदद की... वाह! जेब से इंद्रधनुष!",
+        "escalation": ["हर मदद, एक रंग", "क्लास में रंगों की लकीर",
+                       "छत पर बड़ा इंद्रधनुष"],
+        "twist": "सात रंग पूरे करने के लिए सबसे मुश्किल मदद करनी पड़ती है।",
+        "payoff": "पूरा शहर इंद्रधनुष के नीचे मुस्कुराता है।",
+        "lengthTier": "long",
+        "locations": ["street", "kitchen", "classroom", "park", "rooftop",
+                      "cinema"],
+        "fullScript": False,
+    },
+]
+
+IDEAS_BY_ID = {idea["id"]: idea for idea in IDEA_CATALOGUE}
+# Full-script ideas in rotation order (deterministic daily pick).
+FULL_SCRIPT_IDEAS = [i["id"] for i in IDEA_CATALOGUE if i["fullScript"]]
+
+# Full Hindi kids scripts for the three new ideas: same 15 beat
+# ids/params/locations as blink-teleport (teleportAt becomes the magic
+# pop moment; counter cleared so the teleport chip does not show a
+# wrong label). ~200 words each, interactive chant + counting retained.
+FULL_SCRIPT_TEXTS = {
+    "rain-laugh": [
+        "दोस्तों! इस शहर में जब मैं हँसता हूँ... हा हा! टिप-टिप बारिश! मैं हस, साथ बिल्ली-कुत्ता!",
+        "सब हँसते हैं, कुछ नहीं। मैं हँसा... हा! छोटी बूँदें! कुत्ता बोला, भौं-भौं! गिनो, एक, दो!",
+        "सुबह बिल्ली ने गुदगुदी की... हा हा! बिस्तर पर बारिश! छाता कहाँ? क्या होगा आगे?",
+        "नाश्ते में मम्मी का मज़ाक... हा हा! रसोई में टिप-टिप! बिल्ली म्याऊ, कुत्ता भीगा!",
+        "स्कूल जाते हँसी रोकी। एक... दो... तीन... गाल फूले! कुत्ता चुप! आँखों में पानी!",
+        "क्लास में दोस्त गिरा... हा हा! छत से बारिश! टीचर भीगीं, सब हँसे!",
+        "फिर राज़ समझ आया! उदास चेहरा बनाओ, बारिश रुकेगी! बिल्ली-कुत्ता गिनो, एक, दो!",
+        "बास्केटबॉल में बॉल फिसली... हा हा! कोर्ट पर बारिश! फिर बॉल अंदर! नंबर नौ!",
+        "सिनेमा लाइन में सब हँसे... हा हा! पूरी लाइन भीगी! गिनो, दस, ग्यारह, सोलह!",
+        "बड़े लड़के ने गुदगुदी की। बताओ क्या होगा? हा हा! उस पर सबसे तेज़ बारिश!",
+        "पार्क में छींक-हँसी साथ! आछी! हा हा! बिल्ली म्याऊ, बारिश तेज़!",
+        "मैं छत पर पहुँचा। बेन ने छाता पकड़ा। दोस्त और जानवर सच में हमेशा मदद करते हैं!",
+        "बेन बोला, गहरी साँस लो। उदास चेहरा... एक... दो... तीन... बारिश रुकी! वाह!",
+        "घर पहुँचे, बगीचा हरा-भरा! फूल खिले! कुत्ता भौं-भौं, बिल्ली म्याऊ!",
+        "मम्मी बोलीं, दिन कैसा था? मैंने मज़ाक सुना... हा हा! टिप-टिप! फिर मिलेंगे दोस्तों!",
+    ],
+    "flower-steps": [
+        "दोस्तों! इस शहर में मेरे कदमों से फूल खिलते हैं! एक कदम... पॉप! गुलाब! मैं हस!",
+        "सब चलते हैं, कुछ नहीं। मैं चला... पॉप पॉप! फूलों की कतार! कुत्ता बोला, भौं-भौं!",
+        "सुबह बिस्तर से उतरा... कालीन पर फूल! बिल्ली म्याऊ! कमरा बगीचा बन गया!",
+        "नाश्ते में रसोई चला... फूलों की लकीर! मम्मी बोलीं, अरे हस! बिल्ली छिपी!",
+        "स्कूल जाते धीरे कदम रखे। एक... दो... तीन... हर कदम एक फूल! गिनो साथ!",
+        "क्लास में टीचर की मेज़ तक फूल! टीचर हँसीं, सब ताली बजाए! वाह!",
+        "फिर राज़ समझ आया! दौड़ो तो फूलों की लंबी लकीर! बिल्ली-कुत्ता गिनो, एक, दो!",
+        "बास्केटबॉल कोर्ट में दौड़ा... फूलों का घेरा! बॉल अंदर! कुत्ता नाचा! नंबर नौ!",
+        "सिनेमा लाइन में फूलों का रास्ता! गिनो साथ... पॉप, पॉप, पॉप! सोलह फूल! मैं आगे!",
+        "बड़े लड़के ने रास्ता रोका। बताओ क्या होगा? फूलों की लकीर घूमकर आगे निकल गई!",
+        "पार्क में छींक आई। आछी! फूल उड़े! आछी! पंखुड़ियाँ गिरीं! बिल्ली म्याऊ, मैं हँसा!",
+        "मैं छत पर पहुँचा। बेन ने हाथ पकड़ा। छत पर बगीचा! दोस्त मदद करते हैं!",
+        "बेन बोला, फूलों की लकीर देखो। घर का रास्ता... एक... दो... तीन... चलो साथ!",
+        "फूलों के रास्ते घर पहुँचे! दरवाज़े पर सूरजमुखी! कुत्ता भौं-भौं, बिल्ली म्याऊ! वाह!",
+        "मम्मी बोलीं, स्कूल कैसा था? मैंने कदम रखा... पॉप! नया फूल! फिर मिलेंगे दोस्तों!",
+    ],
+    "nose-lie": [
+        "दोस्तों! इस शहर में झूठ बोलने पर नाक लंबी होती है! मैं हस, साथ बिल्ली-कुत्ता!",
+        "सब झूठ बोलें, कुछ नहीं। मैंने कहा, कुकी नहीं खाई... अरे! नाक लंबी! कुत्ता भौं-भौं!",
+        "सुबह बोला, होमवर्क हो गया... नाक अलमारी तक! बिल्ली म्याऊ! क्या होगा आगे?",
+        "नाश्ते में बोला, दूध पी लिया... नाक फ्रिज तक! मम्मी बोलीं, सच बोलो!",
+        "स्कूल जाते कुछ नहीं बोला। एक... दो... तीन... नाक रुकी! कुत्ता चुप!",
+        "क्लास में बोला, मैं नहीं हँसा... नाक टीचर की मेज़ तक! सब हँसे! बिल्ली म्याऊ!",
+        "फिर राज़ समझ आया! सच बोलो, नाक छोटी! बिल्ली-कुत्ता गिनो, एक, दो! सच आसान है!",
+        "बास्केटबॉल में बोला, बॉल मैंने डाली... नाक कोर्ट पार! सच कहा, नाक छोटी! नंबर नौ!",
+        "सिनेमा लाइन में बोला, टिकट है... नाक से टिकट गिरा! गिनो साथ, दस, ग्यारह, सोलह!",
+        "बड़े लड़के ने पूछा, डरते हो? सच कहा, थोड़ा! नाक छोटी रही!",
+        "पार्क में छींक आई। आछी! नाक हिली! आछी! बिल्ली म्याऊ, सब हँसे, मैं भी!",
+        "मैं छत पर पहुँचा। बेन ने हाथ पकड़ा। दोस्त और जानवर सच में हमेशा मदद करते हैं!",
+        "बेन बोला, सच बोलकर देखो। गहरी साँस... एक... दो... तीन... नाक सामान्य! वाह!",
+        "घर पहुँचकर सच कहा। कुकी मैंने खाई! नाक छोटी! कुत्ता भौं-भौं, बिल्ली म्याऊ!",
+        "मम्मी बोलीं, सच अच्छा लगा। मैंने मज़ाक किया... छोटी नाक! फिर मिलेंगे दोस्तों!",
+    ],
+}
+
+FULL_SCRIPT_META = {
+    "rain-laugh": (
+        "⭐ इस शहर में, जब मैं हँसता हूँ, बारिश होती है! 🌧️🐱🐶",
+        "दोस्तों, हस हँसे तो टिप-टिप बारिश! बिल्ली म्याऊ और कुत्ता "
+        "भौं-भौं भी भीग गए! आओ देखें, आज क्या मज़ेदार हुआ!",
+    ),
+    "flower-steps": (
+        "⭐ इस शहर में, मेरे कदमों से फूल खिलते हैं! 🌸🐱🐶",
+        "दोस्तों, हस जहाँ कदम रखे, वहाँ फूल खिल जाता है! बिल्ली "
+        "म्याऊ और कुत्ता भौं-भौं भी साथ हैं! आओ देखें!",
+    ),
+    "nose-lie": (
+        "⭐ इस शहर में, झूठ बोलने पर नाक लंबी हो जाती है! 👃🐱🐶",
+        "दोस्तों, हस झूठ बोले तो नाक लंबी, सच बोले तो छोटी! "
+        "बिल्ली म्याऊ और कुत्ता भौं-भौं भी साथ हैं! आओ देखें!",
+    ),
+}
+
+
+def _derived_story(topic_id):
+    base_beats = STORIES[DEFAULT_TOPIC]["beats"]
+    texts = FULL_SCRIPT_TEXTS[topic_id]
+    assert len(texts) == len(base_beats)
+    title, description = FULL_SCRIPT_META[topic_id]
+    return {
+        "title": title,
+        "description": description,
+        "hashtags": list(STORIES[DEFAULT_TOPIC]["hashtags"]),
+        "beats": [
+            {**base, "text": text, "counter": None}
+            for base, text in zip(base_beats, texts)
+        ],
+    }
+
+
+for _topic_id in FULL_SCRIPT_TEXTS:
+    STORIES[_topic_id] = _derived_story(_topic_id)
+
+
+def select_roblox_story(topic):
+    """Pick the roblox story for a raw TOPIC value.
+
+    Returns (story, idea, selection) where selection records how the
+    pick was made: explicit full-script id, catalogue-only/unknown
+    fallback to the default story, or empty-topic daily rotation
+    (day-of-year % full-script count, deterministic).
+    """
+    topic = (topic or "").strip().lower()
+    if topic in STORIES:
+        return STORIES[topic], IDEAS_BY_ID[topic], {
+            "requestedTopic": topic,
+            "selectedTopic": topic,
+            "mode": "explicit",
+        }
+    if topic:
+        if topic in IDEAS_BY_ID:
+            print(
+                f"WARNING: TOPIC={topic!r} is catalogue-only (no full "
+                f"script yet); falling back to default story "
+                f"{DEFAULT_TOPIC!r}. Full-script topics: "
+                f"{', '.join(FULL_SCRIPT_IDEAS)}.",
+                file=sys.stderr,
+            )
+            mode = "catalogue-fallback"
+        else:
+            print(
+                f"WARNING: unknown TOPIC={topic!r}; falling back to "
+                f"default story {DEFAULT_TOPIC!r}. Known topics: "
+                f"{', '.join(IDEA_CATALOGUE[i]['id'] for i in range(len(IDEA_CATALOGUE)))}.",
+                file=sys.stderr,
+            )
+            mode = "unknown-fallback"
+        return STORIES[DEFAULT_TOPIC], IDEAS_BY_ID[DEFAULT_TOPIC], {
+            "requestedTopic": topic,
+            "selectedTopic": DEFAULT_TOPIC,
+            "mode": mode,
+        }
+    day = datetime.date.today().timetuple().tm_yday
+    selected = FULL_SCRIPT_IDEAS[day % len(FULL_SCRIPT_IDEAS)]
+    print(
+        f"TOPIC empty: daily rotation day {day} % "
+        f"{len(FULL_SCRIPT_IDEAS)} -> {selected!r}."
+    )
+    return STORIES[selected], IDEAS_BY_ID[selected], {
+        "requestedTopic": "",
+        "selectedTopic": selected,
+        "mode": "rotation",
+        "dayOfYear": day,
+    }
 
 
 # --- Oggy Hindi dialogue script (oggy_dialogue) ---------------------------
@@ -1465,6 +1792,33 @@ DIALOGUE_EVENTS = {
 }
 
 
+def music_duck_filter(beats):
+    """Volume-automation suffix ducking the music bus under speech.
+
+    In narration/dialogue modes the music drops to 55% during each
+    beat's speech interval [start, end] and restores in the gaps,
+    with 0.15s ramps so there are no clicks. oggy_sounds keeps its
+    loud music unducked (no speech to protect). Returns an ffmpeg
+    filter suffix (",volume='...':eval=frame") or "".
+    """
+    if NARRATION_STYLE == "oggy_sounds" or not beats:
+        return ""
+    ramp = 0.15
+    terms = []
+    for beat in beats:
+        start = beat["start"]
+        end = beat["end"]
+        terms.append(
+            f"clip(min((t-{start - ramp:.3f})/{ramp}"
+            f"\\,({end + ramp:.3f}-t)/{ramp})\\,0\\,1)"
+        )
+    combined = terms[0]
+    for term in terms[1:]:
+        combined = f"max({combined}\\,{term})"
+    expression = f"1-0.45*{combined}"
+    return f",volume='{expression}':eval=frame"
+
+
 def generate_sfx(beats, total):
     pop = TMP / "pop.mp3"
     ding = TMP / "ding.mp3"
@@ -1559,7 +1913,7 @@ def generate_sfx(beats, total):
     filter_lines.append(
         f"[{music_index}:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,"
         f"afade=t=in:st=0:d=0.5,afade=t=out:st={fade_out_start:.3f}:d=1.5,"
-        f"volume={music_volume()}[music];"
+        f"volume={music_volume()}{music_duck_filter(beats)}[music];"
     )
     labels.append("[music]")
     filter_lines.append(
@@ -1617,12 +1971,26 @@ def mix_narration_wav(total):
     )
 
 
+AI_DISCLOSURE = (
+    "AI-generated cartoon video | AI से बना कार्टून वीडियो"
+)
+
+
 def main():
     topic = os.environ.get("TOPIC", "")
+    idea = None
+    selection = None
     if VIDEO_STYLE == "oggy_cartoon":
+        # Oggy default unaffected by the topic picker / rotation.
         story = OGGY_STORY
+        description = story["description"]
+        hashtags = story["hashtags"]
     else:
-        story = STORIES.get(topic, STORIES[DEFAULT_TOPIC])
+        story, idea, selection = select_roblox_story(topic)
+        description = story["description"] + "\n" + AI_DISCLOSURE
+        hashtags = list(story["hashtags"])
+        if "#RobloxInThisTown" not in hashtags:
+            hashtags.append("#RobloxInThisTown")
 
     PUBLIC.mkdir(parents=True, exist_ok=True)
     if TMP.exists():
@@ -1648,22 +2016,41 @@ def main():
         "durationInFrames": int(round(total * FPS)),
         "durationSeconds": round(total, 3),
         "title": story["title"],
-        "description": story["description"],
-        "hashtags": story["hashtags"],
-        "topic": topic,
+        "description": description,
+        "hashtags": hashtags,
+        "topic": selection["selectedTopic"] if selection else topic,
+        "requestedTopic": topic,
+        "topicSelection": selection,
         "narrationStyle": NARRATION_STYLE,
         "videoStyle": VIDEO_STYLE,
         "beats": beats,
         "words": words,
     }
+    if idea is not None:
+        scene["storyIdea"] = idea
+        scene["scriptStructure"] = {
+            "hook": idea["hook"],
+            "escalation": idea["escalation"],
+            "twist": idea["twist"],
+            "payoff": idea["payoff"],
+        }
     scene_path = PUBLIC / "scene.json"
     scene_path.write_text(json.dumps(scene, indent=2) + "\n", encoding="utf-8")
 
     metadata = {
         "title": story["title"],
-        "description": story["description"],
-        "hashtags": story["hashtags"],
+        "description": description,
+        "hashtags": hashtags,
     }
+    if idea is not None:
+        metadata["topicSelection"] = selection
+        metadata["storyIdea"] = idea
+        metadata["scriptStructure"] = {
+            "hook": idea["hook"],
+            "escalation": idea["escalation"],
+            "twist": idea["twist"],
+            "payoff": idea["payoff"],
+        }
     metadata_path = PUBLIC / "metadata.json"
     metadata_path.write_text(
         json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
@@ -1682,6 +2069,8 @@ def main():
     print(f"  wrote {PUBLIC / 'narration_mix.wav'}")
     print(f"  narration style: {NARRATION_STYLE}")
     print(f"  video style: {VIDEO_STYLE}")
+    if selection:
+        print(f"  topic selection: {selection}")
     print(f"  wrote {scene_path}")
     print(f"  wrote {metadata_path}")
 

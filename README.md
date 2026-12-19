@@ -129,3 +129,69 @@ no model weights are committed or downloaded — the voice comes from
 `ffmpeg` lavfi filters on plain CPU, so it runs fine on free/low-resource
 machines (including free Colab). Inspired by classic cartoon soundboard
 style; all sounds are synthesized, no copyrighted samples are used.
+
+## Video QC
+
+`scripts/qc_video.py` quality-checks a finished video with
+`ffmpeg`/`ffprobe` only (no extra dependencies, runs on a small CPU —
+analysis uses a downscaled proxy stream):
+
+```bash
+python scripts/qc_video.py out/final_roblox_short.mp4
+python scripts/qc_video.py video.mp4 --scene public/scene.json --out qc/
+```
+
+It checks duration/resolution/fps, black frames, frozen frames,
+loudness (LUFS + true peak), silence gaps, and caption presence/timing
+coverage from `scene.json` (no captions expected in `oggy_sounds`
+mode). It writes `qc/report.json` (pass/warn/fail per check) and
+`qc/contact_sheet.jpg` (one frame every ~8 seconds, tiled) for a quick
+visual scan. Exit code is `0` for pass/warn and `1` for fail, so it can
+gate a publish step; `2` means a usage/tooling error (for example
+`ffmpeg` missing from PATH).
+
+## "In This Town" story ideas (roblox mode)
+
+Roblox mode has a catalogue of 12 original Hindi kids town-rule ideas
+(one absurd visual rule, escalating examples, twist, loop payoff).
+Pick one with the `TOPIC` environment variable:
+
+```bash
+# Full-script ideas (render today):
+TOPIC=blink-teleport VIDEO_STYLE=roblox python scripts/generate_scene.py
+TOPIC=rain-laugh     VIDEO_STYLE=roblox python scripts/generate_scene.py
+TOPIC=flower-steps   VIDEO_STYLE=roblox python scripts/generate_scene.py
+TOPIC=nose-lie       VIDEO_STYLE=roblox python scripts/generate_scene.py
+
+# Daily rotation: empty TOPIC in roblox mode deterministically picks
+# a full-script idea by day-of-year % 4, so each day differs.
+VIDEO_STYLE=roblox python scripts/generate_scene.py
+```
+
+Full scripts: `blink-teleport` (पलक झपकाओ, टेलीपोर्ट),
+`rain-laugh` (हँसी से बारिश), `flower-steps` (कदमों से फूल),
+`nose-lie` (झूठ से नाक लंबी) — each a 15-beat Hindi kids script
+across the eight sets. Catalogue-only ideas (metadata/outline only
+for now): `shadow-dance`, `echo-street`, `bubble-sneeze`,
+`floating-hats`, `mood-houses`, `backward-bell`, `whisper-trees`,
+`pocket-rainbow`. Choosing a catalogue-only or unknown `TOPIC`
+prints a clear warning and falls back to the default
+`blink-teleport` story.
+
+Note: the workflow default is `video_style=oggy_cartoon`, which is
+unaffected by `TOPIC`/rotation. Rotation only applies when rendering
+roblox mode with an empty topic; set `TOPIC=blink-teleport` to pin
+the original story.
+
+`metadata.json` (and `scene.json`) for roblox mode record the pick
+(`topicSelection`: explicit/rotation/fallback), the full idea
+(`storyIdea`: rule, length tier, locations) and its
+`scriptStructure` (hook/escalation/twist/payoff). Roblox hashtags
+include `#RobloxInThisTown` and the description carries an
+"AI-generated cartoon video | AI से बना कार्टून वीडियो" disclosure
+line. Oggy hashtags/description are unchanged.
+
+Music ducking: in narration/dialogue modes the background-music bus
+in `sfx.mp3` automatically ducks to 55% during each beat's speech
+interval (0.15s ramps) and restores in the gaps, so voices stay
+clear; `oggy_sounds` keeps its loud music unducked.
