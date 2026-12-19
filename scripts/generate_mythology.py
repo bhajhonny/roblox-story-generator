@@ -12,7 +12,7 @@ from pathlib import Path
 # TTS/audio helpers without allowing the legacy style resolver to rewrite it.
 requested_style = os.environ.get("VIDEO_STYLE", "hanuman_hindi").strip().lower()
 MODE_TO_STORY = {
-    "hanuman_hindi": "hanuman-sanjeevani",
+    "hanuman_hindi": "",
     "shiva_hindi": "",
     "indian_mythology": "",
 }
