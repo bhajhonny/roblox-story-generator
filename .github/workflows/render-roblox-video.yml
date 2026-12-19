@@ -4,13 +4,13 @@ name: Render Roblox Video
   workflow_dispatch:
     inputs:
       topic:
-        description: "Optional story topic (e.g. shiva-kailash, hanuman-sanjeevani, krishna-govardhan)"
+        description: "Roblox In This Town topic, or mythology topic: shiva-kailash / hanuman-sanjeevani"
         required: false
         default: ""
       narration_style:
         description: "Narration style"
         required: false
-        default: "oggy_dialogue"
+        default: "english_kids"
         type: choice
         options:
         - oggy_cartoon
@@ -21,7 +21,7 @@ name: Render Roblox Video
       video_style:
         description: "Video style"
         required: false
-        default: "oggy_cartoon"
+        default: "roblox"
         type: choice
         options:
         - oggy_cartoon
