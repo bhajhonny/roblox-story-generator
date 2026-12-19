@@ -135,6 +135,14 @@ python scripts/generate_scene.py
 VIDEO_STYLE=roblox NARRATION_STYLE=english_kids TOPIC=sneeze-dance \
   python scripts/generate_scene.py
 
+# ~31s dilemma shorts (7 lines, first-line hook, twist + comment
+# question; TOPIC=short-excluded|short-cheater|short-free-coins|
+# short-unfair-rule|short-fake-friend|short-last-seat, empty rotates):
+VIDEO_STYLE=roblox NARRATION_STYLE=hindi_short TOPIC=short-excluded \
+  python scripts/generate_scene.py
+VIDEO_STYLE=roblox NARRATION_STYLE=english_short TOPIC=short-cheater \
+  python scripts/generate_scene.py
+
 # Oggy-style cartoon mode: same Hindi narration, but exaggerated
 # comedic delivery (per-beat pitch/pace swings), expressive nonverbal
 # vocalizations (laughing, crying, sighing, grunts) and classic cartoon
