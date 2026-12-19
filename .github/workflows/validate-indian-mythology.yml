@@ -1,0 +1,39 @@
+name: Validate Indian Mythology Hybrid
+
+on:
+  push:
+    branches:
+      - feature/indian-mythology-hybrid
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install Node dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Compile Python scripts
+        run: python -m compileall -q scripts
+      - name: Run project tests
+        run: npm test
+      - name: TypeScript typecheck
+        run: npm run typecheck
