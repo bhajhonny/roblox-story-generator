@@ -45,6 +45,80 @@ STORIES = {
             "Peace returned to Kailash, and everyone remembered the value of compassion.",
         ],
     },
+    "shiva-ganga": {
+        "deity": "shiva",
+        "title_hi": "महादेव और माँ गंगा की पावन धारा",
+        "title_en": "Shiva and the Sacred River",
+        "description_hi": "महादेव की करुणा और जीवनदायिनी जलधारा का प्रेरक प्रसंग।",
+        "description_en": "A respectful story of Shiva's compassion and the life-giving river.",
+        "places": ["kailash", "river", "cave", "river", "forest", "temple", "river", "kailash", "lake", "temple", "kailash", "kailash"],
+        "props": ["trident", "river", "damaru", "lotus", "deer", "diya", "river", "aura", "lotus", "damaru", "trident", "aura"],
+        "hi": [
+            "हिमालय में तपस्या के समय महादेव ने धरती की प्यास और जीवों की पुकार सुनी।",
+            "माँ गंगा की प्रचंड धारा को धरती पर सँभालकर लाने की प्रार्थना की गई।",
+            "महादेव ने करुणा से अपनी जटाओं में उस दिव्य वेग को धारण किया।",
+            "जटाओं से गंगा की निर्मल धाराएँ धीरे-धीरे धरती की ओर बहने लगीं।",
+            "सूखी धरती को जल मिला और वन के जीवों में फिर आशा जागी।",
+            "ऋषियों ने नदी के तट पर दीप जलाकर कृतज्ञता व्यक्त की।",
+            "महादेव ने सबको जल का सम्मान और संरक्षण करने का संदेश दिया।",
+            "नदी के किनारे हरियाली लौटी और पक्षियों का मधुर कलरव गूँज उठा।",
+            "नंदी ने पूछा, प्रभु, सेवा का सच्चा अर्थ क्या है?",
+            "महादेव बोले, जो जीवन बचाए और सबका कल्याण करे वही सेवा है।",
+            "सबने मिलकर नदी को स्वच्छ रखने और प्रकृति की रक्षा का संकल्प लिया।",
+            "आओ प्रेम से स्मरण करें, ॐ नमः शिवाय, हर हर महादेव।"
+        ],
+        "en": [
+            "While meditating in the Himalayas, Shiva heard the earth and its creatures calling for water.",
+            "The sacred river needed a path to reach the world without overwhelming it.",
+            "With compassion, Shiva received the mighty flow within his matted locks.",
+            "From his locks, gentle streams of the river flowed down to the earth.",
+            "The thirsty land received water, and hope returned to the forest creatures.",
+            "Sages lit lamps beside the river in gratitude.",
+            "Shiva reminded everyone to respect and protect every source of water.",
+            "Green life returned to the riverbank, and birds began to sing.",
+            "Nandi asked, what is the true meaning of service?",
+            "Shiva answered, service protects life and brings wellbeing to all.",
+            "Everyone promised to keep the river clean and care for nature.",
+            "Together they remembered the sacred name of Shiva."
+        ]
+    },
+    "shiva-neelkanth": {
+        "deity": "shiva",
+        "title_hi": "नीलकंठ महादेव का त्याग",
+        "title_en": "The Sacrifice of Neelkanth",
+        "description_hi": "नीलकंठ महादेव के त्याग, धैर्य और लोक-कल्याण की कथा।",
+        "description_en": "A respectful retelling of Shiva's patience and selfless protection.",
+        "places": ["ocean", "kailash", "ocean", "sky", "kailash", "cave", "temple", "lake", "kailash", "forest", "temple", "kailash"],
+        "props": ["clouds", "trident", "aura", "lotus", "damaru", "trident", "diya", "lotus", "aura", "deer", "damaru", "trident"],
+        "hi": [
+            "समुद्र मंथन के समय एक भयंकर विष प्रकट हुआ और सब चिंतित हो उठे।",
+            "उस विष से संसार को संकट था, इसलिए देवताओं ने महादेव से प्रार्थना की।",
+            "महादेव ने सबकी रक्षा के लिए विष को अपने कंठ में धारण किया।",
+            "उनका कंठ नीला हो गया और वे नीलकंठ कहलाए।",
+            "माता पार्वती ने प्रेम से उनका साथ दिया और सबका भय दूर हुआ।",
+            "महादेव ने धैर्य रखा और विष को संसार में फैलने नहीं दिया।",
+            "देवताओं ने उनके त्याग को प्रणाम किया और कृतज्ञता प्रकट की।",
+            "कैलाश पर शांति लौटी और सबने मिलकर मंगल की कामना की।",
+            "महादेव ने सिखाया कि शक्ति का अर्थ दूसरों की रक्षा करना है।",
+            "त्याग, संयम और करुणा से कठिन समय भी पार हो सकता है।",
+            "सबने प्रेम, शांति और एक-दूसरे की सहायता का संकल्प लिया।",
+            "भक्ति से बोलें, ॐ नमः शिवाय, हर हर महादेव।"
+        ],
+        "en": [
+            "During the churning of the cosmic ocean, a terrible poison appeared and all were afraid.",
+            "The poison threatened the worlds, so the devas prayed to Lord Shiva.",
+            "To protect creation, Shiva held the poison in his throat.",
+            "His throat turned blue, and he became known as Neelkanth.",
+            "Goddess Parvati stood beside him with love, and fear began to fade.",
+            "Shiva remained calm and kept the poison from spreading through creation.",
+            "The devas bowed in gratitude for his sacrifice.",
+            "Peace returned to Kailash, and everyone wished wellbeing for all.",
+            "Shiva taught that true strength means protecting others.",
+            "Patience, selflessness, and compassion help us face difficult times.",
+            "Everyone promised to choose peace and help one another.",
+            "Together they remembered Shiva with devotion."
+        ]
+    },
     "hanuman-sanjeevani": {
         "deity": "hanuman",
         "title_hi": "हनुमान जी और संजीवनी पर्वत",
@@ -125,11 +199,13 @@ STORIES = {
     },
 }
 
-def build_story(make_beat, topic="", english=False):
-    keys = list(STORIES)
+def build_story(make_beat, topic="", english=False, deity_filter=None):
+    keys = [key for key, item in STORIES.items() if deity_filter is None or item["deity"] == deity_filter]
+    if not keys:
+        raise ValueError(f"No mythology stories found for deity: {deity_filter}")
     requested = (topic or "").strip().lower()
     day = datetime.date.today().timetuple().tm_yday
-    selected = requested if requested in STORIES else keys[day % len(keys)]
+    selected = requested if requested in keys else keys[day % len(keys)]
     data = STORIES[selected]
     texts = data["en" if english else "hi"]
     places = data["places"]
