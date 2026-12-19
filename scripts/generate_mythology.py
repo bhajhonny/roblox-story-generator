@@ -32,23 +32,34 @@ PUBLIC = ROOT / "public"
 TMP = PUBLIC / ".tmp_tts"
 
 def generate_original_shiva_music(total_seconds):
-    """Create an original synthesized devotional drone, pulse and bell motif."""
+    """Create an original synthesized devotional drone and gentle bell-like tones."""
     output = PUBLIC / "shiva_original_music.mp3"
     duration = max(8.0, float(total_seconds))
-    # All tones are synthesized locally; no commercial song or recording is used.
-    expression = (
-        "0.10*sin(2*PI*110*t)+0.065*sin(2*PI*164.81*t)+"
-        "0.045*sin(2*PI*220*t)+"
-        "0.018*sin(2*PI*440*t)*pow(max(0,sin(2*PI*0.125*t)),10)+"
-        "0.012*sin(2*PI*880*t)*pow(max(0,sin(2*PI*0.25*t)),24)"
-    )
-    subprocess.run([
-        "ffmpeg", "-y", "-f", "lavfi", "-i",
-        f"aevalsrc={expression}:s=44100:d={duration:.3f}:c=stereo",
-        "-af", "lowpass=f=5000,afade=t=in:st=0:d=2,"
-               f"afade=t=out:st={max(0,duration-3):.3f}:d=3",
-        "-codec:a", "libmp3lame", "-b:a", "128k", str(output)
-    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    duration_arg = f"{duration:.3f}"
+    # Use separate sine inputs instead of a complex aevalsrc expression. This is
+    # more portable across FFmpeg builds used by GitHub-hosted runners.
+    command = ["ffmpeg", "-y"]
+    for frequency in (110, 164.81, 220, 440, 880):
+        command += [
+            "-f", "lavfi", "-i",
+            f"sine=frequency={frequency}:sample_rate=44100:duration={duration_arg}",
+        ]
+    fade_out_start = max(0.0, duration - 3.0)
+    command += [
+        "-filter_complex",
+        "[0:a]volume=0.10[a0];"
+        "[1:a]volume=0.065[a1];"
+        "[2:a]volume=0.045[a2];"
+        "[3:a]volume=0.018[a3];"
+        "[4:a]volume=0.008[a4];"
+        "[a0][a1][a2][a3][a4]amix=inputs=5:duration=longest:normalize=0,"
+        "lowpass=f=5000,afade=t=in:st=0:d=2,"
+        f"afade=t=out:st={fade_out_start:.3f}:d=3,"
+        "alimiter=limit=0.90[out]",
+        "-map", "[out]", "-t", duration_arg,
+        "-codec:a", "libmp3lame", "-b:a", "128k", str(output),
+    ]
+    subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
     base = PUBLIC / "sfx.mp3"
     mixed = PUBLIC / "sfx-devotional.mp3"
