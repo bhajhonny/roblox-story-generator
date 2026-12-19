@@ -36,6 +36,28 @@ synced to the voiceover.
 
 The workflow also runs automatically every day at 12:00 UTC.
 
+
+## Indian mythology hybrid 3D Shorts
+
+The **Indian Mythology** video style is a separate, original hybrid composition: stylized 3D deity characters, cinematic Himalayan/temple environments, animated camera moves, devotional props, atmospheric lighting, word-synced captions, original narration and synthesized sound design. It does not reuse film/TV footage or third-party character assets.
+
+Run it from **Actions → Render Roblox Video → Run workflow**:
+- `video_style`: `indian_mythology`
+- `narration_style`: `hindi_kids` or `english_kids`
+- `topic`: `shiva-kailash`, `hanuman-sanjeevani`, or `krishna-govardhan` (leave blank for daily rotation)
+
+The generator creates roughly 60–90 seconds of original narration, depending on the selected TTS voice and pacing, and renders the `IndianMythology` Remotion composition at 1080×1920 / 24fps. The three initial stories focus on compassion and balance on Kailash, Hanuman's Sanjeevani mission, and Krishna lifting Govardhan to shelter the village. Retellings are respectful, family-friendly interpretations; they are not presented as verbatim scripture.
+
+Local generation:
+```bash
+VIDEO_STYLE=indian_mythology NARRATION_STYLE=hindi_kids TOPIC=hanuman-sanjeevani \
+  python scripts/generate_mythology.py
+npx remotion render src/index.ts IndianMythology out/mythology.mp4 \
+  --gl=swangle --concurrency=3
+```
+
+The existing Roblox and Oggy styles remain separate and unchanged.
+
 ## Local development
 
 Requirements: Node 20+, Python 3.11+, and `ffmpeg`/`ffprobe` on PATH.

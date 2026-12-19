@@ -4,7 +4,7 @@ name: Render Roblox Video
   workflow_dispatch:
     inputs:
       topic:
-        description: "Optional story topic"
+        description: "Optional story topic (e.g. shiva-kailash, hanuman-sanjeevani, krishna-govardhan)"
         required: false
         default: ""
       narration_style:
@@ -26,6 +26,7 @@ name: Render Roblox Video
         options:
         - oggy_cartoon
         - roblox
+        - indian_mythology
   schedule:
     - cron: '0 12 * * *'
 
@@ -58,12 +59,16 @@ jobs:
 
       - name: Generate voiceover, SFX, and scene timing
         env:
-          TOPIC: ${{ inputs.topic }}
-          NARRATION_STYLE: ${{ inputs.narration_style || 'oggy_dialogue' }}
-          VIDEO_STYLE: ${{ inputs.video_style || 'oggy_cartoon' }}
+          TOPIC: \${{ inputs.topic }}
+          NARRATION_STYLE: \${{ inputs.narration_style || 'oggy_dialogue' }}
+          VIDEO_STYLE: \${{ inputs.video_style || 'oggy_cartoon' }}
         run: |
           mkdir -p out public
-          python scripts/generate_scene.py
+          if [ "$VIDEO_STYLE" = "indian_mythology" ]; then
+            python scripts/generate_mythology.py
+          else
+            python scripts/generate_scene.py
+          fi
 
       - name: Upload generated assets
         uses: actions/upload-artifact@v4
@@ -111,9 +116,9 @@ jobs:
           path: |
             node_modules
             ~/.cache/remotion
-          key: ${{ runner.os }}-remotion-${{ hashFiles('package-lock.json') }}
+          key: \${{ runner.os }}-remotion-\${{ hashFiles('package-lock.json') }}
           restore-keys: |
-            ${{ runner.os }}-remotion-
+            \${{ runner.os }}-remotion-
 
       - name: Install Node dependencies
         run: npm install --prefer-offline --no-audit --no-fund
@@ -122,18 +127,21 @@ jobs:
         run: |
           mkdir -p out
           TOTAL=$(python3 -c "import json; print(json.load(open('public/scene.json'))['durationInFrames'])")
+          STYLE=$(python3 -c "import json; print(json.load(open('public/scene.json')).get('videoStyle','roblox'))")
+          COMPOSITION=RobloxStory
+          if [ "$STYLE" = "indian_mythology" ]; then COMPOSITION=IndianMythology; fi
           CHUNK=$(( (TOTAL + SHARDS - 1) / SHARDS ))
-          START=$(( ${{ matrix.shard }} * CHUNK ))
+          START=$(( \${{ matrix.shard }} * CHUNK ))
           END=$(( START + CHUNK - 1 ))
           if [ "$END" -ge "$TOTAL" ]; then END=$(( TOTAL - 1 )); fi
-          echo "Shard ${{ matrix.shard }}: frames $START-$END of $TOTAL"
-          npx remotion render src/index.ts RobloxStory out/shard-${{ matrix.shard }}.mp4 --frames=$START-$END --muted --gl=swangle --concurrency=4 --image-format=jpeg --jpeg-quality=85 --x264-preset=veryfast --log=info
+          echo "Shard \${{ matrix.shard }}: $COMPOSITION frames $START-$END of $TOTAL"
+          npx remotion render src/index.ts "$COMPOSITION" out/shard-\${{ matrix.shard }}.mp4 --frames=$START-$END --muted --gl=swangle --concurrency=4 --image-format=jpeg --jpeg-quality=85 --x264-preset=veryfast --log=info
 
       - name: Upload shard
         uses: actions/upload-artifact@v4
         with:
-          name: shard-${{ matrix.shard }}
-          path: out/shard-${{ matrix.shard }}.mp4
+          name: shard-\${{ matrix.shard }}
+          path: out/shard-\${{ matrix.shard }}.mp4
           if-no-files-found: error
 
   stitch:
@@ -184,8 +192,8 @@ jobs:
 
       - name: Send video to Telegram
         env:
-          TG_TOKEN: ${{ secrets.TG_TOKEN }}
-          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TG_TOKEN: \${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: \${{ secrets.TG_CHAT_ID }}
         run: |
           if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT_ID" ]; then
             echo "::warning::TG_TOKEN/TG_CHAT_ID secrets not set, skipping Telegram send"
@@ -203,14 +211,9 @@ jobs:
           hashtags = (hashtags or '').strip()
           repo_line = 'Repo: bhajhonny/roblox-story-generator'
           caption = '\n'.join(p for p in (title, hashtags) if p)
-          # Idempotent: drop any existing repo line before appending it once.
           caption = caption.replace(repo_line, '')
-          caption = '\n'.join(
-              line.rstrip() for line in caption.splitlines() if line.strip()
-          ).strip()
+          caption = '\n'.join(line.rstrip() for line in caption.splitlines() if line.strip()).strip()
           suffix = ('\n' + repo_line) if caption else repo_line
-          # Telegram video captions are limited to 1024 characters; reserve
-          # room for the repo line (count UTF-16 units, as Telegram does).
           def utf16_len(s):
               return len(s.encode('utf-16-le')) // 2
           caption = caption[:1024].rstrip()
