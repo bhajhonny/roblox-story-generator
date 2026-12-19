@@ -92,14 +92,22 @@ chosen style is recorded as `videoStyle` in `public/scene.json`.
 ## Narration styles
 
 Narration is Hindi (Devanagari script and captions, `hi-IN-SwaraNeural`
-voice) in the `hindi_kids` and `oggy_cartoon` styles; `oggy_sounds`
-has no narration at all; `oggy_dialogue` has no narrator — the
-characters speak Hindi dialogue. Pick a style with the
-`NARRATION_STYLE` environment variable:
+voice) in the `hindi_kids` and `oggy_cartoon` styles; `english_kids`
+is the English version of the five roblox In This Town stories
+(`en-US-AnaNeural` voice, ALL-CAPS captions, English counter labels
+and metadata — Hindi stays the default and is unchanged);
+`oggy_sounds` has no narration at all; `oggy_dialogue` has no
+narrator — the characters speak Hindi dialogue. Pick a style with
+the `NARRATION_STYLE` environment variable:
 
 ```bash
 # Default: cheerful Hindi kids narration
 python scripts/generate_scene.py
+
+# English kids narration (roblox In This Town stories only; TOPIC
+# picks the story, empty TOPIC rotates through the same five daily):
+VIDEO_STYLE=roblox NARRATION_STYLE=english_kids TOPIC=sneeze-dance \
+  python scripts/generate_scene.py
 
 # Oggy-style cartoon mode: same Hindi narration, but exaggerated
 # comedic delivery (per-beat pitch/pace swings), expressive nonverbal
@@ -160,7 +168,7 @@ gate a publish step; `2` means a usage/tooling error (for example
 
 ## "In This Town" story ideas (roblox mode)
 
-Roblox mode has a catalogue of 12 original Hindi kids town-rule ideas
+Roblox mode has a catalogue of 13 original Hindi kids town-rule ideas
 (one absurd visual rule, escalating examples, twist, loop payoff).
 Pick one with the `TOPIC` environment variable:
 
@@ -170,17 +178,21 @@ TOPIC=blink-teleport VIDEO_STYLE=roblox python scripts/generate_scene.py
 TOPIC=rain-laugh     VIDEO_STYLE=roblox python scripts/generate_scene.py
 TOPIC=flower-steps   VIDEO_STYLE=roblox python scripts/generate_scene.py
 TOPIC=nose-lie       VIDEO_STYLE=roblox python scripts/generate_scene.py
+TOPIC=sneeze-dance   VIDEO_STYLE=roblox python scripts/generate_scene.py
 
 # Daily rotation: empty TOPIC in roblox mode deterministically picks
-# a full-script idea by day-of-year % 4, so each day differs.
+# a full-script idea by day-of-year % 5, so each day differs.
 VIDEO_STYLE=roblox python scripts/generate_scene.py
 ```
 
 Full scripts: `blink-teleport` (पलक झपकाओ, टेलीपोर्ट),
 `rain-laugh` (हँसी से बारिश), `flower-steps` (कदमों से फूल),
-`nose-lie` (झूठ से नाक लंबी) — each a 15-beat Hindi kids script
-across the eight sets. Catalogue-only ideas (metadata/outline only
-for now): `shadow-dance`, `echo-street`, `bubble-sneeze`,
+`nose-lie` (झूठ से नाक लंबी), `sneeze-dance` (छींक से सबका नाच,
+counter chip reads छींक: N) — each a 15-beat Hindi kids script
+across the eight sets, and each also has an English version
+(`NARRATION_STYLE=english_kids`, same beats/locations/counters,
+counter chips TELEPORT / LAUGH / FLOWER / LIE / SNEEZE).
+Catalogue-only ideas (metadata/outline only for now): `shadow-dance`, `echo-street`, `bubble-sneeze`,
 `floating-hats`, `mood-houses`, `backward-bell`, `whisper-trees`,
 `pocket-rainbow`. Choosing a catalogue-only or unknown `TOPIC`
 prints a clear warning and falls back to the default
