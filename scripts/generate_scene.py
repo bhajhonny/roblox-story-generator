@@ -40,6 +40,9 @@ Narration style (NARRATION_STYLE environment variable):
                   opening: ~70s of music + laughter + cartoon gibberish
                   babble/meow/honk/boing dialogue sounds only, no spoken
                   words and no captions (words: [] in scene.json).
+    hindi_short   ~31s dilemma short: 7 lines, first-line hook,
+                  twist + comment question (scripts/short_stories.py).
+    english_short same short formula in English.
     oggy_dialogue Hindi DIALOGUE dub style, like the real Oggy Hindi
                   cartoon: NO narrator -- the characters speak short
                   Hindi lines to each other (OGGY cat, squeaky ROACH
@@ -148,9 +151,10 @@ def _resolve_video_style():
 VIDEO_STYLE = _resolve_video_style()
 
 NARRATION_STYLES = (
-    "hindi_kids", "english_kids", "oggy_cartoon", "oggy_sounds",
-    "oggy_dialogue",
+    "hindi_kids", "english_kids", "hindi_short", "english_short",
+    "oggy_cartoon", "oggy_sounds", "oggy_dialogue",
 )
+SHORT_STYLES = ("hindi_short", "english_short")
 
 
 def _resolve_narration_style():
@@ -158,7 +162,8 @@ def _resolve_narration_style():
     # dialogue, no narrator) unless the style was explicitly set.
     default = "oggy_dialogue" if VIDEO_STYLE == "oggy_cartoon" else "hindi_kids"
     value = os.environ.get("NARRATION_STYLE", default).strip().lower()
-    if value == "english_kids" and VIDEO_STYLE == "oggy_cartoon":
+    if value in ("english_kids", "hindi_short", "english_short") \
+            and VIDEO_STYLE == "oggy_cartoon":
         # English scripts exist for roblox In This Town stories only;
         # Oggy stories stay Hindi dialogue/narration.
         print(
@@ -185,7 +190,7 @@ def effective_tempo():
         return TEMPO_OGGY
     if NARRATION_STYLE == "oggy_dialogue":
         return TEMPO_DIALOGUE
-    if NARRATION_STYLE == "english_kids":
+    if NARRATION_STYLE in ("english_kids", "english_short"):
         return TEMPO_ENGLISH
     return TEMPO
 
@@ -222,7 +227,7 @@ OGGY_DELIVERY_BY_EXPRESSION = {
 
 def delivery_for(beat_dict):
     """(rate, pitch) for a beat; default style is exactly RATE/PITCH."""
-    if NARRATION_STYLE == "english_kids":
+    if NARRATION_STYLE in ("english_kids", "english_short"):
         return ENGLISH_RATE, ENGLISH_PITCH
     if NARRATION_STYLE != "oggy_cartoon":
         return RATE, PITCH
@@ -235,7 +240,7 @@ def delivery_for(beat_dict):
 
 def narration_voice():
     """edge-tts voice for plain narration beats in the active style."""
-    if NARRATION_STYLE == "english_kids":
+    if NARRATION_STYLE in ("english_kids", "english_short"):
         return ENGLISH_VOICE
     return VOICE
 
@@ -1089,6 +1094,55 @@ def select_roblox_story(topic, language=None):
     story, idea = pick(selected)
     return story, idea, selection("", selected, "rotation", day=day)
 
+
+
+
+def select_short_story(topic):
+    """Pick a ~31s dilemma short; empty TOPIC rotates daily."""
+    from short_stories import SHORT_STORIES, SHORT_TOPICS, STAGING
+    english = NARRATION_STYLE == "english_short"
+    topic = (topic or "").strip().lower()
+    if topic in SHORT_STORIES:
+        selected, mode, day = topic, "explicit", None
+    else:
+        if topic:
+            print(f"WARNING: unknown short TOPIC={topic!r}; rotating.",
+                  file=sys.stderr)
+        day = datetime.date.today().timetuple().tm_yday
+        selected = SHORT_TOPICS[day % len(SHORT_TOPICS)]
+        mode = "rotation" if not topic else "unknown-fallback"
+    data = SHORT_STORIES[selected]
+    lines = data["en" if english else "hi"]
+    beats = []
+    for i, (text, st) in enumerate(zip(lines, STAGING)):
+        loc, cam, act, expr, other, oact, oexpr, side, crowd = st
+        beats.append(beat(
+            f"short_{i + 1}", text, loc, cam, act, expr,
+            other_variant=other, other_action=oact,
+            other_expression=oexpr, other_side=side, crowd=crowd,
+            counter=i + 1 if i < 6 else None,
+            teleport_at=0.5 if i in (0, 5) else None,
+            huss_from=(-0.6, 0), huss_to=(0.6, 0),
+        ))
+    story = {
+        "title": data["title_en" if english else "title_hi"],
+        "description": lines[0] + " " + lines[-1],
+        "hashtags": (["#english", "#roblox", "#shorts", "#dilemma"]
+                     if english else
+                     ["#hindi", "#roblox", "#shorts", "#hindikahani"]),
+        "counterLabel": "SHORT" if english else "शॉर्ट",
+        "beats": beats,
+    }
+    idea = {"id": selected, "title": story["title"], "rule": lines[0],
+            "hook": lines[0], "escalation": lines[1:5],
+            "twist": lines[5], "payoff": lines[6],
+            "lengthTier": "short", "fullScript": True}
+    selection = {"requestedTopic": topic, "selectedTopic": selected,
+                 "mode": mode, "format": "short31",
+                 "language": "english" if english else "hindi"}
+    if day is not None:
+        selection["dayOfYear"] = day
+    return story, idea, selection
 
 
 # --- Oggy Hindi dialogue script (oggy_dialogue) ---------------------------
@@ -2602,6 +2656,10 @@ def main():
         story, selection = select_oggy_story(topic)
         description = story["description"]
         hashtags = story["hashtags"]
+    elif NARRATION_STYLE in SHORT_STYLES:
+        story, idea, selection = select_short_story(topic)
+        description = story["description"] + "\n" + AI_DISCLOSURE
+        hashtags = list(story["hashtags"]) + ["#RobloxInThisTown"]
     else:
         story, idea, selection = select_roblox_story(topic)
         if hook_short:
