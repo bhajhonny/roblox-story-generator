@@ -14,7 +14,7 @@ type MythScene = {
   fps?: number; durationInFrames?: number; title?: string; beats?: MythBeat[];
   words?: {text: string; start: number; end: number}[]; counterLabel?: string;
 };
-const data = sceneJson as unknown as MythScene;
+const data = sceneJson as unknown as MythScene & {storyId?: string};
 const colors: Record<string, string> = {
   shiva: '#79b8d8', hanuman: '#c96d35', krishna: '#477cc4',
 };
@@ -117,6 +117,48 @@ const Deity: React.FC<{kind: string; frame: number; mood: string; action: string
   </group>;
 };
 
+
+// Expanded supporting cast: Nandi, Parvati, Rama, Lakshmana, sages and wildlife.
+const SupportFigure: React.FC<{kind: string; x: number; z: number; frame: number}> = ({kind,x,z,frame}) => {
+  const bob = Math.sin(frame*0.035+x)*0.035;
+  if(kind==='nandi') return <group position={[x,0.12+bob,z]} scale={0.72}>
+    <mesh position={[0,0.65,0]} scale={[1.05,0.68,0.58]}><sphereGeometry args={[0.72,20,14]}/><meshStandardMaterial color="#eee9dc"/></mesh>
+    <mesh position={[0.55,1.08,0.02]}><sphereGeometry args={[0.43,18,14]}/><meshStandardMaterial color="#eee9dc"/></mesh>
+    <mesh position={[0.32,1.45,0]} rotation={[0,0,-0.4]}><coneGeometry args={[0.11,0.42,8]}/><meshStandardMaterial color="#eee9dc"/></mesh>
+    <mesh position={[0.78,1.45,0]} rotation={[0,0,0.4]}><coneGeometry args={[0.11,0.42,8]}/><meshStandardMaterial color="#eee9dc"/></mesh>
+    <mesh position={[0.9,1.02,0.36]}><sphereGeometry args={[0.045,10,8]}/><meshBasicMaterial color="#29221d"/></mesh>
+    {[[-0.55,0.3],[-0.1,0.3],[0.45,0.3]].map(([px,py],i)=><mesh key={i} position={[px,py,0]}><cylinderGeometry args={[0.12,0.14,0.55,10]}/><meshStandardMaterial color="#e9e0cf"/></mesh>)}
+    <mesh position={[0.05,1.28,0]}><torusGeometry args={[0.38,0.055,8,20]}/><meshStandardMaterial color="#d5a13b" metalness={0.45}/></mesh>
+  </group>;
+  const parvati=kind==='parvati', rama=kind==='rama', lakshmana=kind==='lakshmana';
+  const skin=parvati?'#d99a78':rama?'#4e83c4':'#bd805b';
+  return <group position={[x,bob,z]} scale={0.72}>
+    <mesh position={[0,0.88,0]}><capsuleGeometry args={[0.34,0.72,5,12]}/><meshStandardMaterial color={parvati?'#b94f72':rama?'#e8b64c':'#4d9b68'}/></mesh>
+    <mesh position={[0,1.82,0]}><sphereGeometry args={[0.38,20,16]}/><meshStandardMaterial color={skin}/></mesh>
+    {[-0.13,0.13].map((x,i)=><mesh key={i} position={[x,1.9,0.34]}><sphereGeometry args={[0.04,10,8]}/><meshBasicMaterial color="#201a18"/></mesh>)}
+    <mesh position={[0,2.22,0]}><coneGeometry args={[0.28,0.46,8]}/><meshStandardMaterial color="#d9a83e" metalness={0.35}/></mesh>
+    <mesh position={[0,1.34,0.34]}><torusGeometry args={[0.28,0.045,8,20]}/><meshStandardMaterial color="#e7bd63" metalness={0.5}/></mesh>
+    {parvati?<mesh position={[0,1.85,-0.16]}><sphereGeometry args={[0.4,14,10]}/><meshStandardMaterial color="#24202a"/></mesh>:null}
+    {(rama||lakshmana)?<mesh position={[0.58,1.2,0]} rotation={[0,0,0.18]}><cylinderGeometry args={[0.025,0.025,1.8,6]}/><meshStandardMaterial color="#c99545"/></mesh>:null}
+  </group>;
+};
+const SupportingCast: React.FC<{storyId: string; beatIndex: number; frame: number}> = ({storyId,beatIndex,frame}) => {
+  let cast:string[]=[];
+  if(storyId==='shiva-kailash') cast=beatIndex<3?['nandi','sage']:beatIndex<8?['nandi','deer']:['sage','deer'];
+  if(storyId==='shiva-ganga') cast=beatIndex<4?['parvati','nandi']:beatIndex<9?['sage','deer']:['parvati','sage'];
+  if(storyId==='shiva-neelkanth') cast=beatIndex<5?['parvati','sage']:['parvati','nandi'];
+  if(storyId==='hanuman-sanjeevani') cast=beatIndex<3?['rama','lakshmana']:beatIndex<9?['sage','deer']:['rama','lakshmana'];
+  return <group>
+    {cast.map((kind,i)=>kind==='deer'?<group key={kind+i} position={[-2.25+i*4.5,0.1,-0.7]} scale={0.48}>
+      <mesh position={[0,0.72,0]} scale={[1.1,0.62,0.55]}><sphereGeometry args={[0.55,14,10]}/><meshStandardMaterial color="#b98250"/></mesh>
+      <mesh position={[0.55,1.08,0]}><sphereGeometry args={[0.25,14,10]}/><meshStandardMaterial color="#b98250"/></mesh>
+      <mesh position={[0.66,1.13,0.22]}><sphereGeometry args={[0.035,8,6]}/><meshBasicMaterial color="#211914"/></mesh>
+      {[[-0.5,0.25],[-0.1,0.25],[0.35,0.25]].map(([x,y],j)=><mesh key={j} position={[x,y,0]}><cylinderGeometry args={[0.06,0.07,0.5,7]}/><meshStandardMaterial color="#8a5d3c"/></mesh>)}
+    </group>:<SupportFigure key={kind+i} kind={kind} x={-2.15+i*4.3} z={-0.45} frame={frame}/>)}
+    {Array.from({length:12},(_,i)=><mesh key={'spark'+i} position={[-3.6+(i*0.66)%7.2,1.0+(i%5)*0.62,-1.6]}><sphereGeometry args={[0.035+(i%3)*0.012,8,6]}/><meshBasicMaterial color={i%2?'#fff0ae':'#a8e8ff'} transparent opacity={0.55+0.25*Math.sin(frame*0.04+i)}/></mesh>)}
+  </group>;
+};
+
 const Environment: React.FC<{place: string; frame: number}> = ({place,frame}) => {
   const sky = places[place] || '#a9cbe5';
   return <group>
@@ -149,14 +191,14 @@ export const IndianMythologyStory: React.FC = () => {
   const active = beat || {id:'intro',deity:'shiva',place:'kailash',prop:'trident',mood:'wonder',action:'idle',start:0,end:5};
   const progress = ease((time-active.start)/Math.max(0.1,active.end-active.start));
   const cameraX = active.cameraMove === 'orbit' ? Math.sin(frame*0.012)*0.8 : active.cameraMove === 'track' ? interpolate(progress,[0,1],[-0.6,0.6]) : 0;
-  const cameraZ = active.cameraMove === 'push' ? interpolate(progress,[0,1],[11,8.4]) : active.cameraMove === 'close' ? 8.7 : 10;
+  const cameraZ = active.cameraMove === 'push' ? interpolate(progress,[0,1],[10,7.9]) : active.cameraMove === 'close' ? 8.1 : 9.1;
   const word = wordAt(data.words,time);
   const wordScale = word ? 1 + 0.16 * (1 - clamp((time-word.start)/0.16)) : 1;
   const entrance = spring({frame:Math.max(0,frame-Math.round(active.start*fps)),fps,config:{damping:14,stiffness:120}});
   return <AbsoluteFill style={{backgroundColor:'#a9cbe5'}}>
     <ThreeCanvas width={1080} height={1920} dpr={1} gl={{antialias:false,stencil:false,powerPreference:'high-performance'}} camera={{fov:39,position:[cameraX,3.1,cameraZ]}}>
       <Environment place={active.place || 'kailash'} frame={frame}/>
-      <group position={[0,0.1,0]} scale={0.9+0.1*entrance}>
+      <group position={[0,0.1,0]} scale={1.08+0.08*entrance}>
         <Deity kind={active.deity || 'shiva'} frame={frame} mood={active.mood || 'wonder'} action={active.action || 'idle'} prop={active.prop || 'aura'}/>
       </group>
     </ThreeCanvas>
