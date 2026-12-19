@@ -65,13 +65,21 @@ Pick the story with the `VIDEO_STYLE` environment variable:
 # Default: Huss blink-teleport Roblox story
 python scripts/generate_scene.py
 
-# Oggy cartoon: blue cat hero ओगी vs three mischievous cockroaches
-# (fridge-cheese chase, banana slip, honks and laughs), same 15-beat
-# structure/locations. Hindi DIALOGUE by default (oggy_dialogue
-# below): no narrator, the characters speak Hindi lines to each
-# other like the real Oggy Hindi cartoon dub. Set NARRATION_STYLE
-# explicitly for sounds-only or Hindi narration instead.
+# Oggy cartoon: blue cat hero ओगी vs three mischievous cockroaches,
+# same 15-beat structure/locations. Hindi DIALOGUE by default
+# (oggy_dialogue below): no narrator, the characters speak Hindi
+# lines to each other like the real Oggy Hindi cartoon dub. Set
+# NARRATION_STYLE explicitly for sounds-only or Hindi narration.
+# TOPIC picks one of four Oggy dialogue stories; empty TOPIC rotates
+# daily (day-of-year % 4), unknown ids warn and use the rotation pick:
+#   oggy-cheese    fridge-cheese chase (original)
+#   oggy-shadow    ओगी की छाया: torch/tape shadow play, fear chased away
+#   oggy-birthday  surprise birthday: hidden cake, balloons, sharing
+#   oggy-rain      rain: umbrella, mud slip, paper boat, pakode
 VIDEO_STYLE=oggy_cartoon python scripts/generate_scene.py
+TOPIC=oggy-shadow   VIDEO_STYLE=oggy_cartoon python scripts/generate_scene.py
+TOPIC=oggy-birthday VIDEO_STYLE=oggy_cartoon python scripts/generate_scene.py
+TOPIC=oggy-rain     VIDEO_STYLE=oggy_cartoon python scripts/generate_scene.py
 
 # Oggy cartoon WITH exaggerated Hindi narration, explicitly:
 VIDEO_STYLE=oggy_cartoon NARRATION_STYLE=oggy_cartoon \
@@ -178,10 +186,14 @@ for now): `shadow-dance`, `echo-street`, `bubble-sneeze`,
 prints a clear warning and falls back to the default
 `blink-teleport` story.
 
-Note: the workflow default is `video_style=oggy_cartoon`, which is
-unaffected by `TOPIC`/rotation. Rotation only applies when rendering
-roblox mode with an empty topic; set `TOPIC=blink-teleport` to pin
-the original story.
+Note: the workflow default is `video_style=oggy_cartoon` with an
+empty topic, so the daily run rotates through the four Oggy dialogue
+stories (`oggy-cheese`/`oggy-shadow`/`oggy-birthday`/`oggy-rain`) by
+day-of-year % 4 — a different video each day. Set `TOPIC` to an Oggy
+story id to pin one in oggy mode, or `TOPIC=blink-teleport` to pin
+the original story in roblox mode. Oggy `scene.json`/`metadata.json`
+record the pick as `storyId` + `topicSelection`
+(explicit/rotation/unknown-fallback).
 
 `metadata.json` (and `scene.json`) for roblox mode record the pick
 (`topicSelection`: explicit/rotation/fallback), the full idea

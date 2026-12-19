@@ -16,7 +16,11 @@ The TOPIC environment variable selects an "In This Town" story idea
 (IDEA_CATALOGUE) in roblox mode: a full-script idea id renders that
 story, a catalogue-only or unknown id falls back to the default story
 with a warning, and an empty TOPIC rotates deterministically through
-the full-script ideas by day-of-year. Oggy mode ignores TOPIC.
+the full-script ideas by day-of-year. In oggy mode TOPIC instead
+selects an Oggy dialogue story (OGGY_STORIES: oggy-cheese,
+oggy-shadow, oggy-birthday, oggy-rain); an empty TOPIC rotates
+through them daily (day-of-year % 4) and an unknown id warns and
+falls back to that day's rotation pick.
 
 Narration style (NARRATION_STYLE environment variable):
     hindi_kids    (default) cheerful Hindi kids narration, unchanged.
@@ -43,10 +47,11 @@ Unknown values fall back to the video style's default with a warning.
 
 Video style (VIDEO_STYLE environment variable):
     roblox        (default) Huss blink-teleport story, unchanged.
-    oggy_cartoon  Hindi slapstick story: blue cat hero ओगी vs three
-                  mischievous cockroaches (fridge-cheese chase, banana
-                  slip, honk/laugh/grunt moments), same 15-beat
+    oggy_cartoon  Hindi slapstick stories: blue cat hero ओगी vs three
+                  mischievous cockroaches (cheese chase, shadow play,
+                  surprise birthday, rain/pakode), same 15-beat
                   structure/locations so the renderer works unchanged.
+                  TOPIC picks the story; empty TOPIC rotates daily.
                   Defaults NARRATION_STYLE to oggy_dialogue (Hindi
                   character dialogue, no narrator) unless it is
                   explicitly set.
@@ -838,6 +843,253 @@ DIALOGUE_VOICES = {
 }
 
 
+# --- Oggy dialogue story catalogue (daily rotation) ----------------------
+# Four original Hindi dialogue stories, same 15 beat ids/locations/
+# params/partners and speaker pattern as oggy-cheese above, so the
+# renderer, SFX placement and voices work unchanged. TOPIC selects a
+# story in oggy mode; empty TOPIC rotates by day-of-year % 4.
+OGGY_SHADOW_DIALOGUE = {
+    "hook": [("OGGY", "अरे! मेरी परछाई हिल रही!"),
+             ("ROACH", "छाया हमारी दोस्त है!"),
+             ("OGGY", "रुको! तुम छिपे कहाँ हो?")],
+    "exception": [("ROACH", "एक दो तीन! छाया पकड़ो!"),
+                  ("OGGY", "मैं दौड़ूँ, छाया दौड़े!")],
+    "wardrobe": [("OGGY", "अलमारी में कौन छिपा है?"),
+                 ("ROACH", "टॉर्च जलाओ! हम चमकेंगे!"),
+                 ("OGGY", "मेरी टेप कहाँ गई?")],
+    "fridge": [("MOM", "ओगी, फ्रिज पर छाया किसकी?"),
+               ("OGGY", "मम्मी, कॉकरोच छाया बना रहे!"),
+               ("ROACH", "बड़ा भूत! ही ही ही!")],
+    "no_blink": [("OGGY", "चुपके चुपके, एक दो तीन..."),
+                 ("ROACH", "टेप सामने है, संभलकर!"),
+                 ("OGGY", "ऊँह! मैं चिपक गया!")],
+    "teachers_desk": [("TEACHER", "दीवार पर छाया किसने बनाई?"),
+                      ("ROACH", "खरगोश! तितली! देखो देखो!"),
+                      ("OGGY", "टीचर, ये कॉकरोच की कला!")],
+    "loophole": [("OGGY", "तरकीब सूझी! टॉर्च इधर घुमाओ!"),
+                 ("ROACH", "छाया छोटी हो गई!"),
+                 ("OGGY", "गिनो, एक दो तीन!")],
+    "basketball": [("OGGY", "छाया उछली! पकड़ो पकड़ो!"),
+                   ("ROACH", "बॉल अंदर! छाया जीती!"),
+                   ("OGGY", "नंबर नौ! शाबाश दोस्तों!")],
+    "cinema_montage": [("ROACH", "सिनेमा में बड़ी छाया हमारी!"),
+                       ("OGGY", "पर्दे पर तुम ही तुम!"),
+                       ("BULLY", "लाइन में शोर किसने मचाया?")],
+    "bully_passenger": [("BULLY", "रास्ता बंद है! हटो!"),
+                        ("ROACH", "भूत की छाया आ गई!"),
+                        ("OGGY", "डरो मत! ये खेल है!")],
+    "sneeze_chain": [("OGGY", "आछी! छाया भी काँप गई!"),
+                     ("ROACH", "आछी पॉप! छाया नाची!"),
+                     ("OGGY", "मैं गेंद बन गया!")],
+    "rooftop_edge": [("OGGY", "रुको दोस्तों! किनारे मत जाओ!"),
+                     ("BEN", "ओगी, हाथ पकड़ो संभलकर!"),
+                     ("ROACH", "चाँदनी में छाया सुंदर!")],
+    "ben_plan": [("BEN", "टॉर्च बंद करो, डर भागेगा!"),
+                 ("OGGY", "एक दो तीन, आँखें खोलो!"),
+                 ("ROACH", "डर गया! हम हँसेंगे!")],
+    "home_kitchen": [("OGGY", "पॉप! हम रसोई में आए!"),
+                     ("BEN", "वाह! छाया दोस्त बन गई!"),
+                     ("ROACH", "टेप से तारा बनाएँगे!")],
+    "ending_loop": [("MOM", "ओगी, दिन कैसा रहा?"),
+                    ("ROACH", "कल फिर छाया खेलेंगे?"),
+                    ("OGGY", "हा हा! ज़रूर दोस्तों!")],
+}
+
+OGGY_BIRTHDAY_DIALOGUE = {
+    "hook": [("OGGY", "अरे! मेरा केक कहाँ गया?"),
+             ("ROACH", "सरप्राइज़ है! आँखें बंद करो!"),
+             ("OGGY", "रुको कॉकरोच! बताओ बताओ!")],
+    "exception": [("ROACH", "एक दो तीन! गुब्बारे फुलाओ!"),
+                  ("OGGY", "आज किसका जन्मदिन है?")],
+    "wardrobe": [("OGGY", "अलमारी में रंगीन क्या है?"),
+                 ("ROACH", "टोपी पहनो! हम नाच रहे!"),
+                 ("OGGY", "मेरी टोपी वापस करो!")],
+    "fridge": [("MOM", "ओगी, फ्रिज किसने सजाया?"),
+               ("OGGY", "मम्मी, केक पर कॉकरोच हैं!"),
+               ("ROACH", "मोमबत्ती जलाओ! गाना गाएँगे!")],
+    "no_blink": [("OGGY", "चुपके चुपके, एक दो तीन..."),
+                 ("ROACH", "गुब्बारा सामने है, संभलकर!"),
+                 ("OGGY", "ऊँह! गुब्बारा फूट गया!")],
+    "teachers_desk": [("TEACHER", "क्लास में गाना किसने गाया?"),
+                      ("ROACH", "जन्मदिन मुबारक! टिन टिन!"),
+                      ("OGGY", "टीचर, कॉकरोच पार्टी कर रहे!")],
+    "loophole": [("OGGY", "तरकीब सूझी! केक की खुशबू!"),
+                 ("ROACH", "केक कहाँ है? बताओ बताओ!"),
+                 ("OGGY", "गिनो, एक दो तीन!")],
+    "basketball": [("OGGY", "गुब्बारा उछला! पकड़ो पकड़ो!"),
+                   ("ROACH", "बॉल अंदर! पार्टी जीती!"),
+                   ("OGGY", "नंबर नौ! शाबाश दोस्तों!")],
+    "cinema_montage": [("ROACH", "सिनेमा में पार्टी हम करेंगे!"),
+                       ("OGGY", "टिकट भी नहीं लिया तुमने!"),
+                       ("BULLY", "लाइन में धक्का किसने दिया?")],
+    "bully_passenger": [("BULLY", "रास्ता बंद है! हटो!"),
+                        ("ROACH", "केक खिलाओ! दोस्त बन जाओ!"),
+                        ("OGGY", "आओ! सब साथ खाएँगे!")],
+    "sneeze_chain": [("OGGY", "आछी! मोमबत्ती बुझ गई!"),
+                     ("ROACH", "आछी पॉप! फिर जलाओ!"),
+                     ("OGGY", "मैं गेंद बन गया!")],
+    "rooftop_edge": [("OGGY", "रुको दोस्तों! किनारे मत जाओ!"),
+                     ("BEN", "ओगी, हाथ पकड़ो संभलकर!"),
+                     ("ROACH", "छत पर पार्टी सुंदर!")],
+    "ben_plan": [("BEN", "आँखें बंद करो, इच्छा सोचो!"),
+                 ("OGGY", "एक दो तीन, फूँक मारो!"),
+                 ("ROACH", "इच्छा पूरी! कूद लगाओ!")],
+    "home_kitchen": [("OGGY", "पॉप! हम रसोई में आए!"),
+                     ("BEN", "वाह! सरप्राइज़ केक मिला!"),
+                     ("ROACH", "बाँटकर खाएँगे! वाह वाह!")],
+    "ending_loop": [("MOM", "ओगी, दिन कैसा रहा?"),
+                    ("ROACH", "कल फिर पार्टी करेंगे?"),
+                    ("OGGY", "हा हा! ज़रूर दोस्तों!")],
+}
+
+OGGY_RAIN_DIALOGUE = {
+    "hook": [("OGGY", "अरे! बारिश आ गई!"),
+             ("ROACH", "कागज़ की नाव चलाएँगे!"),
+             ("OGGY", "रुको! मेरा छाता कहाँ?")],
+    "exception": [("ROACH", "एक दो तीन! बूँदें गिनो!"),
+                  ("OGGY", "मैं भीग गया पूरा!")],
+    "wardrobe": [("OGGY", "अलमारी में छाता कहाँ है?"),
+                 ("ROACH", "हम छाते पर नाच रहे!"),
+                 ("OGGY", "मेरा छाता वापस करो!")],
+    "fridge": [("MOM", "ओगी, फ्रिज किसने खोला?"),
+               ("OGGY", "मम्मी, पकोड़े की खुशबू आई!"),
+               ("ROACH", "गरम पकोड़े! वाह वाह!")],
+    "no_blink": [("OGGY", "चुपके चुपके, एक दो तीन..."),
+                 ("ROACH", "कीचड़ सामने है, संभलकर!"),
+                 ("OGGY", "ऊँह! मैं फिसल गया!")],
+    "teachers_desk": [("TEACHER", "क्लास में पानी किसने गिराया?"),
+                      ("ROACH", "नाव तैरी! छप छप!"),
+                      ("OGGY", "टीचर, कॉकरोच नाव चला रहे!")],
+    "loophole": [("OGGY", "तरकीब सूझी! बड़ा पत्ता लाओ!"),
+                 ("ROACH", "पत्ता छाता बन गया!"),
+                 ("OGGY", "गिनो, एक दो तीन!")],
+    "basketball": [("OGGY", "नाव उछली! पकड़ो पकड़ो!"),
+                   ("ROACH", "बॉल अंदर! बारिश जीती!"),
+                   ("OGGY", "नंबर नौ! शाबाश दोस्तों!")],
+    "cinema_montage": [("ROACH", "सिनेमा में छाता हम खोलेंगे!"),
+                       ("OGGY", "पीछे वालों को दिखेगा नहीं!"),
+                       ("BULLY", "लाइन में धक्का किसने दिया?")],
+    "bully_passenger": [("BULLY", "रास्ता बंद है! हटो!"),
+                        ("ROACH", "कीचड़ में फिसल जाओगे!"),
+                        ("OGGY", "छाता लो! साथ चलो!")],
+    "sneeze_chain": [("OGGY", "आछी! बारिश में छींक आई!"),
+                     ("ROACH", "आछी पॉप! बूँदें उड़ीं!"),
+                     ("OGGY", "मैं गेंद बन गया!")],
+    "rooftop_edge": [("OGGY", "रुको दोस्तों! किनारे मत जाओ!"),
+                     ("BEN", "ओगी, हाथ पकड़ो संभलकर!"),
+                     ("ROACH", "इंद्रधनुष देखो! कितना सुंदर!")],
+    "ben_plan": [("BEN", "आँखें बंद करो, धूप सोचो!"),
+                 ("OGGY", "एक दो तीन, छाता खोलो!"),
+                 ("ROACH", "धूप आई! कूद लगाओ!")],
+    "home_kitchen": [("OGGY", "पॉप! हम रसोई में आए!"),
+                     ("BEN", "वाह! गरम पकोड़े मिले!"),
+                     ("ROACH", "बाँटकर खाएँगे! वाह वाह!")],
+    "ending_loop": [("MOM", "ओगी, दिन कैसा रहा?"),
+                    ("ROACH", "कल फिर नाव चलाएँगे?"),
+                    ("OGGY", "हा हा! ज़रूर दोस्तों!")],
+}
+
+OGGY_HASHTAGS = ["#oggy", "#hindi", "#cartoon", "#kidsshorts", "#shorts"]
+
+
+def _oggy_catalogue_story(title, description, dialogue, beat_texts=None):
+    """Story dict from a dialogue script on the shared beat templates.
+
+    Beat text defaults to the joined dialogue lines, so oggy_sounds
+    timing (word-count weights) and oggy_cartoon narration follow the
+    selected story; oggy-cheese keeps its original narration texts.
+    """
+    base_beats = STORIES[DEFAULT_TOPIC]["beats"]
+    assert set(dialogue) == {b["id"] for b in base_beats}
+    if beat_texts is None:
+        beat_texts = [
+            " ".join(line for _speaker, line in dialogue[b["id"]])
+            for b in base_beats
+        ]
+    assert len(beat_texts) == len(base_beats)
+    return {
+        "title": title,
+        "description": description,
+        "hashtags": list(OGGY_HASHTAGS),
+        "dialogue": dialogue,
+        "beats": [
+            {**base, "text": text}
+            for base, text in zip(base_beats, beat_texts)
+        ],
+    }
+
+
+OGGY_STORIES = {
+    "oggy-cheese": _oggy_catalogue_story(
+        OGGY_STORY["title"], OGGY_STORY["description"],
+        OGGY_DIALOGUE, beat_texts=OGGY_BEAT_TEXTS,
+    ),
+    "oggy-shadow": _oggy_catalogue_story(
+        "🐱 ओगी की छाया! 🪳 टॉर्च, टेप और कॉकरोच का खेल! 👻",
+        "दोस्तों, ओगी की परछाई हिलने लगी! तीन शरारती कॉकरोच टॉर्च "
+        "और टेप से छाया का खेल खेल रहे हैं! डर भागा, दोस्ती जीती! "
+        "आओ देखें, आज क्या मज़ेदार हुआ!",
+        OGGY_SHADOW_DIALOGUE,
+    ),
+    "oggy-birthday": _oggy_catalogue_story(
+        "🐱 ओगी का सरप्राइज़ जन्मदिन! 🪳 केक, गुब्बारे और पार्टी! 🎂",
+        "दोस्तों, ओगी का केक गायब! तीन शरारती कॉकरोच ने सरप्राइज़ "
+        "जन्मदिन पार्टी छिपाई है! गुब्बारे, मोमबत्ती और बाँटकर खाया "
+        "केक! आओ देखें, आज क्या मज़ेदार हुआ!",
+        OGGY_BIRTHDAY_DIALOGUE,
+    ),
+    "oggy-rain": _oggy_catalogue_story(
+        "🐱 ओगी और बारिश! 🪳 कागज़ की नाव और गरम पकोड़े! 🌧️",
+        "दोस्तों, बारिश आ गई! ओगी का छाता गायब, कॉकरोच कागज़ की "
+        "नाव चला रहे हैं और रसोई में गरम पकोड़े बन रहे हैं! आओ "
+        "देखें, आज क्या मज़ेदार हुआ!",
+        OGGY_RAIN_DIALOGUE,
+    ),
+}
+# Rotation order for the daily pick (deterministic day-of-year % 4).
+OGGY_STORY_IDS = list(OGGY_STORIES)
+
+
+def select_oggy_story(topic):
+    """Pick the Oggy story for a raw TOPIC value.
+
+    Returns (story, selection): explicit story id, or empty/unknown
+    TOPIC -> deterministic daily rotation (day-of-year % 4), with a
+    warning for unknown ids.
+    """
+    topic = (topic or "").strip().lower()
+    if topic in OGGY_STORIES:
+        return OGGY_STORIES[topic], {
+            "requestedTopic": topic,
+            "selectedTopic": topic,
+            "storyId": topic,
+            "mode": "explicit",
+        }
+    day = datetime.date.today().timetuple().tm_yday
+    selected = OGGY_STORY_IDS[day % len(OGGY_STORY_IDS)]
+    if topic:
+        print(
+            f"WARNING: unknown Oggy TOPIC={topic!r}; falling back to "
+            f"daily rotation pick {selected!r}. Oggy stories: "
+            f"{', '.join(OGGY_STORY_IDS)}.",
+            file=sys.stderr,
+        )
+        mode = "unknown-fallback"
+    else:
+        print(
+            f"TOPIC empty: Oggy daily rotation day {day} % "
+            f"{len(OGGY_STORY_IDS)} -> {selected!r}."
+        )
+        mode = "rotation"
+    return OGGY_STORIES[selected], {
+        "requestedTopic": topic,
+        "selectedTopic": selected,
+        "storyId": selected,
+        "mode": mode,
+        "dayOfYear": day,
+    }
+
+
 # Beats that also get a whoosh: the sneeze-chain reversal and the
 # think-of-home twist.
 WHOOSH_BEAT_IDS = {"sneeze_chain", "home_kitchen"}
@@ -1153,10 +1405,11 @@ def generate_voiceover(beats):
     return timed_beats, words, total
 
 
-def generate_dialogue_voiceover(beats):
+def generate_dialogue_voiceover(beats, dialogue=None):
     """oggy_dialogue: Hindi character dialogue, NO narrator.
 
-    Each beat's lines (OGGY_DIALOGUE) are synthesized per speaker with
+    Each beat's lines (the selected story's dialogue script) are
+    synthesized per speaker with
     that character's edge-tts voice/rate/pitch, tempo-shifted by
     TEMPO_DIALOGUE via apply_tempo inside synthesize_beat (word
     boundaries scaled with it). Beat timing = sum of its line
@@ -1167,12 +1420,13 @@ def generate_dialogue_voiceover(beats):
     Returns (timed_beats, words, total).
     """
     print("oggy_dialogue: Hindi dialogue dub, no narrator.")
+    dialogue = dialogue or OGGY_DIALOGUE
     segments = []  # (file, gap_after_seconds)
     timed_beats = []
     words = []
     cursor = 0.0
     for beat in beats:
-        lines = OGGY_DIALOGUE.get(beat["id"]) or [("OGGY", beat["text"])]
+        lines = dialogue.get(beat["id"]) or [("OGGY", beat["text"])]
         beat_start = cursor
         for line_i, (speaker, line) in enumerate(lines):
             voice, rate, pitch = DIALOGUE_VOICES.get(
@@ -1981,8 +2235,9 @@ def main():
     idea = None
     selection = None
     if VIDEO_STYLE == "oggy_cartoon":
-        # Oggy default unaffected by the topic picker / rotation.
-        story = OGGY_STORY
+        # TOPIC selects an Oggy dialogue story; empty TOPIC rotates
+        # daily through OGGY_STORIES (unknown ids warn + rotation).
+        story, selection = select_oggy_story(topic)
         description = story["description"]
         hashtags = story["hashtags"]
     else:
@@ -2002,7 +2257,7 @@ def main():
             beats, words, total = generate_sounds_voiceover(story["beats"])
         elif NARRATION_STYLE == "oggy_dialogue":
             beats, words, total = generate_dialogue_voiceover(
-                story["beats"]
+                story["beats"], story.get("dialogue")
             )
         else:
             beats, words, total = generate_voiceover(story["beats"])
@@ -2021,6 +2276,7 @@ def main():
         "topic": selection["selectedTopic"] if selection else topic,
         "requestedTopic": topic,
         "topicSelection": selection,
+        "storyId": selection["selectedTopic"] if selection else topic,
         "narrationStyle": NARRATION_STYLE,
         "videoStyle": VIDEO_STYLE,
         "beats": beats,
@@ -2042,8 +2298,10 @@ def main():
         "description": description,
         "hashtags": hashtags,
     }
-    if idea is not None:
+    if selection is not None:
         metadata["topicSelection"] = selection
+        metadata["storyId"] = selection["selectedTopic"]
+    if idea is not None:
         metadata["storyIdea"] = idea
         metadata["scriptStructure"] = {
             "hook": idea["hook"],
