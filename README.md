@@ -45,16 +45,19 @@ Run it from **Actions → Render Roblox Video → Run workflow**:
 Choose one separate generation mode:
 - `roblox`: English-only In This Town stories (~100 seconds).
 - `hanuman_hindi`: Hindi-only Hanuman / Sanjeevani story.
-- `shiva_hindi`: Hindi-only Shiva / Mount Kailash story.
+- `shiva_hindi`: Hindi-only Shiva stories, rotating among three original storylines:
+  1. Mahadev and the calm message of Mount Kailash.
+  2. Shiva and the sacred descent of the Ganga.
+  3. Neelkanth and the selfless protection of creation.
 
-Each mythology mode selects its own story automatically. The Roblox topic field applies only to Roblox stories.
+Shiva videos include the Hindi mantra refrain **"ॐ नमः शिवाय, हर हर महादेव"**, an original locally synthesized devotional instrumental bed (drone, pulse and bell-like tones), and original Hindi narration. The generated track is not a recording or imitation of a commercial devotional song. Hanuman and Shiva remain separate modes; the Roblox topic field applies only to Roblox stories.
 
 The two mythology modes create Hindi narration and render the `IndianMythology` Remotion composition at 1080×1920 / 24fps. Hanuman's story follows the Sanjeevani mission; Shiva's story focuses on compassion and balance on Kailash. Retellings are respectful, family-friendly interpretations; they are not presented as verbatim scripture.
 
 Local generation:
 ```bash
 VIDEO_STYLE=hanuman_hindi python scripts/generate_mythology.py
-VIDEO_STYLE=shiva_hindi python scripts/generate_mythology.py
+VIDEO_STYLE=shiva_hindi python scripts/generate_mythology.py  # rotates across 3 Shiva stories
 npx remotion render src/index.ts IndianMythology out/mythology.mp4 \
   --gl=swangle --concurrency=3
 ```
