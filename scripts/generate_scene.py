@@ -61,6 +61,12 @@ Video style (VIDEO_STYLE environment variable):
                   explicitly set.
 Unknown values fall back to roblox with a warning.
 
+Script variant (roblox mode only): TOPIC=<topic>-short or
+SCRIPT_VARIANT=hook_short selects the hook-first short cut (~31-60s):
+first beat poses the dilemma inside the first ~2s hook card, repeat
+beats are dropped and lines are trimmed at word boundaries. Default
+is the full ~100s script, unchanged. Oggy mode ignores the variant.
+
 Outputs:
     public/voiceover.mp3
     public/sfx.mp3
@@ -78,6 +84,13 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from caption_text import (
+    grapheme_length,
+    repair_word_timings,
+    split_caption_words,
+)
+from hook_script import make_hook_short_story, parse_topic_variant
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
@@ -1572,9 +1585,11 @@ def synthesize_beat(text, path, rate=RATE, pitch=PITCH, voice=VOICE,
 
 def distribute_words(text, duration):
     """Fallback word timings: split the beat duration across its words,
-    weighted by word length so longer words get more time."""
-    words = text.split()
-    weights = [len(w) + 2 for w in words]
+    weighted by grapheme-cluster count so longer words get more time.
+    Splitting is whitespace-only and orphan combining marks (matras)
+    are merged back, so a caption token is always a whole word."""
+    words = split_caption_words(text)
+    weights = [grapheme_length(w) + 2 for w in words]
     total_weight = sum(weights) or 1
     timings = []
     cursor = 0.0
@@ -1590,6 +1605,9 @@ def normalize_words(local_timings, beat_start, beat_end):
     end > start, clamped within [beat_start, beat_end + GAP]."""
     limit = beat_end + GAP_SECONDS
     words = []
+    # A boundary token starting with a matra/combining mark would
+    # caption as a broken fragment; merge it into the previous word.
+    local_timings = repair_word_timings(local_timings)
     for timing in sorted(local_timings, key=lambda w: w["start"]):
         start = min(max(beat_start + timing["start"], beat_start), limit - 0.05)
         end = min(max(beat_start + timing["end"], start + 0.05), limit)
@@ -2564,10 +2582,21 @@ AI_DISCLOSURE = (
 
 
 def main():
-    topic = os.environ.get("TOPIC", "")
+    raw_topic = os.environ.get("TOPIC", "")
+    topic, hook_short = parse_topic_variant(
+        raw_topic, os.environ.get("SCRIPT_VARIANT", "")
+    )
     idea = None
     selection = None
+    variant_info = None
     if VIDEO_STYLE == "oggy_cartoon":
+        if hook_short:
+            print(
+                "WARNING: hook_short variant is roblox-mode only; "
+                "Oggy story unchanged.",
+                file=sys.stderr,
+            )
+            hook_short = False
         # TOPIC selects an Oggy dialogue story; empty TOPIC rotates
         # daily through OGGY_STORIES (unknown ids warn + rotation).
         story, selection = select_oggy_story(topic)
@@ -2575,6 +2604,23 @@ def main():
         hashtags = story["hashtags"]
     else:
         story, idea, selection = select_roblox_story(topic)
+        if hook_short:
+            language = (
+                "english" if NARRATION_STYLE == "english_kids" else "hindi"
+            )
+            story, variant_info = make_hook_short_story(
+                story, idea, selection["selectedTopic"], language
+            )
+            selection = {
+                **selection,
+                "requestedTopic": raw_topic,
+                "scriptVariant": variant_info["scriptVariant"],
+            }
+            print(
+                f"Hook-short variant: {variant_info['wordCount']} words, "
+                f"~{variant_info['estimatedSeconds']}s, beats "
+                f"{variant_info['beatIds']}"
+            )
         description = story["description"] + "\n" + AI_DISCLOSURE
         hashtags = list(story["hashtags"])
         if "#RobloxInThisTown" not in hashtags:
@@ -2607,7 +2653,7 @@ def main():
         "description": description,
         "hashtags": hashtags,
         "topic": selection["selectedTopic"] if selection else topic,
-        "requestedTopic": topic,
+        "requestedTopic": raw_topic,
         "topicSelection": selection,
         "storyId": selection["selectedTopic"] if selection else topic,
         "narrationStyle": NARRATION_STYLE,
@@ -2616,6 +2662,8 @@ def main():
         "beats": beats,
         "words": words,
     }
+    if variant_info is not None:
+        scene["scriptVariant"] = variant_info
     if idea is not None:
         scene["storyIdea"] = idea
         scene["scriptStructure"] = {
@@ -2635,6 +2683,8 @@ def main():
     if selection is not None:
         metadata["topicSelection"] = selection
         metadata["storyId"] = selection["selectedTopic"]
+    if variant_info is not None:
+        metadata["scriptVariant"] = variant_info
     if idea is not None:
         metadata["storyIdea"] = idea
         metadata["scriptStructure"] = {
