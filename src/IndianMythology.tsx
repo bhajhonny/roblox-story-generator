@@ -1,0 +1,160 @@
+import React from 'react';
+import {AbsoluteFill, Audio, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {Composition} from 'remotion';
+import {ThreeCanvas} from '@remotion/three';
+import * as THREE from 'three';
+import sceneJson from '../public/scene.json';
+
+type MythBeat = {
+  id: string; text: string; deity?: string; place?: string; prop?: string;
+  cameraMove?: string; mood?: string; action?: string; start: number; end: number;
+  counter?: number | null;
+};
+type MythScene = {
+  fps?: number; durationInFrames?: number; title?: string; beats?: MythBeat[];
+  words?: {text: string; start: number; end: number}[]; counterLabel?: string;
+};
+const data = sceneJson as unknown as MythScene;
+const colors: Record<string, string> = {
+  shiva: '#79b8d8', hanuman: '#c96d35', krishna: '#477cc4',
+};
+const places: Record<string, string> = {
+  kailash: '#b8d5e8', cave: '#5d6478', lake: '#8fc8d7', temple: '#f2c98e',
+  forest: '#8dbb8b', camp: '#d9a66d', mountain: '#b5c8d7', sky: '#9bc9ed',
+  vrindavan: '#a8d5a0', village: '#e8c18d', hill: '#a5c68c', river: '#86c6dc',
+  sunrise: '#f6b17e',
+};
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+const ease = (v: number) => { const x = clamp(v); return x * x * (3 - 2 * x); };
+
+const Mountain: React.FC<{x: number; z: number; h: number; c: string}> = ({x,z,h,c}) => (
+  <mesh position={[x,h/2-0.1,z]}>
+    <coneGeometry args={[h*0.62,h,5]} />
+    <meshBasicMaterial color={c} />
+  </mesh>
+);
+
+const Temple: React.FC<{x: number; z: number}> = ({x,z}) => (
+  <group position={[x,0,z]}>
+    <mesh position={[0,0.85,0]}><boxGeometry args={[2.5,1.7,1.5]}/><meshStandardMaterial color="#d9b47b"/></mesh>
+    <mesh position={[0,1.95,0]}><coneGeometry args={[1.05,1.0,8]}/><meshStandardMaterial color="#a75b42"/></mesh>
+    {[-0.85,0.85].map((x)=><mesh key={x} position={[x,0.9,0.83]}><cylinderGeometry args={[0.09,0.12,1.7,8]}/><meshStandardMaterial color="#f4dfb5"/></mesh>)}
+    <mesh position={[0,0.55,0.79]}><boxGeometry args={[0.42,0.95,0.08]}/><meshStandardMaterial color="#714b37"/></mesh>
+  </group>
+);
+
+const River: React.FC<{frame: number}> = ({frame}) => (
+  <group position={[0,-0.25,-1.5]}>
+    <mesh rotation={[-Math.PI/2,0,0]}><planeGeometry args={[18,7]}/><meshBasicMaterial color="#56aeca" transparent opacity={0.9}/></mesh>
+    {Array.from({length:9},(_,i)=><mesh key={i} position={[-5.5+i*1.35,0.02,Math.sin(frame*0.025+i)*0.22]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[0.22,0.27,16]}/><meshBasicMaterial color="#d8f7ff" transparent opacity={0.45}/></mesh>)}
+  </group>
+);
+
+const Prop: React.FC<{kind: string; frame: number}> = ({kind,frame}) => {
+  const gold = '#e9b84e';
+  if (kind === 'trident') return <group position={[1.15,1.2,0.1]} rotation={[0,0,-0.12]}>
+    <mesh><cylinderGeometry args={[0.045,0.06,2.6,8]}/><meshStandardMaterial color={gold} metalness={0.55}/></mesh>
+    {[-0.22,0,0.22].map((x)=><mesh key={x} position={[x,1.25,0]} rotation={[0,0,x===0?0:x*1.9]}><coneGeometry args={[0.11,0.62,6]}/><meshStandardMaterial color={gold} metalness={0.6}/></mesh>)}
+  </group>;
+  if (kind === 'gada') return <group position={[1.1,0.9,0]} rotation={[0,0,-0.35]}>
+    <mesh><cylinderGeometry args={[0.07,0.07,1.7,8]}/><meshStandardMaterial color={gold}/></mesh>
+    <mesh position={[0,0.95,0]}><sphereGeometry args={[0.36,10,8]}/><meshStandardMaterial color={gold} metalness={0.45}/></mesh>
+  </group>;
+  if (kind === 'bow') return <group position={[1.15,1.1,0]}>
+    <mesh rotation={[0,0,0.18]}><torusGeometry args={[0.72,0.045,8,24,Math.PI]}/><meshStandardMaterial color={gold}/></mesh>
+    <mesh position={[0,0.7,0]}><cylinderGeometry args={[0.012,0.012,1.4,4]}/><meshBasicMaterial color="#f5ead2"/></mesh>
+  </group>;
+  if (kind === 'flute' || kind === 'damaru') return <group position={[0.85,1.15,0]} rotation={[0,0,0.18]}>
+    <mesh><cylinderGeometry args={[0.055,0.055,1.65,8]}/><meshStandardMaterial color={kind==='flute'?'#d8a75d':'#9b6541'}/></mesh>
+    {kind==='damaru' ? <mesh><sphereGeometry args={[0.28,8,6]}/><meshStandardMaterial color="#b87a4d"/></mesh> : null}
+  </group>;
+  if (kind === 'mountain') return <group position={[1.2,0.9,0]} rotation={[0,0,frame*0.002]}>
+    <mesh><coneGeometry args={[0.7,1.5,5]}/><meshStandardMaterial color="#a8c7a0"/></mesh>
+    <mesh position={[0,0.45,0.01]}><coneGeometry args={[0.28,0.58,5]}/><meshStandardMaterial color="#eef7ff"/></mesh>
+  </group>;
+  if (kind === 'lotus' || kind === 'diya') return <group position={[1.15,0.45,0]}>
+    <mesh><sphereGeometry args={[0.22,10,8]}/><meshStandardMaterial color={kind==='lotus'?'#ef91b6':'#d7a34d'}/></mesh>
+    <mesh position={[0,0.28,0]}><coneGeometry args={[0.09,0.35,6]}/><meshBasicMaterial color="#ffd66b"/></mesh>
+  </group>;
+  return <group position={[1.15,1,0]}><mesh><torusGeometry args={[0.42,0.08,8,24]}/><meshStandardMaterial color={gold} metalness={0.5}/></mesh></group>;
+};
+
+const Deity: React.FC<{kind: string; frame: number; mood: string; action: string; prop: string}> = ({kind,frame,mood,action,prop}) => {
+  const bob = Math.sin(frame*0.045)*0.06;
+  const gesture = action === 'raise_prop' ? -0.5 + Math.sin(frame*0.06)*0.06 : action === 'gesture' ? Math.sin(frame*0.07)*0.22 : 0.04;
+  const skin = colors[kind] || '#7da8d8';
+  return <group position={[0,bob,0]}>
+    <mesh position={[0,0.95,0]}><capsuleGeometry args={[0.42,0.85,5,10]}/><meshStandardMaterial color={kind==='hanuman'?'#e6a05c':'#f0c36e'}/></mesh>
+    <mesh position={[0,1.92,0]}><sphereGeometry args={[0.48,16,12]}/><meshStandardMaterial color={skin}/></mesh>
+    <mesh position={[0,2.42,0]}><coneGeometry args={[0.28,0.68,7]}/><meshStandardMaterial color="#e6b84f" metalness={0.35}/></mesh>
+    <mesh position={[0,2.12,0.39]}><boxGeometry args={[0.38,0.07,0.035]}/><meshBasicMaterial color="#b43e36"/></mesh>
+    {[-0.16,0.16].map((x)=><mesh key={x} position={[x,1.99,0.42]}><sphereGeometry args={[0.045,8,8]}/><meshBasicMaterial color="#211c1a"/></mesh>)}
+    <mesh position={[-0.53,1.05,0]} rotation={[0,0,gesture]}><capsuleGeometry args={[0.12,0.62,4,8]}/><meshStandardMaterial color={skin}/></mesh>
+    <mesh position={[0.53,1.05,0]} rotation={[0,0,-gesture]}><capsuleGeometry args={[0.12,0.62,4,8]}/><meshStandardMaterial color={skin}/></mesh>
+    <mesh position={[0,0.46,0]}><torusGeometry args={[0.45,0.055,7,24]}/><meshStandardMaterial color="#e8b64f" metalness={0.5}/></mesh>
+    <mesh position={[0,2.9,-0.04]}><torusGeometry args={[0.82,0.045,8,28]}/><meshBasicMaterial color="#ffd76a" transparent opacity={0.75}/></mesh>
+    <Prop kind={prop} frame={frame}/>
+  </group>;
+};
+
+const Environment: React.FC<{place: string; frame: number}> = ({place,frame}) => {
+  const sky = places[place] || '#a9cbe5';
+  return <group>
+    <color attach="background" args={[sky]}/>
+    <ambientLight intensity={0.75}/>
+    <directionalLight position={[4,7,5]} intensity={1.25} color="#fff0d2"/>
+    <mesh rotation={[-Math.PI/2,0,0]} position={[0,-0.22,0]}><planeGeometry args={[22,18]}/><meshStandardMaterial color={place==='cave'?'#434a5b':place==='river'?'#78a98a':'#829d79'}/></mesh>
+    <Mountain x={-5} z={-5} h={6.5} c="#6d8fa8"/>
+    <Mountain x={-2.5} z={-6} h={8} c="#a7bdcb"/>
+    <Mountain x={3.8} z={-6} h={7} c="#7895ad"/>
+    <Mountain x={6} z={-4} h={5} c="#a7bdcb"/>
+    {place==='temple'||place==='vrindavan'||place==='village'||place==='camp' ? <Temple x={-3.4} z={-2.2}/> : null}
+    {place==='river'||place==='lake'||place==='vrindavan' ? <River frame={frame}/> : null}
+    {Array.from({length:7},(_,i)=><mesh key={i} position={[-6+i*2,3.8+Math.sin(frame*0.012+i)*0.12,-7]}><sphereGeometry args={[0.55,7,6]}/><meshBasicMaterial color="#ffffff" transparent opacity={0.38}/></mesh>)}
+    <mesh position={[0,4,-8]}><sphereGeometry args={[0.8,12,10]}/><meshBasicMaterial color="#ffe3a1"/></mesh>
+  </group>;
+};
+
+const wordAt = (words: MythScene['words'], time: number) => {
+  if (!words) return null;
+  return words.find((w) => time >= w.start && time < w.end) || null;
+};
+
+export const IndianMythologyStory: React.FC = () => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const time = frame / fps;
+  const beats = data.beats || [];
+  const beat = beats.find((b) => time >= b.start && time < b.end) || beats[beats.length-1];
+  const active = beat || {id:'intro',deity:'shiva',place:'kailash',prop:'trident',mood:'wonder',action:'idle',start:0,end:5};
+  const progress = ease((time-active.start)/Math.max(0.1,active.end-active.start));
+  const cameraX = active.cameraMove === 'orbit' ? Math.sin(frame*0.012)*0.8 : active.cameraMove === 'track' ? interpolate(progress,[0,1],[-0.6,0.6]) : 0;
+  const cameraZ = active.cameraMove === 'push' ? interpolate(progress,[0,1],[11,8.4]) : active.cameraMove === 'close' ? 8.7 : 10;
+  const word = wordAt(data.words,time);
+  const wordScale = word ? 1 + 0.16 * (1 - clamp((time-word.start)/0.16)) : 1;
+  const entrance = spring({frame:Math.max(0,frame-Math.round(active.start*fps)),fps,config:{damping:14,stiffness:120}});
+  return <AbsoluteFill style={{backgroundColor:'#a9cbe5'}}>
+    <ThreeCanvas width={1080} height={1920} dpr={1} gl={{antialias:false,stencil:false,powerPreference:'high-performance'}} camera={{fov:39,position:[cameraX,3.1,cameraZ]}}>
+      <Environment place={active.place || 'kailash'} frame={frame}/>
+      <group position={[0,0.1,0]} scale={0.9+0.1*entrance}>
+        <Deity kind={active.deity || 'shiva'} frame={frame} mood={active.mood || 'wonder'} action={active.action || 'idle'} prop={active.prop || 'aura'}/>
+      </group>
+    </ThreeCanvas>
+    <div style={{position:'absolute',top:'5%',left:'6%',right:'6%',textAlign:'center',padding:'22px 26px',borderRadius:26,background:'rgba(16,24,44,.52)',border:'2px solid rgba(255,220,150,.8)',color:'#fff',fontFamily:'Arial,sans-serif',fontSize:44,fontWeight:900,textShadow:'0 3px 12px rgba(0,0,0,.65)'}}>
+      {data.title || 'Indian Mythology'}
+    </div>
+    {active.counter ? <div style={{position:'absolute',top:'16%',left:0,right:0,textAlign:'center',fontFamily:'Arial,sans-serif',fontSize:38,fontWeight:900,color:'#fff2c7',textShadow:'0 3px 8px #38251a'}}>✦ {data.counterLabel || 'दृश्य'} {active.counter} ✦</div> : null}
+    {word ? <div style={{position:'absolute',top:'73%',left:28,right:28,textAlign:'center',fontFamily:'Arial,sans-serif',fontSize:66,fontWeight:900,color:'#fff2b8',WebkitTextStroke:'3px #3b2418',paintOrder:'stroke fill',textShadow:'0 5px 12px rgba(0,0,0,.7)',transform:'scale('+wordScale+')'}}>{word.text}</div> : null}
+    <Audio src={staticFile('voiceover.mp3')}/>
+    <Audio src={staticFile('sfx.mp3')}/>
+  </AbsoluteFill>;
+};
+
+export const IndianMythologyComposition: React.FC = () => <Composition
+  id="IndianMythology"
+  component={IndianMythologyStory}
+  durationInFrames={data.durationInFrames || 24*90}
+  fps={data.fps || 24}
+  width={1080}
+  height={1920}
+/>;
