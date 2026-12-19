@@ -91,6 +91,7 @@ interface SceneData {
   hashtags?: string[];
   topic?: string;
   videoStyle?: string;
+  counterLabel?: string;
   beats: Beat[];
   words: Word[];
 }
@@ -140,6 +141,7 @@ const sceneData: SceneData = {
   hashtags: rawScene.hashtags,
   topic: rawScene.topic,
   videoStyle: rawScene.videoStyle === 'oggy_cartoon' ? 'oggy_cartoon' : 'roblox',
+  counterLabel: rawScene.counterLabel || 'टेलीपोर्ट',
   beats:
     rawScene.beats && rawScene.beats.length > 0
       ? rawScene.beats.map(normalizeBeat)
@@ -181,8 +183,9 @@ function getBlobShadowTexture(): THREE.CanvasTexture {
   if (!blobShadowTexture) {
     const [canvas, ctx] = makeCanvas(128, 128);
     const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
-    grad.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(0, 'rgba(255,255,255,0.82)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.46)');
+    grad.addColorStop(0.75, 'rgba(255,255,255,0.18)');
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 128);
@@ -257,6 +260,37 @@ function cachedTexture(
   return tex;
 }
 
+/** Lighten (f>1) / darken (f<1) a hex colour — v7 two-tone shading. */
+function shadeHex(hex: string, f: number): string {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const ch = (v: number) =>
+    Math.max(0, Math.min(255, Math.round(v * f)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
+}
+
+/** V7 rounded shading: warm top-light -> soft bottom shade overlay. */
+function createTorsoShadeTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(64, 128);
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, 'rgba(255,242,214,0.30)');
+  grad.addColorStop(0.35, 'rgba(255,242,214,0.05)');
+  grad.addColorStop(0.78, 'rgba(70,36,70,0.08)');
+  grad.addColorStop(1, 'rgba(70,36,70,0.24)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 128);
+  // Soft side falloff so the torso reads rounded, not flat.
+  const side = ctx.createLinearGradient(0, 0, 64, 0);
+  side.addColorStop(0, 'rgba(70,36,70,0.20)');
+  side.addColorStop(0.22, 'rgba(70,36,70,0)');
+  side.addColorStop(0.8, 'rgba(255,214,150,0)');
+  side.addColorStop(1, 'rgba(255,214,150,0.26)');
+  ctx.fillStyle = side;
+  ctx.fillRect(0, 0, 64, 128);
+  return toTexture(canvas);
+}
+
 function createFaceTexture(
   expression: Expression,
   blink = false,
@@ -270,139 +304,142 @@ function createFaceTexture(
   ctx.lineCap = 'round';
 
   const blush = () => {
-    ctx.fillStyle = 'rgba(255,105,160,0.62)';
+    // Light, small cheek blush like the reference faces.
+    ctx.fillStyle = 'rgba(255,130,165,0.38)';
     ctx.beginPath();
-    ctx.ellipse(44, 158, 30, 17, 0, 0, Math.PI * 2);
-    ctx.ellipse(212, 158, 30, 17, 0, 0, Math.PI * 2);
+    ctx.ellipse(48, 160, 22, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(208, 160, 22, 12, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#1a1a1a';
   };
   const nose = () => {
-    ctx.lineWidth = 6;
+    // Reference faces have no nose line; keep the hook as a no-op so
+    // expression code stays simple.
+  };
+  const closedEyes = () => {
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(132, 128);
-    ctx.quadraticCurveTo(140, 142, 128, 146);
+    ctx.arc(86, 100, 17, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(170, 100, 17, 0.1 * Math.PI, 0.9 * Math.PI);
     ctx.stroke();
     ctx.lineWidth = 9;
   };
-  const closedEyes = () => {
-    ctx.beginPath();
-    ctx.arc(82, 98, 22, 0.1 * Math.PI, 0.9 * Math.PI);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(174, 98, 22, 0.1 * Math.PI, 0.9 * Math.PI);
-    ctx.stroke();
-  };
   const dotEyes = () => {
-    // Tall oval eyes with a bright highlight — reads at medium shot.
+    // Simple dark dot/oval eyes like the reference — no anime iris.
     ctx.beginPath();
-    ctx.ellipse(80, 104, 20, 29, 0, 0, Math.PI * 2);
-    ctx.ellipse(176, 104, 20, 29, 0, 0, Math.PI * 2);
+    ctx.ellipse(86, 106, 11, 17, 0, 0, Math.PI * 2);
+    ctx.ellipse(170, 106, 11, 17, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(88, 92, 7.5, 0, Math.PI * 2);
-    ctx.arc(184, 92, 7.5, 0, Math.PI * 2);
-    ctx.arc(72, 116, 4, 0, Math.PI * 2);
-    ctx.arc(168, 116, 4, 0, Math.PI * 2);
+    ctx.arc(90, 99, 3, 0, Math.PI * 2);
+    ctx.arc(174, 99, 3, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#1a1a1a';
   };
   const brows = () => {
-    ctx.lineWidth = 12;
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(54, 70);
-    ctx.quadraticCurveTo(80, 58, 108, 70);
-    ctx.moveTo(148, 70);
-    ctx.quadraticCurveTo(176, 58, 202, 70);
+    ctx.moveTo(64, 74);
+    ctx.quadraticCurveTo(86, 64, 108, 74);
+    ctx.moveTo(148, 74);
+    ctx.quadraticCurveTo(170, 64, 192, 74);
     ctx.stroke();
     ctx.lineWidth = 9;
   };
 
   // --- Variant signature faces (reference style) ---
   if (variant === 'huss' && (expression === 'normal' || expression === 'determined')) {
-    // Big anime eyes, cat 'w' mouth, pink blush. Brows: soft raised arcs
-    // for normal/idle; angled only when determined.
-    ctx.lineWidth = 12;
+    // Simple reference face: dot eyes + small smile. Brows soft for
+    // normal, angled only when determined.
+    ctx.lineWidth = 8;
     ctx.beginPath();
     if (expression === 'determined') {
-      ctx.moveTo(46, 62);
-      ctx.lineTo(112, 82);
-      ctx.moveTo(210, 62);
-      ctx.lineTo(144, 82);
+      ctx.moveTo(60, 66);
+      ctx.lineTo(110, 82);
+      ctx.moveTo(196, 66);
+      ctx.lineTo(146, 82);
     } else {
-      ctx.moveTo(48, 74);
-      ctx.quadraticCurveTo(80, 54, 112, 72);
-      ctx.moveTo(144, 72);
-      ctx.quadraticCurveTo(176, 54, 208, 74);
+      ctx.moveTo(64, 74);
+      ctx.quadraticCurveTo(86, 64, 108, 74);
+      ctx.moveTo(148, 74);
+      ctx.quadraticCurveTo(170, 64, 192, 74);
     }
     ctx.stroke();
     if (blink) {
       closedEyes();
     } else {
-      for (const cx of [80, 176]) {
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.ellipse(cx, 112, 31, 39, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#20304a';
-        ctx.beginPath();
-        ctx.ellipse(cx, 116, 20, 29, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#4db8ff';
-        ctx.beginPath();
-        ctx.ellipse(cx, 128, 14, 16, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(cx - 7, 100, 8.5, 0, Math.PI * 2);
-        ctx.arc(cx + 8, 124, 4.5, 0, Math.PI * 2);
-        ctx.arc(cx + 11, 104, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = '#1a1a1a';
+      dotEyes();
     }
     blush();
-    // Cat w mouth
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.arc(112, 178, 17, 0.05 * Math.PI, 0.95 * Math.PI);
+    ctx.arc(128, 158, 30, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
+    return toTexture(canvas);
+  }
+  if (variant === 'ben' && expression === 'normal') {
+    // Warm brows, dot eyes, freckles, open smile.
+    brows();
+    if (blink) {
+      closedEyes();
+    } else {
+      dotEyes();
+    }
+    nose();
+    blush();
+    ctx.fillStyle = 'rgba(150,90,40,0.45)';
+    for (const [fx, fy] of [
+      [58, 142], [76, 150], [94, 142], [162, 142], [180, 150], [198, 142],
+    ] as const) {
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#1a1a1a';
     ctx.beginPath();
-    ctx.arc(144, 178, 17, 0.05 * Math.PI, 0.95 * Math.PI);
-    ctx.stroke();
+    ctx.arc(128, 158, 32, 0.08 * Math.PI, 0.92 * Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(102, 158, 52, 12);
+    ctx.fillStyle = '#ff7d9c';
+    ctx.beginPath();
+    ctx.ellipse(128, 184, 16, 8, 0, 0, Math.PI);
+    ctx.fill();
     return toTexture(canvas);
   }
   if (variant === 'girl' && expression === 'normal' && !blink) {
     // Wink + toothy grin.
     brows();
-    ctx.lineWidth = 12;
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.arc(80, 112, 24, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.arc(86, 106, 16, 0.1 * Math.PI, 0.9 * Math.PI);
     ctx.stroke();
     ctx.fillStyle = '#1a1a1a';
     ctx.beginPath();
-    ctx.ellipse(176, 104, 19, 28, 0, 0, Math.PI * 2);
+    ctx.ellipse(170, 106, 11, 17, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(184, 92, 7, 0, Math.PI * 2);
-    ctx.arc(168, 116, 3.5, 0, Math.PI * 2);
+    ctx.arc(174, 99, 3, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#1a1a1a';
     blush();
     ctx.beginPath();
-    ctx.arc(128, 150, 50, 0.05 * Math.PI, 0.95 * Math.PI);
+    ctx.arc(128, 154, 38, 0.05 * Math.PI, 0.95 * Math.PI);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(86, 150, 84, 22);
+    ctx.fillRect(97, 154, 62, 17);
     ctx.strokeStyle = '#1a1a1a';
-    ctx.lineWidth = 4;
-    for (const x of [107, 128, 149]) {
+    ctx.lineWidth = 3;
+    for (const x of [113, 128, 143]) {
       ctx.beginPath();
-      ctx.moveTo(x, 150);
-      ctx.lineTo(x, 172);
+      ctx.moveTo(x, 154);
+      ctx.lineTo(x, 171);
       ctx.stroke();
     }
     return toTexture(canvas);
@@ -449,10 +486,10 @@ function createFaceTexture(
       }
     }
     blush();
-    ctx.strokeStyle = '#d7264e';
-    ctx.lineWidth = 12;
+    ctx.strokeStyle = '#e56b8c';
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.arc(128, 150, 44, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.arc(128, 156, 32, 0.12 * Math.PI, 0.88 * Math.PI);
     ctx.stroke();
     ctx.strokeStyle = '#1a1a1a';
     return toTexture(canvas);
@@ -467,42 +504,42 @@ function createFaceTexture(
     blush();
     // Small cute smile
     ctx.beginPath();
-    ctx.lineWidth = 11;
-    ctx.arc(128, 162, 34, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.lineWidth = 8;
+    ctx.arc(128, 160, 29, 0.12 * Math.PI, 0.88 * Math.PI);
     ctx.stroke();
   } else if (expression === 'happy') {
     brows();
     // Closed happy ^ ^ eyes
-    ctx.lineWidth = 11;
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.arc(82, 116, 24, 1.08 * Math.PI, 1.92 * Math.PI);
+    ctx.arc(86, 114, 18, 1.08 * Math.PI, 1.92 * Math.PI);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(174, 116, 24, 1.08 * Math.PI, 1.92 * Math.PI);
+    ctx.arc(170, 114, 18, 1.08 * Math.PI, 1.92 * Math.PI);
     ctx.stroke();
     ctx.lineWidth = 9;
     nose();
     blush();
     // Big open grin: dark mouth, white teeth, pink tongue
     ctx.beginPath();
-    ctx.arc(128, 152, 52, 0.05 * Math.PI, 0.95 * Math.PI);
+    ctx.arc(128, 154, 40, 0.05 * Math.PI, 0.95 * Math.PI);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(84, 152, 88, 20);
+    ctx.fillRect(95, 154, 66, 16);
     ctx.strokeStyle = '#1a1a1a';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(106, 152);
-    ctx.lineTo(106, 172);
-    ctx.moveTo(128, 152);
-    ctx.lineTo(128, 172);
-    ctx.moveTo(150, 152);
-    ctx.lineTo(150, 172);
+    ctx.moveTo(112, 154);
+    ctx.lineTo(112, 170);
+    ctx.moveTo(128, 154);
+    ctx.lineTo(128, 170);
+    ctx.moveTo(144, 154);
+    ctx.lineTo(144, 170);
     ctx.stroke();
     ctx.fillStyle = '#ff7d9c';
     ctx.beginPath();
-    ctx.ellipse(128, 196, 26, 12, 0, 0, Math.PI);
+    ctx.ellipse(128, 188, 20, 10, 0, 0, Math.PI);
     ctx.fill();
   } else if (expression === 'dizzy') {
     // X eyes with a spiral swirl around each
@@ -646,6 +683,98 @@ function createFaceTexture(
   return toTexture(canvas);
 }
 
+// ---------------------------------------------------------------------------
+// V5 lip-sync: mouth overlay plane (skin patch + mouth shape) swapped at
+// caption-word cadence. No audio analysis: state derives from words[] timing
+// in scene data. Eyes/brows/blush of each expression stay untouched; only
+// the mouth region is covered. Textures cached per expression/state/skin.
+// ---------------------------------------------------------------------------
+type MouthState = 0 | 1 | 2; // 0 closed, 1 small open, 2 wide open
+
+function createMouthTexture(
+  expression: Expression,
+  state: MouthState,
+  skin: string,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 166);
+  ctx.clearRect(0, 0, 256, 166);
+  // Skin patch covering the baked-in mouth of the face texture.
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.roundRect(4, 4, 248, 158, 40);
+  ctx.fill();
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.fillStyle = '#1a1a1a';
+  ctx.lineCap = 'round';
+  const openMouth = (rx: number, ry: number, cy = 78) => {
+    ctx.beginPath();
+    ctx.ellipse(128, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(128 - rx * 0.72, cy - ry, rx * 1.44, Math.min(26, ry * 0.55));
+    ctx.fillStyle = '#ff7d9c';
+    ctx.beginPath();
+    ctx.ellipse(128, cy + ry * 0.62, rx * 0.5, ry * 0.34, 0, 0, Math.PI);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#1a1a1a';
+  };
+  if (expression === 'scared' || expression === 'dizzy') {
+    // Shock O that grows/shrinks — never a smile, expression intact.
+    const rx = [30, 46, 66][state];
+    const ry = [34, 52, 70][state];
+    openMouth(rx, ry, 86);
+  } else if (expression === 'happy') {
+    // Grin family: small toothy grin -> open grin -> wide grin.
+    if (state === 0) {
+      ctx.beginPath();
+      ctx.arc(128, 48, 72, 0.08 * Math.PI, 0.92 * Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(70, 48, 116, 24);
+    } else {
+      openMouth(state === 1 ? 76 : 98, state === 1 ? 48 : 62, 80);
+    }
+  } else if (state === 0) {
+    // Closed smile (normal / determined / sleeping family).
+    ctx.lineWidth = 17;
+    ctx.beginPath();
+    ctx.arc(128, 52, 68, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else {
+    openMouth(state === 1 ? 52 : 82, state === 1 ? 38 : 58, 82);
+  }
+  // Feather the patch edge into the face (no visible muzzle rectangle).
+  ctx.globalCompositeOperation = 'destination-in';
+  const fade = ctx.createRadialGradient(128, 83, 60, 128, 83, 132);
+  fade.addColorStop(0, 'rgba(0,0,0,1)');
+  fade.addColorStop(0.85, 'rgba(0,0,0,1)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save();
+  ctx.translate(128, 83);
+  ctx.scale(1, 0.66);
+  ctx.translate(-128, -83);
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, -60, 256, 290);
+  ctx.restore();
+  ctx.globalCompositeOperation = 'source-over';
+  return toTexture(canvas);
+}
+
+/**
+ * Mouth state at time `time` for a word that started at `wordStart`:
+ * pops wide open on the word onset (caption change), then flaps
+ * wide -> small -> closed -> small at ~5Hz for the word's duration.
+ */
+function mouthStateForWord(time: number, wordStart: number): MouthState {
+  const openness =
+    0.5 + 0.5 * Math.cos(2 * Math.PI * Math.max(0, time - wordStart) * 5);
+  return openness > 0.66 ? 2 : openness > 0.33 ? 1 : 0;
+}
+
 function createSignTexture(
   text: string,
   bg: string,
@@ -680,65 +809,83 @@ function createSignTexture(
   return toTexture(canvas);
 }
 
-function createCapTexture(): THREE.CanvasTexture {
-  const [canvas, ctx] = makeCanvas(256, 160);
-  ctx.fillStyle = '#1b5bd7';
-  ctx.fillRect(0, 0, 256, 160);
-  ctx.font = "900 118px 'Arial Black', Arial, sans-serif";
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 14;
-  ctx.strokeStyle = '#ffffff';
-  ctx.strokeText('H', 104, 86);
-  ctx.fillStyle = '#ffd91a';
-  ctx.fillText('H', 104, 86);
-  // Yellow star badge
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-    const r = i % 2 === 0 ? 34 : 15;
-    const x = 196 + Math.cos(a) * r;
-    const y = 80 + Math.sin(a) * r;
-    if (i === 0) {
-      ctx.moveTo(x, y);
-    } else {
-      ctx.lineTo(x, y);
-    }
-  }
-  ctx.closePath();
-  ctx.fillStyle = '#ffd91a';
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#ffffff';
-  ctx.stroke();
-  return toTexture(canvas);
-}
+// Character-detail upgrade (2026-12-19): clothing/hair detail concepts
+// (plaid shirt, hoodie pocket+drawstrings, sculpted layered hair, clock
+// tower backdrop) inspired by studying hackrloylord/roblox-shorts-skill-
+// updated-v1.1 frames (MIT); all code/textures here are original.
+type OutfitKind = 'plain' | 'plaid' | 'hoodie' | 'stripes';
 
-function createHussChestTexture(): THREE.CanvasTexture {
-  const [canvas, ctx] = makeCanvas(512, 400);
-  ctx.fillStyle = '#1b5bd7';
-  ctx.fillRect(0, 0, 512, 400);
-  // Gold trim: collar V + hem + side stripes
-  ctx.strokeStyle = '#f2c531';
-  ctx.lineWidth = 16;
-  ctx.beginPath();
-  ctx.moveTo(176, 0);
-  ctx.lineTo(256, 74);
-  ctx.lineTo(336, 0);
-  ctx.stroke();
-  ctx.fillStyle = '#f2c531';
-  ctx.fillRect(0, 362, 512, 38);
-  ctx.fillRect(18, 0, 20, 400);
-  ctx.fillRect(474, 0, 20, 400);
-  // HUSS bubble letters
-  ctx.font = "900 118px 'Arial Black', Arial, sans-serif";
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 22;
-  ctx.strokeStyle = '#0d2f66';
-  ctx.strokeText('HUSS', 256, 205);
-  ctx.fillStyle = '#ffd91a';
-  ctx.fillText('HUSS', 256, 205);
+function createOutfitTexture(
+  kind: Exclude<OutfitKind, 'plain'>,
+  base: string,
+  accent: string,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 256, 256);
+  if (kind === 'plaid') {
+    // Woven check: broad dark bands both ways + thin light pinstripes.
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = 'rgba(40,10,14,0.42)';
+      ctx.fillRect(i * 64 + 8, 0, 34, 256);
+      ctx.fillRect(0, i * 64 + 8, 256, 34);
+      ctx.fillStyle = 'rgba(255,235,220,0.55)';
+      ctx.fillRect(i * 64 + 52, 0, 4, 256);
+      ctx.fillRect(0, i * 64 + 52, 256, 4);
+    }
+    // Button placket down the front centre.
+    ctx.fillStyle = 'rgba(30,8,10,0.55)';
+    ctx.fillRect(122, 0, 12, 256);
+    ctx.fillStyle = '#f5e9d5';
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.arc(128, 34 + i * 50, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'hoodie') {
+    // Soft side shading, kangaroo pocket, drawstrings, ribbed hem.
+    ctx.fillStyle = 'rgba(0,0,0,0.13)';
+    ctx.fillRect(0, 0, 26, 256);
+    ctx.fillRect(230, 0, 26, 256);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(62, 168);
+    ctx.lineTo(88, 146);
+    ctx.lineTo(168, 146);
+    ctx.lineTo(194, 168);
+    ctx.lineTo(186, 228);
+    ctx.lineTo(70, 228);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    for (const dx of [-20, 20]) {
+      ctx.beginPath();
+      ctx.moveTo(128 + dx, 18);
+      ctx.quadraticCurveTo(128 + dx * 1.25, 58, 128 + dx, 92);
+      ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(128 + dx, 98, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let x = 6; x < 256; x += 18) {
+      ctx.fillRect(x, 236, 7, 20);
+    }
+  } else {
+    // Horizontal stripes with a chest band.
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 ? accent : 'rgba(255,255,255,0.92)';
+      ctx.fillRect(0, 28 + i * 46, 256, 24);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.fillRect(0, 232, 256, 24);
+  }
   return toTexture(canvas);
 }
 
@@ -778,7 +925,7 @@ function createBlackboardTexture(): THREE.CanvasTexture {
 
 function createCityWindowsTexture(): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(256, 512);
-  ctx.fillStyle = '#cfd6e4';
+  ctx.fillStyle = '#b9c4e2';
   ctx.fillRect(0, 0, 256, 512);
   // Deterministic pseudo-random lit windows
   let seed = 42;
@@ -788,7 +935,7 @@ function createCityWindowsTexture(): THREE.CanvasTexture {
   };
   for (let row = 0; row < 12; row++) {
     for (let col = 0; col < 5; col++) {
-      ctx.fillStyle = rand() > 0.45 ? '#ffd91a' : '#5d6b8a';
+      ctx.fillStyle = rand() > 0.32 ? '#ffd76b' : rand() > 0.5 ? '#7ce7ff' : '#4a5a80';
       ctx.fillRect(22 + col * 46, 24 + row * 40, 28, 24);
     }
   }
@@ -902,21 +1049,21 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
   switch (action) {
     case 'walk': {
       const phase = frame * 0.34;
-      const swing = Math.sin(phase) * 0.68;
+      const swing = Math.sin(phase) * 0.82; // v5 pose energy
       return {
         ...base,
-        armLX: swing * 0.85,
-        armRX: -swing * 0.85,
+        armLX: swing * 0.95,
+        armRX: -swing * 0.95,
         elbowL: 0.55 + Math.max(0, -Math.sin(phase)) * 0.45,
         elbowR: 0.55 + Math.max(0, Math.sin(phase)) * 0.45,
         legLX: -swing,
         legRX: swing,
         kneeL: 0.12 + Math.max(0, Math.sin(phase - 0.6)) * 0.95,
         kneeR: 0.12 + Math.max(0, Math.sin(phase + Math.PI - 0.6)) * 0.95,
-        bobY: Math.abs(Math.sin(phase)) * 0.055,
-        leanX: 0.07,
-        rollZ: Math.sin(phase) * 0.05,
-        squashY: 1 - Math.abs(Math.cos(phase)) * 0.035,
+        bobY: Math.abs(Math.sin(phase)) * 0.09,
+        leanX: 0.09,
+        rollZ: Math.sin(phase) * 0.075,
+        squashY: 1 - Math.abs(Math.cos(phase)) * 0.055,
         headPitch: Math.sin(phase * 2) * 0.045,
         headYaw: Math.sin(t * 0.9) * 0.12,
       };
@@ -989,16 +1136,16 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
       const bounce = Math.abs(Math.sin(t * 6.5));
       return {
         ...base,
-        armRX: -Math.PI / 2 + Math.sin(t * 13) * 0.07,
+        armRX: -Math.PI / 2 + Math.sin(t * 13) * 0.12,
         armRZ: -0.05,
         elbowR: 0.06,
-        armLX: 0.1,
-        armLZ: -0.62,
+        armLX: 0.1 - bounce * 0.35,
+        armLZ: -0.85 - bounce * 0.3,
         elbowL: 1.55,
-        kneeL: 0.18,
-        kneeR: 0.18,
-        bobY: bounce * 0.075,
-        squashY: 0.95 + bounce * 0.09,
+        kneeL: 0.18 + (1 - bounce) * 0.22,
+        kneeR: 0.18 + (1 - bounce) * 0.22,
+        bobY: bounce * 0.12,
+        squashY: 0.9 + bounce * 0.16,
         leanX: 0.09,
         headYaw: 0.42,
         headPitch: -0.08,
@@ -1010,16 +1157,16 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
       const jump = Math.abs(Math.sin(t * 7));
       return {
         ...base,
-        armLZ: -2.75 + Math.sin(t * 14) * 0.14,
-        armRZ: 2.75 - Math.sin(t * 14) * 0.14,
-        elbowL: 0.3 + Math.sin(t * 14) * 0.18,
-        elbowR: 0.3 - Math.sin(t * 14) * 0.18,
-        legLX: -0.28,
-        legRX: 0.28,
-        kneeL: 0.35 + (1 - jump) * 0.4,
-        kneeR: 0.35 + (1 - jump) * 0.4,
-        bobY: jump * 0.24,
-        squashY: 0.93 + jump * 0.14,
+        armLZ: -2.85 + Math.sin(t * 14) * 0.22,
+        armRZ: 2.85 - Math.sin(t * 14) * 0.22,
+        elbowL: 0.3 + Math.sin(t * 14) * 0.26,
+        elbowR: 0.3 - Math.sin(t * 14) * 0.26,
+        legLX: -0.34,
+        legRX: 0.34,
+        kneeL: 0.3 + (1 - jump) * 0.65,
+        kneeR: 0.3 + (1 - jump) * 0.65,
+        bobY: jump * 0.36,
+        squashY: 0.87 + jump * 0.24,
         leanX: -0.06,
         headPitch: -0.16,
         headTiltZ: Math.sin(t * 7) * 0.08,
@@ -1062,7 +1209,7 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
         legLX: -0.08,
         legRX: 0.22 + tap * 0.1,
         kneeL: 0.14,
-        kneeR: 0.3 + tap * 0.35,
+        kneeR: 0.3 + tap * 0.5,
         bobY: Math.sin(t * 2.2) * 0.015,
         leanX: 0.05,
         headTiltZ: 0.2,
@@ -1118,7 +1265,7 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
         kneeL: 0.9,
         kneeR: 1.25,
         bobY: jump * jump * 0.85,
-        squashY: 1 + jump * 0.07 - (1 - jump) * 0.05,
+        squashY: 1 + jump * 0.1 - (1 - jump) * 0.09,
         leanX: 0.16,
         rollZ: 0.09,
         headPitch: -0.22,
@@ -1160,8 +1307,8 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
         legRX: 0.18,
         kneeL: 0.3 + (1 - hop) * 0.3,
         kneeR: 0.3 + (1 - hop) * 0.3,
-        bobY: hop * 0.17,
-        squashY: 0.94 + hop * 0.11,
+        bobY: hop * 0.24,
+        squashY: 0.9 + hop * 0.18,
         headTiltZ: Math.sin(t * 6.2) * 0.12,
         rollZ: Math.sin(t * 6.2) * 0.06,
         headPitch: -0.1,
@@ -1173,17 +1320,17 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
       const look = Math.sin(t * 0.55);
       return {
         ...base,
-        armLX: Math.sin(t * 2.6) * 0.22,
-        armRX: Math.sin(t * 2.6 + 0.7) * 0.22,
-        armLZ: 0.16 + Math.sin(t * 2.6) * 0.09,
-        armRZ: -0.16 - Math.sin(t * 2.6 + 0.7) * 0.09,
-        elbowL: 0.3 + Math.sin(t * 2.6) * 0.12,
-        elbowR: 0.3 + Math.sin(t * 2.6 + 0.7) * 0.12,
-        kneeL: 0.1 + Math.max(0, breath) * 0.08,
-        kneeR: 0.1 + Math.max(0, -breath) * 0.08,
-        bobY: Math.abs(Math.sin(t * 3.4)) * 0.085,
-        squashY: 1 + breath * 0.02,
-        rollZ: Math.sin(t * 1.3) * 0.055,
+        armLX: Math.sin(t * 2.6) * 0.4,
+        armRX: Math.sin(t * 2.6 + 0.7) * 0.4,
+        armLZ: 0.22 + Math.sin(t * 2.6) * 0.16,
+        armRZ: -0.22 - Math.sin(t * 2.6 + 0.7) * 0.16,
+        elbowL: 0.35 + Math.sin(t * 2.6) * 0.22,
+        elbowR: 0.35 + Math.sin(t * 2.6 + 0.7) * 0.22,
+        kneeL: 0.1 + Math.max(0, breath) * 0.14,
+        kneeR: 0.1 + Math.max(0, -breath) * 0.14,
+        bobY: Math.abs(Math.sin(t * 3.4)) * 0.115,
+        squashY: 1 + breath * 0.035,
+        rollZ: Math.sin(t * 1.3) * 0.08,
         headYaw: look * look * look * 0.38,
         headPitch: Math.sin(t * 1.7) * 0.07,
         headTiltZ: Math.sin(t * 1.5) * 0.09,
@@ -1212,22 +1359,22 @@ interface CharacterConfig {
 const CHARACTER_CONFIG: Record<Variant, CharacterConfig> = {
   huss: {
     skin: '#f6cfa5',
-    torso: '#1b5bd7',
-    legs: '#173a7a',
-    hair: '#5a3a1a',
-    sleeve: '#1b5bd7',
-    cuff: '#f2c531',
+    torso: '#b03030',
+    legs: '#22355e',
+    hair: '#6b4423',
+    sleeve: '#b03030',
+    cuff: '#7a1f24',
     shoe: '#ffffff',
-    legCuff: '#f2c531',
+    legCuff: '#16264d',
     scale: 1,
     armWidth: 1,
   },
   ben: {
     skin: '#f2c79b',
-    torso: '#c81e1e',
+    torso: '#e8a812',
     legs: '#22355e',
-    hair: '#141414',
-    sleeve: '#d7261e',
+    hair: '#2a1c10',
+    sleeve: '#e8a812',
     cuff: '#ffffff',
     shoe: '#191919',
     legCuff: '#7a4a26',
@@ -1296,6 +1443,183 @@ const CHARACTER_CONFIG: Record<Variant, CharacterConfig> = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// V7 beat props: original low-poly, hand/back attached, follow the pose.
+// Kept low/outward of the hand so they never cover the face or captions.
+// ---------------------------------------------------------------------------
+
+type HeldProp = 'basketball' | 'book' | 'pencil' | 'mug' | 'pillow' | 'phone';
+
+const HeldPropMesh: React.FC<{kind: HeldProp; side: 'L' | 'R'; frame: number}> = ({
+  kind,
+  side,
+  frame,
+}) => {
+  const out = side === 'L' ? -1 : 1;
+  switch (kind) {
+    case 'basketball':
+      return (
+        <group position={[out * 0.2, -0.24, 0.26]} rotation={[frame * 0.02, 0.4, 0]}>
+          <mesh>
+            <sphereGeometry args={[0.31, 14, 11]} />
+            <meshBasicMaterial color="#f2762e" />
+          </mesh>
+          {[0, Math.PI / 2].map((ry) => (
+            <mesh key={`seam-${ry}`} rotation={[0, ry, 0]}>
+              <torusGeometry args={[0.312, 0.014, 6, 24]} />
+              <meshBasicMaterial color="#7a3410" />
+            </mesh>
+          ))}
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.312, 0.014, 6, 24]} />
+            <meshBasicMaterial color="#7a3410" />
+          </mesh>
+        </group>
+      );
+    case 'book':
+      return (
+        <group position={[out * 0.3, -0.14, 0.3]} rotation={[-0.25, out * -0.2, out * 0.12]}>
+          <mesh>
+            <roundedBoxGeometry args={[0.54, 0.66, 0.1, 2, 0.03]} />
+            <meshBasicMaterial color="#1f9e8a" />
+          </mesh>
+          <mesh position={[0.02, 0, 0.045]}>
+            <boxGeometry args={[0.38, 0.5, 0.03]} />
+            <meshBasicMaterial color="#fff7e0" />
+          </mesh>
+          <mesh position={[-0.19, 0, 0.05]}>
+            <boxGeometry args={[0.07, 0.58, 0.04]} />
+            <meshBasicMaterial color="#14705f" />
+          </mesh>
+          <mesh position={[0.03, 0.14, 0.065]}>
+            <boxGeometry args={[0.26, 0.09, 0.015]} />
+            <meshBasicMaterial color="#ffd91a" />
+          </mesh>
+        </group>
+      );
+    case 'pencil':
+      return (
+        <group position={[out * 0.1, -0.12, 0.24]} rotation={[0.5, 0, out * -0.55]}>
+          <mesh>
+            <cylinderGeometry args={[0.035, 0.035, 0.44, 6]} />
+            <meshBasicMaterial color="#ffd91a" />
+          </mesh>
+          <mesh position={[0, 0.27, 0]}>
+            <coneGeometry args={[0.035, 0.11, 6]} />
+            <meshBasicMaterial color="#f2d5a7" />
+          </mesh>
+          <mesh position={[0, -0.25, 0]}>
+            <cylinderGeometry args={[0.037, 0.037, 0.07, 6]} />
+            <meshBasicMaterial color="#ff8fab" />
+          </mesh>
+        </group>
+      );
+    case 'mug':
+      return (
+        <group position={[out * 0.2, -0.18, 0.26]} rotation={[0, out * 0.3, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.17, 0.145, 0.32, 12]} />
+            <meshBasicMaterial color="#ff5d8f" />
+          </mesh>
+          <mesh position={[0, 0.165, 0]}>
+            <cylinderGeometry args={[0.15, 0.15, 0.02, 12]} />
+            <meshBasicMaterial color="#6b3a1e" />
+          </mesh>
+          <mesh position={[out * 0.2, 0, 0]} rotation={[0, 0, out * 0.2]}>
+            <torusGeometry args={[0.11, 0.032, 6, 14]} />
+            <meshBasicMaterial color="#e63b6e" />
+          </mesh>
+          <mesh position={[0, -0.02, 0.155]}>
+            <circleGeometry args={[0.07, 10]} />
+            <meshBasicMaterial color="#ffffff" />
+          </mesh>
+        </group>
+      );
+    case 'pillow':
+      return (
+        <group position={[out * 0.34, -0.28, 0.24]} rotation={[0.15, out * -0.15, out * 0.2]}>
+          <mesh>
+            <roundedBoxGeometry args={[0.68, 0.54, 0.24, 3, 0.11]} />
+            <meshBasicMaterial color="#fff1f6" />
+          </mesh>
+          <mesh position={[0, 0, 0.1]}>
+            <roundedBoxGeometry args={[0.54, 0.4, 0.08, 2, 0.06]} />
+            <meshBasicMaterial color="#ffd6e8" />
+          </mesh>
+          {[-0.3, 0.3].map((cx) => (
+            <mesh key={`pillow-corner-${cx}`} position={[cx, 0.24, 0.05]}>
+              <sphereGeometry args={[0.07, 8, 6]} />
+              <meshBasicMaterial color="#ff9ec7" />
+            </mesh>
+          ))}
+        </group>
+      );
+    case 'phone':
+    default:
+      return (
+        <group position={[out * 0.12, -0.14, 0.26]} rotation={[-0.35, out * -0.15, 0]}>
+          <mesh>
+            <roundedBoxGeometry args={[0.28, 0.5, 0.05, 2, 0.03]} />
+            <meshBasicMaterial color="#1c1c22" />
+          </mesh>
+          <mesh position={[0, 0.01, 0.03]}>
+            <planeGeometry args={[0.23, 0.42]} />
+            <meshBasicMaterial color="#57e6ff" />
+          </mesh>
+        </group>
+      );
+  }
+};
+
+/** V7 school bag: behind the torso, wider than it so sides/pockets/handle
+ *  read from the front; straps cross the chest. Original low-poly. */
+const SchoolBag: React.FC = () => (
+  <group>
+    <mesh position={[0, 1.0, -0.47]}>
+      <roundedBoxGeometry args={[1.26, 0.98, 0.36, 3, 0.12]} />
+      <meshBasicMaterial color="#2470c9" />
+    </mesh>
+    <mesh position={[0, 1.38, -0.47]}>
+      <roundedBoxGeometry args={[1.28, 0.3, 0.38, 2, 0.1]} />
+      <meshBasicMaterial color="#f2762e" />
+    </mesh>
+    {[-1, 1].map((dir) => (
+      <mesh key={`bag-pocket-${dir}`} position={[dir * 0.68, 0.8, -0.44]}>
+        <roundedBoxGeometry args={[0.24, 0.44, 0.3, 2, 0.07]} />
+        <meshBasicMaterial color="#ffd91a" />
+      </mesh>
+    ))}
+    {/* Top handle peeking beside the neck + a rolled chart sticking out */}
+    <mesh position={[0, 1.56, -0.45]} rotation={[0.25, 0, 0]}>
+      <torusGeometry args={[0.17, 0.04, 6, 14, Math.PI]} />
+      <meshBasicMaterial color="#173f73" />
+    </mesh>
+    <group position={[0.64, 1.66, -0.5]} rotation={[0, 0, -0.28]}>
+      <mesh>
+        <cylinderGeometry args={[0.07, 0.07, 0.52, 8]} />
+        <meshBasicMaterial color="#fff7e0" />
+      </mesh>
+      <mesh position={[0, 0.27, 0]}>
+        <cylinderGeometry args={[0.072, 0.072, 0.04, 8]} />
+        <meshBasicMaterial color="#e63b4e" />
+      </mesh>
+    </group>
+    {/* Chest straps + buckles (front, clear of the face) */}
+    {[-1, 1].map((dir) => (
+      <group key={`bag-strap-${dir}`}>
+        <mesh position={[dir * 0.34, 1.05, 0.285]} rotation={[0, 0, dir * 0.16]}>
+          <boxGeometry args={[0.15, 0.72, 0.035]} />
+          <meshBasicMaterial color="#173f73" />
+        </mesh>
+        <mesh position={[dir * 0.4, 0.82, 0.3]}>
+          <boxGeometry args={[0.17, 0.12, 0.04]} />
+          <meshBasicMaterial color="#ffd91a" />
+        </mesh>
+      </group>
+    ))}
+  </group>
+);
+
 interface AvatarProps {
   position: Vec3;
   rotationY: number;
@@ -1313,10 +1637,20 @@ interface AvatarProps {
   /** Which side the partner is on, for the hold pose. */
   holdSide?: number;
   phaseOffset?: number;
+  outfit?: OutfitKind;
+  hairStyle?: number;
   /** Extra head yaw toward a partner. */
   lookYaw?: number;
   /** Blob-shadow height (raised sidewalk on street). */
   groundY?: number;
+  /** V5 lip-sync mouth state; null keeps the baked-in expression mouth. */
+  mouth?: MouthState | null;
+  /** V5 squash-stretch factor (teleport pop / landing), 1 = neutral. */
+  stretchY?: number;
+  /** V7 beat props attached to the hands / back (Huss only in practice). */
+  heldLeft?: HeldProp | null;
+  heldRight?: HeldProp | null;
+  backpack?: boolean;
 }
 
 const Avatar: React.FC<AvatarProps> = ({
@@ -1333,8 +1667,15 @@ const Avatar: React.FC<AvatarProps> = ({
   forceBlink = false,
   holdSide = 1,
   phaseOffset = 0,
+  outfit,
+  hairStyle = 0,
   lookYaw = 0,
   groundY = 0.02,
+  mouth = null,
+  stretchY = 1,
+  heldLeft = null,
+  heldRight = null,
+  backpack = false,
 }) => {
   const faceTextures = useMemo(
     () => ({
@@ -1347,16 +1688,43 @@ const Avatar: React.FC<AvatarProps> = ({
     }),
     [expression, variant],
   );
+  const mouthTexture = useMemo(
+    () =>
+      mouth === null
+        ? null
+        : cachedTexture(
+            `mouth-${expression}-${mouth}-${CHARACTER_CONFIG[variant].skin}`,
+            () =>
+              createMouthTexture(
+                expression,
+                mouth,
+                CHARACTER_CONFIG[variant].skin,
+              ),
+          ),
+    [expression, mouth, variant],
+  );
   const zzzTexture = useMemo(
     () => cachedTexture('zzz', createZzzTexture),
     [],
   );
-  const capTexture = useMemo(
-    () => cachedTexture('cap', createCapTexture),
-    [],
+  const outfitKind: OutfitKind =
+    outfit ?? (variant === 'ben' ? 'hoodie' : variant === 'huss' ? 'plaid' : 'plain');
+  const outfitTexture = useMemo(
+    () =>
+      outfitKind === 'plain'
+        ? null
+        : cachedTexture(`outfit-${outfitKind}-${torsoColorOverride ?? variant}`, () =>
+            createOutfitTexture(
+              outfitKind,
+              torsoColorOverride ?? CHARACTER_CONFIG[variant].torso,
+              '#ffffff',
+            ),
+          ),
+    [outfitKind, torsoColorOverride, variant],
   );
-  const hussChestTexture = useMemo(
-    () => cachedTexture('huss-chest', createHussChestTexture),
+
+  const torsoShade = useMemo(
+    () => cachedTexture('torso-shade-v7', createTorsoShadeTexture),
     [],
   );
 
@@ -1385,17 +1753,16 @@ const Avatar: React.FC<AvatarProps> = ({
   const bubbleScale = 0.075 + (Math.sin(t * 1.55) * 0.5 + 0.5) * 0.075;
   const upperArmLen = 0.52;
   const forearmLen = 0.46;
-  const armW = 0.37 * config.armWidth;
+  const armW = 0.43 * config.armWidth; // v4 thicker slab arms
 
   const renderLeg = (side: 'L' | 'R') => {
-    const hipX = side === 'L' ? -0.22 : 0.22;
+    const hipX = side === 'L' ? -0.24 : 0.24;
     const legX = side === 'L' ? pose.legLX : pose.legRX;
     const knee = side === 'L' ? pose.kneeL : pose.kneeR;
-    const outerX = (side === 'L' ? -1 : 1) * 0.215;
     return (
-      <group position={[hipX, 0.6, 0]} rotation={[legX, 0, 0]}>
+      <group position={[hipX, 0.56, 0]} rotation={[legX, 0, 0]}> // v4 shorter legs
         <mesh position={[0, -0.15, 0]}>
-          <roundedBoxGeometry args={[0.42, 0.3, 0.44, 2, 0.050]} />
+          <roundedBoxGeometry args={[0.46, 0.3, 0.46, 2, 0.050]} />
           <meshLambertMaterial color={legColor} />
         </mesh>
         {!simple && variant !== 'mom' && variant !== 'girl' ? (
@@ -1404,44 +1771,25 @@ const Avatar: React.FC<AvatarProps> = ({
             <meshLambertMaterial color="#101d38" transparent opacity={0.35} />
           </mesh>
         ) : null}
-        {/* Huss tracksuit white side stripe */}
-        {variant === 'huss' && !simple ? (
-          <mesh position={[outerX, -0.15, 0]}>
-            <boxGeometry args={[0.03, 0.3, 0.11]} />
-            <meshLambertMaterial color="#ffffff" />
-          </mesh>
-        ) : null}
-        <group position={[0, -0.3, 0]} rotation={[knee, 0, 0]}>
+        <group position={[0, -0.27, 0]} rotation={[knee, 0, 0]}>
           <mesh position={[0, -0.13, 0]}>
-            <roundedBoxGeometry args={[0.4, 0.26, 0.42, 2, 0.050]} />
+            <roundedBoxGeometry args={[0.44, 0.26, 0.44, 2, 0.050]} />
             <meshLambertMaterial color={legColor} />
           </mesh>
-          {variant === 'huss' && !simple ? (
-            <mesh position={[outerX, -0.13, 0]}>
-              <boxGeometry args={[0.03, 0.26, 0.11]} />
-              <meshLambertMaterial color="#ffffff" />
-            </mesh>
-          ) : null}
           {!simple ? (
-            <mesh position={[0, -0.24, 0]}>
-              <boxGeometry args={[0.44, 0.08, 0.46]} />
+            <mesh position={[0, -0.21, 0]}>
+              <boxGeometry args={[0.48, 0.08, 0.48]} />
               <meshLambertMaterial color={config.legCuff} />
             </mesh>
           ) : null}
-          <mesh position={[0, -0.32, 0.09]}>
-            <roundedBoxGeometry args={[0.48, 0.17, 0.68, 2, 0.050]} />
+          <mesh position={[0, -0.29, 0.13]}>
+            <roundedBoxGeometry args={[0.56, 0.2, 0.8, 2, 0.050]} />
             <meshLambertMaterial color={config.shoe} />
           </mesh>
           {!simple ? (
-            <mesh position={[0, -0.42, 0.09]}>
-              <boxGeometry args={[0.5, 0.04, 0.7]} />
+            <mesh position={[0, -0.39, 0.13]}>
+              <boxGeometry args={[0.58, 0.05, 0.82]} />
               <meshLambertMaterial color="#c9ced6" />
-            </mesh>
-          ) : null}
-          {variant === 'huss' && !simple ? (
-            <mesh position={[0, -0.3, 0.12]}>
-              <boxGeometry args={[0.49, 0.05, 0.34]} />
-              <meshLambertMaterial color="#ffd91a" />
             </mesh>
           ) : null}
         </group>
@@ -1450,25 +1798,28 @@ const Avatar: React.FC<AvatarProps> = ({
   };
 
   const renderArm = (side: 'L' | 'R') => {
-    const shoulderX = side === 'L' ? -0.66 : 0.66;
+    const shoulderX = side === 'L' ? -0.7 : 0.7;
     const armX = side === 'L' ? pose.armLX : pose.armRX;
     const armZ = side === 'L' ? pose.armLZ : pose.armRZ;
     const elbow = side === 'L' ? pose.elbowL : pose.elbowR;
     return (
       <group position={[shoulderX, 1.3, 0]} rotation={[armX, 0, armZ]}>
         <mesh position={[0, -upperArmLen / 2, 0]}>
-          <roundedBoxGeometry args={[armW, upperArmLen, 0.42, 2, 0.06]} />
-          <meshLambertMaterial color={sleeveColor} />
+          <roundedBoxGeometry args={[armW, upperArmLen, 0.46, 2, 0.06]} />
+          <meshLambertMaterial
+            color={outfitKind === 'plaid' ? '#ffffff' : sleeveColor}
+            map={outfitKind === 'plaid' ? outfitTexture ?? undefined : undefined}
+          />
         </mesh>
         <group position={[0, -upperArmLen, 0]} rotation={[-elbow, 0, 0]}>
           {!simple ? (
             <mesh position={[0, -0.03, 0]}>
-              <boxGeometry args={[armW + 0.04, 0.11, 0.45]} />
+              <boxGeometry args={[armW + 0.04, 0.11, 0.49]} />
               <meshLambertMaterial color={config.cuff} />
             </mesh>
           ) : null}
           <mesh position={[0, -forearmLen / 2, 0]}>
-            <roundedBoxGeometry args={[armW - 0.02, forearmLen, 0.4, 2, 0.06]} />
+            <roundedBoxGeometry args={[armW - 0.02, forearmLen, 0.44, 2, 0.06]} />
             <meshLambertMaterial color={skinColor} />
           </mesh>
           {variant === 'ben' && side === 'L' && !simple ? (
@@ -1484,9 +1835,19 @@ const Avatar: React.FC<AvatarProps> = ({
             </group>
           ) : null}
           <mesh position={[0, -forearmLen - 0.05, 0]}>
-            <roundedBoxGeometry args={[0.34, 0.17, 0.36, 2, 0.050]} />
+            <roundedBoxGeometry args={[0.38, 0.18, 0.4, 2, 0.050]} />
             <meshLambertMaterial color={skinColor} />
           </mesh>
+          {/* V7 held prop rides the hand through every pose */}
+          {!simple && (side === 'L' ? heldLeft : heldRight) ? (
+            <group position={[0, -forearmLen - 0.08, 0]}>
+              <HeldPropMesh
+                kind={(side === 'L' ? heldLeft : heldRight) as HeldProp}
+                side={side}
+                frame={localFrame}
+              />
+            </group>
+          ) : null}
         </group>
       </group>
     );
@@ -1495,35 +1856,17 @@ const Avatar: React.FC<AvatarProps> = ({
   const torsoDetails = () => {
     switch (variant) {
       case 'huss':
-        return (
-          <group>
-            {/* Chest decal: gold trim + HUSS bubble letters */}
-            <mesh position={[0, 0.97, 0.268]}>
-              <planeGeometry args={[0.92, 0.72]} />
-              <meshLambertMaterial map={hussChestTexture} />
-            </mesh>
-            {[-0.475, 0.475].map((stripeX) => (
-              <mesh key={`side-stripe-${stripeX}`} position={[stripeX, 0.97, 0]}>
-                <boxGeometry args={[0.03, 0.74, 0.12]} />
-                <meshLambertMaterial color="#f2c531" />
-              </mesh>
-            ))}
-          </group>
-        );
+        // Red plaid shirt texture wraps the torso (button placket front).
+        return null;
       case 'ben': {
         const scarfSway = Math.sin(t * 3.4 - 0.6) * 0.16;
         return (
           <group>
-            <mesh position={[0, 0.97, 0.262]}>
-              <boxGeometry args={[0.34, 0.72, 0.03]} />
-              <meshLambertMaterial color="#f4f4f4" />
+            {/* Hoodie front: kangaroo pocket + drawstrings (canvas) */}
+            <mesh position={[0, 0.95, 0.278]}>
+              <planeGeometry args={[1.0, 0.72]} />
+              <meshLambertMaterial map={outfitTexture ?? undefined} />
             </mesh>
-            {[-0.34, 0.34].map((stripeX) => (
-              <mesh key={`jacket-stripe-${stripeX}`} position={[stripeX, 0.97, 0.265]}>
-                <boxGeometry args={[0.11, 0.72, 0.035]} />
-                <meshLambertMaterial color="#ffffff" />
-              </mesh>
-            ))}
             <mesh position={[0, 1.37, 0]} rotation={[Math.PI / 2, 0, 0]}>
               <torusGeometry args={[0.27, 0.07, 8, 16]} />
               <meshLambertMaterial color="#1e9e57" />
@@ -1650,7 +1993,12 @@ const Avatar: React.FC<AvatarProps> = ({
         );
       case 'crowd':
       default:
-        return (
+        return outfitKind === 'hoodie' || outfitKind === 'stripes' ? (
+          <mesh position={[0, 0.95, 0.278]}>
+            <planeGeometry args={[1.0, 0.72]} />
+            <meshLambertMaterial map={outfitTexture ?? undefined} />
+          </mesh>
+        ) : (
           <mesh position={[0, 1.20, 0.262]}>
             <boxGeometry args={[0.98, 0.14, 0.03]} />
             <meshLambertMaterial color="#ffffff" />
@@ -1681,12 +2029,58 @@ const Avatar: React.FC<AvatarProps> = ({
     </group>
   );
 
+  // Layered sculpted hair: crown slab + side-swept fringe + side/back
+  // panels, three styles across the cast (character-detail upgrade).
+  const sculptedHair = (style: number) => {
+    const sweep = style === 1 ? -1 : 1;
+    const fringeY = style === 2 ? 0.66 : 0.6;
+    return (
+      <group>
+        <mesh position={[0, 0.65, -0.04]}>
+          <roundedBoxGeometry args={[0.7, 0.2, 0.66, 2, 0.06]} />
+          <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
+        </mesh>
+        <mesh
+          position={[sweep * 0.08, fringeY, 0.29]}
+          rotation={[0.32, 0, sweep * -0.14]}
+        >
+          <boxGeometry args={[0.62, 0.17, 0.14]} />
+          <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
+        </mesh>
+        {[-0.34, 0.34].map((hairX) => (
+          <mesh
+            key={`sculpt-side-${hairX}`}
+            position={[hairX, style === 2 ? 0.42 : 0.48, -0.04]}
+          >
+            <boxGeometry args={[0.1, style === 2 ? 0.44 : 0.32, 0.56]} />
+            <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.5, -0.32]}>
+          <boxGeometry args={[0.66, 0.36, 0.1]} />
+          <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
+        </mesh>
+      </group>
+    );
+  };
+
   const spikyHair = (spikeHeight: number) => (
     <group>
       <mesh position={[0, 0.63, -0.02]}>
         <roundedBoxGeometry args={[0.68, 0.17, 0.64, 2, 0.050]} />
         <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
       </mesh>
+      {/* Side-swept fringe + side panels under the spikes */}
+      <mesh position={[0.07, 0.58, 0.29]} rotation={[0.3, 0, -0.13]}>
+        <boxGeometry args={[0.6, 0.16, 0.14]} />
+        <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
+      </mesh>
+      {[-0.34, 0.34].map((hairX) => (
+        <mesh key={`spike-side-${hairX}`} position={[hairX, 0.46, -0.04]}>
+          <boxGeometry args={[0.1, 0.34, 0.56]} />
+          <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
+        </mesh>
+      ))}
       {[
         {x: -0.25, z: 0.1, rz: 0.42, rx: -0.15},
         {x: -0.12, z: -0.08, rz: 0.18, rx: 0.22},
@@ -1709,43 +2103,8 @@ const Avatar: React.FC<AvatarProps> = ({
   const headDetails = () => {
     switch (variant) {
       case 'huss':
-        return (
-          <group>
-            {[-0.33, 0.33].map((hairX) => (
-              <mesh key={`huss-hair-${hairX}`} position={[hairX, 0.42, 0]}>
-                <boxGeometry args={[0.09, 0.36, 0.56]} />
-                <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
-              </mesh>
-            ))}
-            {/* Forward blue cap with yellow H */}
-            <group
-              rotation={[
-                Math.sin(t * 4.4 - 1.1) * 0.03,
-                0,
-                Math.sin(t * 3.1 - 0.9) * 0.03,
-              ]}
-            >
-              <mesh position={[0, 0.68, -0.02]}>
-                <roundedBoxGeometry args={[0.72, 0.2, 0.68, 2, 0.050]} />
-                <meshLambertMaterial color="#1b5bd7" />
-              </mesh>
-              <mesh position={[0, 0.68, 0.325]}>
-                <planeGeometry args={[0.4, 0.19]} />
-                <meshLambertMaterial map={capTexture} />
-              </mesh>
-              <mesh position={[0, 0.6, 0.5]}>
-                <boxGeometry args={[0.58, 0.06, 0.4]} />
-                <meshLambertMaterial color="#14449e" />
-              </mesh>
-              {!simple ? (
-                <mesh position={[0, 0.8, -0.02]}>
-                  <boxGeometry args={[0.16, 0.07, 0.16]} />
-                  <meshLambertMaterial color="#ffd91a" />
-                </mesh>
-              ) : null}
-            </group>
-          </group>
-        );
+        // Sculpted brown hair, no cap (reference look).
+        return sculptedHair(0);
       case 'ben':
         return (
           <group>
@@ -1766,6 +2125,10 @@ const Avatar: React.FC<AvatarProps> = ({
                 <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
               </mesh>
             ))}
+            <mesh position={[-0.07, 0.6, 0.29]} rotation={[0.3, 0, 0.14]}>
+              <boxGeometry args={[0.6, 0.16, 0.14]} />
+              <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
+            </mesh>
             {/* Bun */}
             <mesh position={[0, 0.86, -0.16]}>
               <sphereGeometry args={[0.23, 10, 8]} />
@@ -1856,6 +2219,10 @@ const Avatar: React.FC<AvatarProps> = ({
               <roundedBoxGeometry args={[0.68, 0.2, 0.64, 2, 0.050]} />
               <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
             </mesh>
+            <mesh position={[0.07, 0.6, 0.29]} rotation={[0.3, 0, -0.14]}>
+              <boxGeometry args={[0.6, 0.16, 0.14]} />
+              <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
+            </mesh>
             {/* Long hair: back panel + sides */}
             <mesh position={[0, -0.05, -0.32]}>
               <roundedBoxGeometry args={[0.66, 1.05, 0.14, 2, 0.045]} />
@@ -1890,12 +2257,7 @@ const Avatar: React.FC<AvatarProps> = ({
         );
       case 'crowd':
       default:
-        return (
-          <mesh position={[0, 0.62, -0.03]}>
-            <roundedBoxGeometry args={[0.68, 0.2, 0.64, 2, 0.050]} />
-            <meshLambertMaterial color={hairColor} emissive="#2a2a2a" />
-          </mesh>
-        );
+        return sculptedHair(hairStyle);
     }
   };
 
@@ -1907,10 +2269,10 @@ const Avatar: React.FC<AvatarProps> = ({
       <BlobShadow
         p={[position[0] + pose.shakeX, groundY, position[2] + 0.06]}
         scale={[
-          (1.6 * scale) / (1 + airHeight * 0.9),
-          (0.66 * scale) / (1 + airHeight * 0.9),
+          (1.9 * scale) / (1 + airHeight * 0.9),
+          (0.8 * scale) / (1 + airHeight * 0.9),
         ]}
-        opacity={0.38 / (1 + airHeight * 1.4)}
+        opacity={0.34 / (1 + airHeight * 1.4)}
       />
     <group
       position={[
@@ -1919,7 +2281,11 @@ const Avatar: React.FC<AvatarProps> = ({
         position[2],
       ]}
       rotation={[0, rotationY, 0]}
-      scale={scale}
+      scale={[
+        (scale * 1.07) / Math.sqrt(stretchY),
+        scale * 0.94 * stretchY,
+        (scale * 1.02) / Math.sqrt(stretchY),
+      ]}
     >
       <group
         rotation={[pose.leanX, pose.bodyYaw, pose.rollZ]}
@@ -1929,31 +2295,76 @@ const Avatar: React.FC<AvatarProps> = ({
         {renderLeg('R')}
 
         <mesh position={[0, 0.95, 0]}>
-          <roundedBoxGeometry args={[0.94, 0.72, 0.52, 2, 0.060]} />
-          <meshLambertMaterial color={torsoColor} />
+          <roundedBoxGeometry args={[1.0, 0.72, 0.54, 2, 0.060]} />
+          <meshLambertMaterial
+            color={outfitKind === 'plaid' ? '#ffffff' : torsoColor}
+            map={outfitKind === 'plaid' ? outfitTexture ?? undefined : undefined}
+          />
         </mesh>
         {/* Clothing layers: ribbed hem + waistband/belt (town-look) */}
         {!simple ? (
           <>
             <mesh position={[0, 0.62, 0]}>
-              <boxGeometry args={[0.96, 0.09, 0.54]} />
+              <boxGeometry args={[1.02, 0.09, 0.56]} />
               <meshLambertMaterial color={config.cuff} />
             </mesh>
             {variant !== 'mom' && variant !== 'girl' ? (
               <mesh position={[0, 0.55, 0]}>
-                <boxGeometry args={[0.9, 0.07, 0.5]} />
+                <boxGeometry args={[0.96, 0.07, 0.52]} />
                 <meshLambertMaterial color="#14181f" />
               </mesh>
             ) : null}
             {variant !== 'mom' && variant !== 'girl' ? (
-              <mesh position={[0, 0.55, 0.26]}>
+              <mesh position={[0, 0.55, 0.27]}>
                 <boxGeometry args={[0.16, 0.09, 0.03]} />
                 <meshLambertMaterial color="#f2c531" />
               </mesh>
             ) : null}
           </>
         ) : null}
+        {backpack && !simple ? <SchoolBag /> : null}
         {torsoDetails()}
+        {/* V7 rounded shading: gradient overlay + warm rim side panels +
+            top-edge highlight (basic materials, no new lights) */}
+        {!simple ? (
+          <>
+            <mesh position={[0, 0.95, 0.283]} renderOrder={1}>
+              <planeGeometry args={[0.98, 0.7]} />
+              <meshBasicMaterial
+                map={torsoShade}
+                transparent
+                depthWrite={false}
+              />
+            </mesh>
+            <mesh position={[0.505, 0.95, 0]} renderOrder={1}>
+              <boxGeometry args={[0.035, 0.64, 0.46]} />
+              <meshBasicMaterial
+                color="#ffd9a0"
+                transparent
+                opacity={0.34}
+                depthWrite={false}
+              />
+            </mesh>
+            <mesh position={[-0.505, 0.95, 0]} renderOrder={1}>
+              <boxGeometry args={[0.035, 0.64, 0.46]} />
+              <meshBasicMaterial
+                color="#ffb37a"
+                transparent
+                opacity={0.16}
+                depthWrite={false}
+              />
+            </mesh>
+            <mesh position={[0, 1.315, 0.1]} renderOrder={1}>
+              <boxGeometry args={[0.92, 0.045, 0.4]} />
+              <meshBasicMaterial
+                color="#fff2d6"
+                transparent
+                opacity={0.4}
+                depthWrite={false}
+              />
+            </mesh>
+          </>
+        ) : null}
 
         {renderArm('L')}
         {renderArm('R')}
@@ -1961,16 +2372,51 @@ const Avatar: React.FC<AvatarProps> = ({
         <group
           position={[0, 1.34, 0]}
           rotation={[pose.headPitch, pose.headYaw + lookYaw, pose.headTiltZ]}
-          scale={[1.1, 1.08, 1.06]}
+          scale={[1.22, 1.12, 1.08]} // v4 wide rounded head
         >
           <mesh position={[0, 0.34, 0]}>
             <roundedBoxGeometry args={[0.72, 0.68, 0.64, 2, 0.085]} />
             <meshLambertMaterial color={skinColor} />
           </mesh>
           <mesh position={[0, 0.34, 0.326]}>
-            <planeGeometry args={[0.68, 0.64]} />
+            <planeGeometry args={[0.76, 0.64]} />
             <meshLambertMaterial map={faceTexture} transparent />
           </mesh>
+          {mouth !== null && mouthTexture ? (
+            <mesh position={[0, 0.205, 0.332]}>
+              <planeGeometry args={[0.34, 0.22]} />
+              <meshLambertMaterial map={mouthTexture} transparent />
+            </mesh>
+          ) : null}
+          {[-0.42, 0.42].map((earX) => (
+            <mesh key={`ear-${earX}`} position={[earX, 0.32, 0]}>
+              <roundedBoxGeometry args={[0.09, 0.2, 0.22, 2, 0.04]} />
+              <meshLambertMaterial color={skinColor} />
+            </mesh>
+          ))}
+          {/* V7 warm rim panels on the head sides (face plane untouched) */}
+          {!simple ? (
+            <>
+              <mesh position={[0.375, 0.34, 0]} renderOrder={1}>
+                <boxGeometry args={[0.03, 0.52, 0.5]} />
+                <meshBasicMaterial
+                  color="#ffd9a0"
+                  transparent
+                  opacity={0.3}
+                  depthWrite={false}
+                />
+              </mesh>
+              <mesh position={[-0.375, 0.34, 0]} renderOrder={1}>
+                <boxGeometry args={[0.03, 0.52, 0.5]} />
+                <meshBasicMaterial
+                  color="#ffb37a"
+                  transparent
+                  opacity={0.14}
+                  depthWrite={false}
+                />
+              </mesh>
+            </>
+          ) : null}
           {headDetails()}
           {expression === 'scared' ? (
             <mesh
@@ -2182,8 +2628,9 @@ function createGradientTexture(top: string, bottom: string): THREE.CanvasTexture
   const [canvas, ctx] = makeCanvas(512, 512);
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
   grad.addColorStop(0, top);
-  grad.addColorStop(0.72, bottom);
-  grad.addColorStop(1, bottom);
+  grad.addColorStop(0.55, bottom);
+  grad.addColorStop(0.85, bottom);
+  grad.addColorStop(1, '#dff3ff'); // v4 pale horizon glow band
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
   // Wispy streak clouds baked into the sky (town-look, zero extra meshes).
@@ -2221,8 +2668,41 @@ const Sky: React.FC<{top: string; bottom: string}> = ({top, bottom}) => {
   );
 };
 
+/** Indoor wall (v5): saturated pastel gradient + faint dots + wainscot. */
+function createWallTexture(top: string, bottom: string): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(512, 512);
+  const grad = ctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, top);
+  grad.addColorStop(0.72, bottom);
+  grad.addColorStop(1, bottom);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  for (let y = 36; y < 360; y += 64) {
+    for (let x = 36; x < 512; x += 64) {
+      ctx.beginPath();
+      ctx.arc(x + ((y / 64) % 2) * 32, y, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Wainscot band + chair rail along the bottom.
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  ctx.fillRect(0, 384, 512, 128);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillRect(0, 376, 512, 10);
+  return toTexture(canvas);
+}
+
 function createGroundTexture(
-  kind: 'wood' | 'tile' | 'grass' | 'court' | 'concrete' | 'carpet',
+  kind:
+    | 'wood'
+    | 'tile'
+    | 'grass'
+    | 'court'
+    | 'concrete'
+    | 'carpet'
+    | 'pavement'
+    | 'sandpath',
 ): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(512, 512);
   if (kind === 'wood') {
@@ -2279,6 +2759,59 @@ function createGroundTexture(
     for (let i = 0; i < 6; i++) {
       ctx.fillRect(0, i * 86, 512, 40);
     }
+  } else if (kind === 'pavement') {
+    // Street slabs (v3, darkened v5): grey 2x2 slabs with dark grooves so
+    // the foreground reads as pavement, not flat white. One cached texture.
+    let seed = 29;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    for (let sy = 0; sy < 2; sy++) {
+      for (let sx = 0; sx < 2; sx++) {
+        ctx.fillStyle = ['#8b98a8', '#7e8da0', '#95a3b4', '#8593a5'][(sx + sy * 2) % 4];
+        ctx.fillRect(sx * 256, sy * 256, 256, 256);
+        for (let i = 0; i < 260; i++) {
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(52,64,80,0.2)';
+          ctx.fillRect(sx * 256 + rand() * 248, sy * 256 + rand() * 248, 7, 5);
+        }
+      }
+    }
+    ctx.strokeStyle = 'rgba(58,70,86,0.95)';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(2, 2, 508, 508);
+    ctx.beginPath();
+    ctx.moveTo(256, 0);
+    ctx.lineTo(256, 512);
+    ctx.moveTo(0, 256);
+    ctx.lineTo(512, 256);
+    ctx.stroke();
+  } else if (kind === 'sandpath') {
+    // Park path (v5): warm sand slabs with grooves + speckle, cached.
+    let seed = 53;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    for (let sy = 0; sy < 2; sy++) {
+      for (let sx = 0; sx < 2; sx++) {
+        ctx.fillStyle = ['#e6cf9a', '#dec28c', '#ecd7a6', '#d8ba82'][(sx + sy * 2) % 4];
+        ctx.fillRect(sx * 256, sy * 256, 256, 256);
+        for (let i = 0; i < 320; i++) {
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(255,248,220,0.25)' : 'rgba(150,116,64,0.2)';
+          ctx.fillRect(sx * 256 + rand() * 248, sy * 256 + rand() * 248, 7, 5);
+        }
+      }
+    }
+    ctx.strokeStyle = 'rgba(146,114,66,0.9)';
+    ctx.lineWidth = 11;
+    ctx.strokeRect(2, 2, 508, 508);
+    ctx.beginPath();
+    ctx.moveTo(256, 0);
+    ctx.lineTo(256, 512);
+    ctx.moveTo(0, 256);
+    ctx.lineTo(512, 256);
+    ctx.stroke();
   } else {
     ctx.fillStyle = '#cfd3d8';
     ctx.fillRect(0, 0, 512, 512);
@@ -2329,9 +2862,12 @@ const Tree: React.FC<{x: number; z: number; s?: number; leaf?: string; frame?: n
 }) => (
   <group position={[x, 0, z]} scale={s} rotation={[0, 0, Math.sin(frame * 0.03 + x) * 0.018]}>
     <Cyl p={[0, 0.75, 0]} args={[0.15, 0.2, 1.5, 8]} c="#7a4a26" />
+    {/* V7 two-tone canopy: sunlit top-left, shaded lower-right */}
     <Sph p={[0, 2.25, 0]} radius={1.02} c={leaf} />
-    <Sph p={[0.62, 1.72, 0.18]} radius={0.58} c={leaf} />
-    <Sph p={[-0.58, 1.8, -0.1]} radius={0.52} c={leaf} />
+    <Sph p={[0.62, 1.72, 0.18]} radius={0.58} c={shadeHex(leaf, 0.78)} />
+    <Sph p={[-0.58, 1.8, -0.1]} radius={0.52} c={shadeHex(leaf, 1.14)} />
+    <Sph p={[-0.42, 2.72, 0.42]} radius={0.52} c={shadeHex(leaf, 1.28)} flat />
+    <Sph p={[0.55, 2.0, 0.55]} radius={0.4} c={shadeHex(leaf, 0.68)} flat />
     {[
       [0.45, 2.5, 0.75],
       [-0.55, 2.2, 0.7],
@@ -2365,15 +2901,25 @@ const WindowFrame: React.FC<{x: number; y: number; z: number; w?: number; h?: nu
   z,
   w = 1.5,
   h = 1.6,
-}) => (
+}) => {
+  // V7: some windows glow warm, others stay sky-blue (position-seeded).
+  const warm = Math.abs(Math.sin(x * 12.9898 + y * 4.7)) > 0.55;
+  return (
   <group position={[x, y, z]}>
     <B p={[0, 0, 0]} s={[w + 0.18, h + 0.18, 0.1]} c="#ffffff" />
-    <P p={[0, 0, 0.06]} s={[w, h]} c="#aee7ff" e="#5fb8dd" ei={0.55} />
+    <P
+      p={[0, 0, 0.06]}
+      s={[w, h]}
+      c={warm ? '#ffe3a3' : '#aee7ff'}
+      e={warm ? '#e8a83e' : '#5fb8dd'}
+      ei={0.55}
+    />
     <B p={[0, 0, 0.08]} s={[0.07, h, 0.04]} c="#ffffff" />
     <B p={[0, 0, 0.08]} s={[w, 0.07, 0.04]} c="#ffffff" />
     <Sph p={[-w / 4, h / 4, 0.07]} radius={0.17} c="#ffd91a" scale={[1, 1, 0.3]} e="#c9a100" ei={0.7} />
   </group>
-);
+  );
+};
 
 /** White house, red roof, shutters, porch, number plate. */
 const House: React.FC<{
@@ -2740,12 +3286,264 @@ const FloatingCute: React.FC<{frame: number}> = ({frame}) => {
   );
 };
 
-const Street: React.FC<{frame: number}> = ({frame}) => {
-  const grass = useGroundTexture('grass', 10, 6);
-  const pavement = useGroundTexture('concrete', 5, 2);
+/** Low-poly clock tower backdrop for the street (character-detail). */
+const ClockTower: React.FC<{x: number; z: number}> = ({x, z}) => (
+  <group position={[x, 0, z]}>
+    <B p={[0, 2.6, 0]} s={[1.5, 5.2, 1.5]} c="#e8dcc4" />
+    <B p={[0, 5.35, 0]} s={[1.75, 0.3, 1.75]} c="#f4f6f8" />
+    <mesh position={[0, 6.25, 0]} rotation={[0, Math.PI / 4, 0]}>
+      <coneGeometry args={[1.35, 1.7, 4]} />
+      <meshBasicMaterial color="#a83a32" />
+    </mesh>
+    <mesh position={[0, 4.45, 0.78]}>
+      <circleGeometry args={[0.52, 20]} />
+      <meshBasicMaterial color="#ffffff" />
+    </mesh>
+    <B p={[0, 4.58, 0.8]} s={[0.06, 0.34, 0.02]} c="#22262c" noShadow />
+    <B p={[0.13, 4.45, 0.8]} s={[0.3, 0.06, 0.02]} c="#22262c" noShadow />
+    <B p={[0, 3.1, 0.76]} s={[0.55, 0.95, 0.05]} c="#8fcdf2" noShadow />
+    <B p={[0, 1.15, 0.76]} s={[0.7, 1.5, 0.05]} c="#5a3423" noShadow />
+  </group>
+);
+
+/**
+ * Original shopfront facade texture (v3 street): sign band, upper windows,
+ * striped awning, shop window + door all painted on one cached canvas, so
+ * a whole shop building costs ~4 meshes (SwiftShader perf).
+ */
+function createShopfrontTexture(
+  name: string,
+  body: string,
+  accent: string,
+  signSide: number = 0,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(448, 640);
+  ctx.fillStyle = body;
+  ctx.fillRect(0, 0, 448, 640);
+  // Subtle brick-ish courses on the body.
+  ctx.fillStyle = 'rgba(0,0,0,0.05)';
+  for (let y = 24; y < 640; y += 32) {
+    ctx.fillRect(0, y, 448, 3);
+  }
+  // Sign band with the shop name.
+  ctx.fillStyle = accent;
+  ctx.fillRect(18, 26, 412, 92);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(28, 36, 392, 72);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let fontSize = 64;
+  const setFont = () => {
+    ctx.font = `900 ${fontSize}px 'Arial Black', sans-serif`;
+  };
+  setFont();
+  const widest = ctx.measureText(name).width;
+  if (widest > 252) {
+    fontSize = Math.floor(fontSize * (252 / widest));
+    setFont();
+  }
+  // Text shifted toward the street-centre edge so the name stays readable
+  // when the building's outer half is cropped by the closer camera.
+  ctx.fillText(name, 224 + signSide * 82, 74);
+  // Upper windows (v7: warm-lit / sky-blue mix, seeded by shop name).
+  const seed = name.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  [78, 224, 370].forEach((wx, wi) => {
+    const warm = (seed + wi * 7) % 3 !== 0;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(wx - 46, 146, 92, 116);
+    const pane = ctx.createLinearGradient(0, 156, 0, 252);
+    if (warm) {
+      pane.addColorStop(0, '#ffe9b8');
+      pane.addColorStop(1, '#ffb85c');
+    } else {
+      pane.addColorStop(0, '#c4ecff');
+      pane.addColorStop(1, '#7ec3ea');
+    }
+    ctx.fillStyle = pane;
+    ctx.fillRect(wx - 36, 156, 72, 96);
+    ctx.fillStyle = `rgba(255,255,255,${0.35 + ((seed + wi) % 3) * 0.14})`;
+    ctx.beginPath();
+    ctx.moveTo(wx - 36, 252);
+    ctx.lineTo(wx + 6, 156);
+    ctx.lineTo(wx + 30, 156);
+    ctx.lineTo(wx - 12, 252);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(wx - 4, 156, 8, 96);
+    ctx.fillRect(wx - 52, 262, 104, 12);
+  });
+  // Striped awning over the shopfront.
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = i % 2 ? '#ffffff' : accent;
+    ctx.fillRect(24 + i * 50, 306, 50, 54);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.fillRect(24, 348, 400, 12);
+  // Big shop window with mullions + warm interior glow.
+  ctx.fillStyle = '#5a3a26';
+  ctx.fillRect(34, 378, 252, 238);
+  const interior = ctx.createLinearGradient(0, 392, 0, 602);
+  interior.addColorStop(0, '#fff0c4');
+  interior.addColorStop(0.45, '#ffe3a3');
+  interior.addColorStop(1, '#f5a94b');
+  ctx.fillStyle = interior;
+  ctx.fillRect(48, 392, 224, 210);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath();
+  ctx.moveTo(48, 602);
+  ctx.lineTo(150, 392);
+  ctx.lineTo(196, 392);
+  ctx.lineTo(94, 602);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#5a3a26';
+  ctx.fillRect(116, 392, 10, 210);
+  ctx.fillRect(194, 392, 10, 210);
+  ctx.fillRect(48, 488, 224, 10);
+  // Door with glass panel + knob.
+  ctx.fillStyle = accent;
+  ctx.fillRect(308, 378, 106, 238);
+  ctx.fillStyle = '#bfe9ff';
+  ctx.fillRect(326, 398, 70, 108);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(326, 526, 70, 10);
+  ctx.beginPath();
+  ctx.arc(398, 512, 8, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffd91a';
+  ctx.fill();
+  // Plinth.
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(0, 616, 448, 24);
+  return toTexture(canvas);
+}
+
+/** Low-poly shop building flanking the street (v3): body + facade + awning. */
+const ShopBuilding: React.FC<{
+  x: number;
+  z: number;
+  w: number;
+  h: number;
+  ry: number;
+  name: string;
+  body: string;
+  accent: string;
+  signSide?: number;
+}> = ({x, z, w, h, ry, name, body, accent, signSide = 0}) => {
+  const facade = useMemo(
+    () =>
+      cachedTexture(`shop-${name}`, () =>
+        createShopfrontTexture(name, body, accent, signSide),
+      ),
+    [name, body, accent, signSide],
+  );
+  return (
+    <group position={[x, 0, z]} rotation={[0, ry, 0]}>
+      <B p={[0, h / 2, 0]} s={[w, h, 1.7]} c={body} />
+      <B p={[0, h + 0.09, 0]} s={[w + 0.24, 0.18, 1.92]} c="#f4f6f8" />
+      <P p={[0, h / 2, 0.86]} s={[w, h]} c="#ffffff" map={facade} />
+      {/* Slanted awning lip over the painted shopfront */}
+      <B
+        p={[0, h * 0.47, 1.02]}
+        s={[w * 0.92, 0.07, 0.5]}
+        c={accent}
+        r={[0.42, 0, 0]}
+        noShadow
+      />
+    </group>
+  );
+};
+
+/** Flat trapezoid quad on the ground (receding gali road / sidewalks). */
+const GroundQuad: React.FC<{
+  pts: [number, number][];
+  c: string;
+  y?: number;
+}> = ({pts, c, y = 0.02}) => {
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const verts = new Float32Array([
+      pts[0][0], y, pts[0][1],
+      pts[1][0], y, pts[1][1],
+      pts[2][0], y, pts[2][1],
+      pts[0][0], y, pts[0][1],
+      pts[2][0], y, pts[2][1],
+      pts[3][0], y, pts[3][1],
+    ]);
+    g.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    return g;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(pts), y]);
+  return (
+    <mesh geometry={geo}>
+      <meshBasicMaterial color={c} side={THREE.DoubleSide} />
+    </mesh>
+  );
+};
+
+/** Warm string-light swag across the gali (v4): sagging wire segments +
+ *  glowing bulbs (basic materials, no new lights). Deterministic. */
+const StringLights: React.FC<{z: number; y: number; half: number; frame: number}> = ({
+  z,
+  y,
+  half,
+  frame,
+}) => {
+  const bulbs = 9;
+  const pts = Array.from({length: bulbs}, (_, i) => {
+    const t = i / (bulbs - 1);
+    const x = -half + t * half * 2;
+    const sag = Math.sin(t * Math.PI) * 0.42;
+    return {x, y: y - sag};
+  });
+  const colors = ['#ffd91a', '#ffb347', '#ff8fab', '#7ce7ff'];
   return (
     <group>
-      <Sky top="#0a6ed1" bottom="#5fb6f5" />
+      {pts.slice(0, -1).map((pt, i) => {
+        const next = pts[i + 1];
+        const dx = next.x - pt.x;
+        const dy = next.y - pt.y;
+        const len = Math.hypot(dx, dy);
+        return (
+          <mesh
+            key={`wire-${i}`}
+            position={[(pt.x + next.x) / 2, (pt.y + next.y) / 2 + 0.09, z]}
+            rotation={[0, 0, Math.atan2(dy, dx)]}
+          >
+            <boxGeometry args={[len, 0.022, 0.022]} />
+            <meshBasicMaterial color="#2b2f36" />
+          </mesh>
+        );
+      })}
+      {pts.map((pt, i) => {
+        const lit = (i + Math.floor(frame / 16)) % 3 !== 0;
+        const c = colors[i % colors.length];
+        return (
+          <group key={`bulb-${i}`} position={[pt.x, pt.y, z]}>
+            <mesh position={[0, 0.05, 0]}>
+              <boxGeometry args={[0.035, 0.09, 0.035]} />
+              <meshBasicMaterial color="#2b2f36" />
+            </mesh>
+            <mesh>
+              <sphereGeometry args={[0.075, 8, 6]} />
+              <meshBasicMaterial color={lit ? c : '#8a8f98'} />
+            </mesh>
+            {lit ? <Glow p={[0, 0, 0.04]} radius={0.34} c={c} opacity={0.3} /> : null}
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
+const Street: React.FC<{frame: number}> = ({frame}) => {
+  const grass = useGroundTexture('grass', 10, 6);
+  const pavement = useGroundTexture('pavement', 11, 4); // v5 smaller slabs
+  return (
+    <group>
+      <Sky top="#075fc0" bottom="#63b8f7" />
       {/* Distant hills + pyramid mountain + tiny houses (layer 3) */}
       <Sph p={[-8.5, -0.6, -13]} radius={4.6} c="#7ed957" scale={[1.5, 0.55, 0.7]} />
       <Sph p={[8.8, -0.8, -13.5]} radius={5.2} c="#63c74d" scale={[1.5, 0.5, 0.7]} />
@@ -2763,46 +3561,64 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
       <Cloud x={3.4} y={5.6} z={-11} frame={frame} />
       <Cloud x={-1.4} y={6.4} z={-12} s={0.85} frame={frame + 300} />
       <Cloud x={7.6} y={6.1} z={-11.5} s={0.7} frame={frame + 600} />
-      {/* Ground (town staging): pale pavement foreground, asphalt road
-          behind the characters, grass + buildings beyond. */}
+      {/* Ground (v3 street): slab pavement foreground, asphalt road with
+          crosswalk behind the characters, then a gali receding between
+          shop buildings on BOTH sides to the clock tower. */}
       <P p={[0, -0.02, -6]} s={[36, 14]} c="#ffffff" map={grass} r={[-Math.PI / 2, 0, 0]} />
-      <B p={[0, 0.05, 1.15]} s={[24, 0.1, 5.9]} c="#ffffff" map={pavement} />
-      <B p={[0, 0.07, -1.85]} s={[24, 0.14, 0.22]} c="#aab1ba" />
+      <B p={[0, 0.05, 1.15]} s={[24, 0.1, 5.9]} c="#c9d2de" map={pavement} />
+      <B p={[0, 0.07, -1.85]} s={[24, 0.14, 0.22]} c="#77859a" />
       <P p={[0, 0.015, -2.95]} s={[30, 2.0]} c="#33383f" r={[-Math.PI / 2, 0, 0]} />
-      {[-8, -5, -2, 1, 4, 7].map((x) => (
+      {[-8, -5.5, 4.5, 7].map((x) => (
         <B key={`dash-${x}`} p={[x, 0.035, -2.95]} s={[1.6, 0.02, 0.14]} c="#f2c531" noShadow />
+      ))}
+      {/* Crosswalk stripes across the road, centre frame */}
+      {[-1.7, -0.85, 0, 0.85, 1.7].map((x) => (
+        <B key={`cross-${x}`} p={[x, 0.032, -2.95]} s={[0.48, 0.02, 1.72]} c="#eef2f6" noShadow />
       ))}
       <B p={[0, 0.03, -2.02]} s={[30, 0.025, 0.1]} c="#e8ecef" noShadow />
       <B p={[0, 0.03, -3.88]} s={[30, 0.025, 0.1]} c="#e8ecef" noShadow />
-      {/* Houses (layer 2) + side houses for depth (layer 1) */}
-      <BrickSchool x={-4.6} z={-7.4} ry={0.16} />
-      <House x={2.6} z={-7.0} body="#fff6e8" roof="#c81e1e" s={1.08} num="8" />
-      <House x={6.2} z={-6.6} body="#ffffff" roof="#e63b4e" num="9" />
-      {/* Hedge row in front of the school */}
-      {[-7.6, -5.9, -4.2, -2.5].map((hx) => (
-        <B key={`hedge-${hx}`} p={[hx, 0.42, -5.15]} s={[1.75, 0.85, 0.55]} c="#2e6b34" />
+      {/* Receding gali: asphalt trapezoid + flanking sidewalks + dashes,
+          vanishing toward the clock tower (depth layer). */}
+      <GroundQuad pts={[[-1.95, -3.95], [2.05, -3.95], [1.35, -10.4], [-0.75, -10.4]]} c="#3a4048" y={0.018} />
+      <GroundQuad pts={[[-2.85, -3.95], [-1.95, -3.95], [-0.75, -10.4], [-1.45, -10.4]]} c="#8d9aab" y={0.022} />
+      <GroundQuad pts={[[2.05, -3.95], [2.95, -3.95], [2.05, -10.4], [1.35, -10.4]]} c="#8d9aab" y={0.022} />
+      {[-5.1, -6.6, -8.1, -9.5].map((z, i) => (
+        <B
+          key={`gali-dash-${z}`}
+          p={[0.3, 0.035, z]}
+          s={[0.15 - i * 0.02, 0.02, 0.72 - i * 0.1]}
+          c="#f2c531"
+          noShadow
+        />
       ))}
+      {/* Backdrop: clock tower at the end of the gali, brick school
+          peeking over the left shops. */}
+      <ClockTower x={0.35} z={-11.0} />
+      <BrickSchool x={-6.6} z={-8.9} ry={0.14} />
+      {/* Shop buildings both sides, varied heights/colors, signs facing
+          camera and angled slightly toward the street centre. */}
+      <ShopBuilding x={-2.6} z={-5.6} w={2.3} h={3.45} ry={0.13} name="DINER" body="#f6e3c8" accent="#c81e1e" signSide={1} />
+      <ShopBuilding x={2.7} z={-5.6} w={2.3} h={3.75} ry={-0.13} name="CAFE" body="#dceef7" accent="#1b7f8c" signSide={-1} />
+      <ShopBuilding x={-4.9} z={-6.8} w={2.7} h={4.35} ry={0.18} name="BOOKS" body="#e8ddf2" accent="#5b3a9e" signSide={1} />
+      <ShopBuilding x={5.0} z={-6.8} w={2.7} h={4.55} ry={-0.18} name="TOYS" body="#fde8ee" accent="#d7266e" signSide={-1} />
+      <ShopBuilding x={-1.85} z={-8.6} w={1.7} h={3.05} ry={0.1} name="MART" body="#e2f2df" accent="#2e7d3a" signSide={1} />
+      <ShopBuilding x={2.35} z={-8.6} w={1.7} h={3.3} ry={-0.1} name="NEWS" body="#fff3d6" accent="#e07b1f" signSide={-1} />
+      {/* Side houses for foreground depth (layer 1, frame edges) */}
       <House x={-7.4} z={-2.6} body="#fff0f6" roof="#d7261e" ry={0.55} s={1.05} />
       <House x={7.5} z={-2.8} body="#eef6ff" roof="#c81e1e" ry={-0.55} s={1.05} />
-      {/* Picket fences */}
-      {[-3.4, 3.4].map((fx) => (
-        <group key={`fence-${fx}`} position={[fx, 0, -4.35]}>
-          {Array.from({length: 5}, (_, i) => (
-            <B key={`picket-${i}`} p={[-1.0 + i * 0.5, 0.42, 0]} s={[0.24, 0.84, 0.06]} c="#ffffff" />
-          ))}
-          <B p={[0, 0.55, -0.05]} s={[2.4, 0.1, 0.05]} c="#f0f0f0" />
-        </group>
-      ))}
-      <Tree x={-3.15} z={-3.1} frame={frame} />
-      <Tree x={3.25} z={-3.2} leaf="#2f9e57" frame={frame + 90} />
-      <Tree x={-5.9} z={-4.6} s={1.2} leaf="#46c25e" frame={frame + 40} />
-      <Tree x={6.1} z={-4.8} s={1.25} frame={frame + 140} />
+      <Tree x={-4.35} z={-3.55} s={0.85} frame={frame} />
+      <Tree x={4.45} z={-3.65} s={0.85} leaf="#2f9e57" frame={frame + 90} />
+      {/* v4: lollipop trees flanking the gali + warm string lights */}
+      <Tree x={-3.35} z={-4.95} s={0.68} leaf="#46c25e" frame={frame + 40} />
+      <Tree x={3.45} z={-5.05} s={0.68} frame={frame + 130} />
+      <StringLights z={-4.55} y={3.85} half={2.9} frame={frame} />
+      <StringLights z={-6.35} y={4.15} half={3.4} frame={frame + 24} />
       <LampPost x={3.1} z={-1.55} frame={frame} />
       <LampPost x={-3.2} z={-1.55} frame={frame} />
       <TrashBin x={2.35} z={-1.35} />
       <TrashBin x={-2.5} z={-1.3} />
-      {[-1.6, 1.5].map((x) => (
-        <Sph key={`bush-${x}`} p={[x, 0.34, -4.45]} radius={0.52} c="#2e7d3a" scale={[1.45, 0.65, 0.85]} />
+      {[-1.85, 2.15].map((x) => (
+        <Sph key={`bush-${x}`} p={[x, 0.3, -4.15]} radius={0.46} c="#2e7d3a" scale={[1.45, 0.65, 0.85]} />
       ))}
       {/* Foreground corner bushes (depth layer 0, out of center) */}
       <Sph p={[-3.5, 0.3, 1.9]} radius={0.62} c="#2f9e57" scale={[1.4, 0.7, 0.9]} />
@@ -2814,14 +3630,22 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
 /** Indoor shell: back + left wall, baseboards, textured floor. */
 const RoomShell: React.FC<{
   wall: string;
+  wallTop?: string;
   floorKind: 'wood' | 'tile' | 'concrete';
   floorTint?: string;
-}> = ({wall, floorKind, floorTint = '#ffffff'}) => {
+}> = ({wall, wallTop, floorKind, floorTint = '#ffffff'}) => {
   const floor = useGroundTexture(floorKind, 5, 4);
+  const wallTex = useMemo(
+    () =>
+      cachedTexture(`wall-${wallTop ?? wall}-${wall}`, () =>
+        createWallTexture(wallTop ?? wall, wall),
+      ),
+    [wall, wallTop],
+  );
   return (
     <group>
-      <P p={[0, 3.1, -3.45]} s={[20, 7.5]} c={wall} />
-      <P p={[-4.9, 3.1, -0.4]} s={[7.5, 7.5]} c={wall} r={[0, Math.PI / 2.6, 0]} />
+      <P p={[0, 3.1, -3.45]} s={[20, 7.5]} c="#ffffff" map={wallTex} />
+      <P p={[-4.9, 3.1, -0.4]} s={[7.5, 7.5]} c="#ffffff" map={wallTex} r={[0, Math.PI / 2.6, 0]} />
       <P p={[0, 0, -0.3]} s={[20, 11]} c={floorTint} map={floor} r={[-Math.PI / 2, 0, 0]} />
       <B p={[0, 0.14, -3.38]} s={[20, 0.28, 0.08]} c="#ffffff" noShadow />
       <B p={[0, 5.55, -3.4]} s={[20, 0.3, 0.1]} c="#ffffff" noShadow />
@@ -2829,14 +3653,15 @@ const RoomShell: React.FC<{
   );
 };
 
-const Bedroom: React.FC = () => {
+const Bedroom: React.FC<{frame: number}> = ({frame}) => {
   const poster = useMemo(
     () => cachedTexture('sign-poster-huss', () => createSignTexture('HUSS\n★', '#1b5bd7', '#ffd91a', 384, 512)),
     [],
   );
   return (
     <group>
-      <RoomShell wall="#ffd9e8" floorKind="wood" />
+      <RoomShell wall="#ffe0ec" wallTop="#ff9ec4" floorKind="wood" floorTint="#f0c9a0" />
+      <StringLights z={-3.15} y={4.72} half={3.7} frame={frame} />
       <mesh position={[0, 0.02, 0.35]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[1.75, 20]} />
         <meshBasicMaterial color="#ff8fab" />
@@ -2897,9 +3722,15 @@ const Bedroom: React.FC = () => {
   );
 };
 
-const Kitchen: React.FC = () => (
+const Kitchen: React.FC<{frame: number}> = ({frame}) => (
   <group>
-    <RoomShell wall="#ffeec9" floorKind="tile" />
+    <RoomShell wall="#ffe9bd" wallTop="#ffc46b" floorKind="tile" floorTint="#f2d8a8" />
+    <StringLights z={-3.15} y={4.72} half={3.7} frame={frame + 30} />
+    {/* Saturated teal backsplash behind the counter (v5) */}
+    <P p={[-1.7, 1.92, -3.42]} s={[5.3, 1.15]} c="#2a9db8" />
+    {[1.62, 1.92, 2.22].map((y) => (
+      <B key={`splash-${y}`} p={[-1.7, y, -3.4]} s={[5.3, 0.035, 0.02]} c="#bfeef5" noShadow />
+    ))}
     <group position={[-1.7, 0, -2.9]}>
       <B p={[0, 0.57, 0]} s={[4.9, 1.14, 0.9]} c="#5fbfae" />
       <B p={[0, 1.2, 0]} s={[5.05, 0.12, 1.0]} c="#ffffff" />
@@ -2983,11 +3814,12 @@ const Desk: React.FC<{x: number; z: number; book: string; ry?: number}> = ({x, z
   </group>
 );
 
-const Classroom: React.FC = () => {
+const Classroom: React.FC<{frame: number}> = ({frame}) => {
   const board = useMemo(() => cachedTexture('blackboard', createBlackboardTexture), []);
   return (
     <group>
-      <RoomShell wall="#dff2ff" floorKind="wood" floorTint="#e8d8bc" />
+      <RoomShell wall="#dff2ff" wallTop="#7fc4f5" floorKind="wood" floorTint="#e8c9a0" />
+      <StringLights z={-3.1} y={4.18} half={2.9} frame={frame + 60} />
       <B p={[0, 2.62, -3.36]} s={[5.4, 2.5, 0.12]} c="#8a5a33" />
       <P p={[0, 2.62, -3.28]} s={[5.05, 2.18]} c="#ffffff" map={board} />
       <B p={[0, 1.32, -3.22]} s={[5.4, 0.09, 0.24]} c="#a9743f" />
@@ -3005,6 +3837,7 @@ const Classroom: React.FC = () => {
       )}
       <Clock x={3.85} y={4.0} z={-3.34} />
       <WindowFrame x={-4.05} y={3.05} z={-3.36} w={1.35} h={2.0} />
+      <WindowFrame x={4.05} y={3.35} z={-3.36} w={1.15} h={1.7} />
       <P p={[-3.3, 1.8, -2.2]} s={[1.8, 3.4]} c="#fff3b0" opacity={0.1} r={[0.5, 0.3, 0.2]} />
       {/* Teacher desk */}
       <group position={[2.75, 0, -2.4]} rotation={[0, -0.14, 0]}>
@@ -3037,10 +3870,18 @@ const Classroom: React.FC = () => {
       <Desk x={3.05} z={-1.15} book="#ffd91a" ry={-0.12} />
       <Desk x={-3.55} z={0.45} book="#1b5bd7" ry={0.22} />
       <Desk x={3.6} z={0.55} book="#3fae4a" ry={-0.22} />
+      {/* Chalk sticks on the board tray */}
+      {[-1.6, -1.35, 1.5].map((x, i) => (
+        <B key={`chalk-${x}`} p={[x, 1.4, -3.2]} s={[0.22, 0.045, 0.045]} c={i === 2 ? '#ffd91a' : '#ffffff'} r={[0, 0.4, 0]} noShadow />
+      ))}
       {/* Rug */}
       <mesh position={[0, 0.02, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[1.9, 20]} />
-        <meshBasicMaterial color="#7ed957" />
+        <meshBasicMaterial color="#35b84a" />
+      </mesh>
+      <mesh position={[0, 0.035, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.35, 1.58, 20]} />
+        <meshBasicMaterial color="#fff3b0" />
       </mesh>
     </group>
   );
@@ -3160,9 +4001,10 @@ const Basketball: React.FC<{frame: number}> = ({frame}) => {
 
 const Park: React.FC<{frame: number}> = ({frame}) => {
   const grass = useGroundTexture('grass', 10, 6);
+  const path = useGroundTexture('sandpath', 1, 5);
   return (
     <group>
-      <Sky top="#0a6ed1" bottom="#5fb6f5" />
+      <Sky top="#075fc0" bottom="#63b8f7" />
       <Sph p={[-8.8, -0.7, -13]} radius={4.8} c="#7ed957" scale={[1.5, 0.55, 0.7]} />
       <Sph p={[9.0, -0.9, -13.5]} radius={5.4} c="#63c74d" scale={[1.5, 0.5, 0.7]} />
       <mesh position={[-5.2, 2.0, -13.6]} rotation={[0, Math.PI / 4, 0]}>
@@ -3176,8 +4018,11 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
       {/* Receding path */}
       <mesh position={[0, 0.015, -1.2]} rotation={[-Math.PI / 2, 0, 0.06]}>
         <planeGeometry args={[2.6, 13]} />
-        <meshBasicMaterial color="#e8d8a8" />
+        <meshBasicMaterial color="#ffffff" map={path} />
       </mesh>
+      {/* Warm string lights between the park trees (v5) */}
+      <StringLights z={-3.7} y={3.95} half={3.4} frame={frame} />
+      <StringLights z={-5.9} y={4.45} half={4.1} frame={frame + 24} />
       {[-4.6, -3.2, -1.8, -0.4, 1.0].map((z) => (
         <B key={`pathstone-${z}`} p={[Math.sin(z * 2) * 0.18, 0.03, z]} s={[1.5, 0.025, 0.55]} c="#dcc48e" noShadow />
       ))}
@@ -3214,8 +4059,16 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
         })}
       </group>
       <group position={[3.3, 0, -1.65]} rotation={[0, -0.18, 0]}>
-        <B p={[0, 0.56, 0]} s={[2.0, 0.1, 0.52]} c="#a9743f" />
-        <B p={[0, 1.04, -0.27]} s={[2.0, 0.58, 0.09]} c="#a9743f" />
+        {/* Slatted bench (v5): seat/back slats + armrests */}
+        {[-0.17, 0, 0.17].map((z) => (
+          <B key={`bench-seat-${z}`} p={[0, 0.56, z]} s={[2.0, 0.09, 0.14]} c="#b97f45" />
+        ))}
+        {[0.88, 1.12, 1.36].map((y) => (
+          <B key={`bench-back-${y}`} p={[0, y, -0.3]} s={[2.0, 0.16, 0.08]} c="#a9743f" />
+        ))}
+        {[-0.92, 0.92].map((x) => (
+          <B key={`bench-arm-${x}`} p={[x, 0.82, 0]} s={[0.1, 0.08, 0.58]} c="#2f3a45" />
+        ))}
         <B p={[-0.8, 0.26, 0]} s={[0.12, 0.52, 0.46]} c="#2f3a45" />
         <B p={[0.8, 0.26, 0]} s={[0.12, 0.52, 0.46]} c="#2f3a45" />
       </group>
@@ -3254,15 +4107,15 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
 
 const Rooftop: React.FC<{frame: number}> = ({frame}) => {
   const windows = useMemo(() => cachedTexture('city-windows', createCityWindowsTexture), []);
-  const roof = useGroundTexture('concrete', 7, 5);
+  const roof = useGroundTexture('concrete', 9, 6);
   const layers: Array<{z: number; tint: string; towers: Array<[number, number]>}> = [
-    {z: -12.5, tint: '#8a7bb8', towers: [[-8.5, 6.5], [-5, 8.5], [-1.5, 7], [2.5, 9], [6, 7.5], [9.5, 6]]},
-    {z: -9.5, tint: '#6b7bb8', towers: [[-7, 5.2], [-3.4, 7], [0.4, 5.8], [4.2, 7.6], [7.8, 5.6]]},
-    {z: -7, tint: '#b87b9e', towers: [[-6.4, 4.2], [6.6, 4.6]]},
+    {z: -12.5, tint: '#7b6fd0', towers: [[-8.5, 6.5], [-5, 8.5], [-1.5, 7], [2.5, 9], [6, 7.5], [9.5, 6]]},
+    {z: -9.5, tint: '#5d7fd6', towers: [[-7, 5.2], [-3.4, 7], [0.4, 5.8], [4.2, 7.6], [7.8, 5.6]]},
+    {z: -7, tint: '#d67ba8', towers: [[-6.4, 4.2], [6.6, 4.6]]},
   ];
   return (
     <group>
-      <Sky top="#5d4a9e" bottom="#ffb37a" />
+      <Sky top="#4a369e" bottom="#ff9e5e" />
       <Sph p={[0, 3.1, -13.5]} radius={1.5} c="#ffdf6b" flat />
       <Glow p={[0, 3.1, -13.2]} radius={2.6} c="#ffb37a" opacity={0.3} />
       <Cloud x={-4.5} y={6.2} z={-12} s={0.9} frame={frame} />
@@ -3279,9 +4132,11 @@ const Rooftop: React.FC<{frame: number}> = ({frame}) => {
           />
         )),
       )}
-      <P p={[0, 0, -0.4]} s={[22, 13]} c="#c8ccd2" map={roof} r={[-Math.PI / 2, 0, 0]} />
-      <B p={[0, 0.5, -3.7]} s={[15, 1.0, 0.42]} c="#7c828c" />
-      <B p={[0, 1.06, -3.7]} s={[15, 0.13, 0.58]} c="#a8aeb8" />
+      <P p={[0, 0, -0.4]} s={[22, 13]} c="#8f99ad" map={roof} r={[-Math.PI / 2, 0, 0]} />
+      {/* Overhead warm string lights (v5) */}
+      <StringLights z={-3.25} y={3.72} half={3.8} frame={frame} />
+      <B p={[0, 0.5, -3.7]} s={[15, 1.0, 0.42]} c="#6e6480" />
+      <B p={[0, 1.06, -3.7]} s={[15, 0.13, 0.58]} c="#c9b8c8" />
       <B p={[-4.9, 0.5, -1.5]} s={[0.42, 1.0, 4.8]} c="#7c828c" />
       <B p={[4.9, 0.5, -1.5]} s={[0.42, 1.0, 4.8]} c="#7c828c" />
       <B p={[-4.9, 1.06, -1.5]} s={[0.58, 0.13, 4.8]} c="#a8aeb8" />
@@ -3479,11 +4334,11 @@ const LocationSet: React.FC<{location: LocationName; frame: number}> = ({
 }) => {
   switch (location) {
     case 'bedroom':
-      return <Bedroom />;
+      return <Bedroom frame={frame} />;
     case 'kitchen':
-      return <Kitchen />;
+      return <Kitchen frame={frame} />;
     case 'classroom':
-      return <Classroom />;
+      return <Classroom frame={frame} />;
     case 'basketball':
       return <Basketball frame={frame} />;
     case 'park':
@@ -3500,7 +4355,10 @@ const LocationSet: React.FC<{location: LocationName; frame: number}> = ({
 
 // ---------------------------------------------------------------------------
 // Camera: frontal eye-level, FOV 42, shot cuts every ~2.6s (close/medium/
-// wide), slow push-in per shot, tracks Huss. Characters fill 55-78% height.
+// wide), slow push-in per shot, tracks Huss. V3: ~15% closer than v2 so the
+// hero fills ~47-70% of frame height (reference) with little empty
+// foreground below the feet; two-shots stay wider so neither character is
+// clipped at the edges.
 // ---------------------------------------------------------------------------
 
 function clamp01(value: number): number {
@@ -3555,7 +4413,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
   useLayoutEffect(() => {
     // Reference post look: ACES tone mapping, slightly hot exposure.
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.14;
+    gl.toneMappingExposure = 1.2; // v4 pushed saturation
     gl.shadowMap.enabled = false; // blob shadows only (SwiftShader perf)
 
     // Shot subdivision: hard cut every ~2.6s, slow push-in within the shot.
@@ -3566,25 +4424,35 @@ const CameraRig: React.FC<CameraRigProps> = ({
     );
     const pattern = SHOT_PATTERNS[beat.camera];
     const shot = pattern[shotIndex % pattern.length];
-    const pushIn = lerp(1.05, 0.94, shotProgress);
-    const angleOffsets = [-0.65, 0.5, -0.3, 0.75];
-    const angleX = angleOffsets[shotIndex % angleOffsets.length];
+    const pushIn = lerp(1.05, 0.94, shotProgress); // v6 push-in
+    // Smaller angle offsets than v2: closer camera + big offsets clipped
+    // the partner at the frame edge in two-shots.
+    const angleOffsets = [-0.45, 0.38, -0.25, 0.5];
+    let angleX = angleOffsets[shotIndex % angleOffsets.length];
+    if (beat.otherVariant !== null) {
+      angleX *= 0.5; // two-shot: keep both characters inside the edges
+    }
 
-    // Character is ~2.12 units tall; FOV 42.
-    // medium dist ~5.0 -> ~55% frame height; close ~3.55 -> ~78%;
-    // wide ~7.6 -> ~37% (establishing, occasional).
-    let distance = 5.7;
+    // Character is ~2.0 units tall after v4 squat proportions; FOV 42.
+    // Hero height fraction = 2.0 / (2*0.384*distance):
+    // medium single 4.45 -> ~59%; close single 3.45 -> ~76% (headroom kept
+    // via lookY 1.32, feet just inside the bottom at full push-in);
+    // wide single 6.9 -> ~40% (establishing, occasional).
+    // Two-shots: medium 6.6 -> ~42%, close 5.85 -> ~47%, wide 7.6 -> ~36%.
+    // lookY raised vs v2 so empty foreground below the feet shrinks
+    // (medium single: ~21% of frame -> ~13%).
+    let distance = 4.45;
     const twoShot = beat.otherVariant !== null;
-    let camY = 1.55;
-    let lookY = 1.26;
+    let camY = 1.52;
+    let lookY = 1.34;
     if (shot === 'close') {
-      distance = twoShot ? 6.0 : 4.05;
-      camY = 1.62;
-      lookY = 1.4;
+      distance = twoShot ? 5.7 : 3.45;
+      camY = 1.58;
+      lookY = 1.32;
     } else if (shot === 'wide') {
-      distance = twoShot ? 8.6 : 7.85;
-      camY = 2.15;
-      lookY = 1.25;
+      distance = twoShot ? 7.4 : 6.6;
+      camY = 1.95;
+      lookY = 1.32;
     }
     // Drama angles: low for dunk/rooftop edge, high for sneeze chain.
     if (beat.id === 'basketball' && shot !== 'wide') {
@@ -3601,12 +4469,18 @@ const CameraRig: React.FC<CameraRigProps> = ({
     }
 
     if (shot === 'medium' && twoShot) {
-      distance = 7.4;
+      distance = 6.4;
     }
     // Punch-zoom on teleport arrival: quick in, settle back.
     if (secondsSinceTeleport !== null && secondsSinceTeleport >= 0 && secondsSinceTeleport < 0.45) {
       const pt = secondsSinceTeleport;
       distance *= pt < 0.18 ? lerp(1.1, 0.92, pt / 0.18) : lerp(0.92, 1, (pt - 0.18) / 0.27);
+    }
+    // V6 punch-zoom on every hard cut (beat start = shot 0): start ~8%
+    // wider, settle in over ~6 frames. Subtle, no motion sickness.
+    const secondsIntoShot = shotProgress * shotLength;
+    if (secondsIntoShot < 0.25) {
+      distance *= lerp(1.08, 1, easeInOutCubic(secondsIntoShot / 0.25));
     }
     const clampedFocus = Math.max(-1.25, Math.min(1.25, focusX));
     const driftX = Math.sin(frame * 0.02) * 0.025;
@@ -3783,11 +4657,13 @@ const CROWD_MEMBERS: Array<{
   torso: string;
   hair: string;
   action: string;
+  outfit: OutfitKind;
+  hairStyle: number;
 }> = [
-  {x: -2.0, zOffset: 0, torso: '#ff8a3d', hair: '#141414', action: 'cheer'},
-  {x: -1.05, zOffset: -0.45, torso: '#3ec6e0', hair: '#6b3f1d', action: 'laugh'},
-  {x: 1.05, zOffset: -0.45, torso: '#7ed957', hair: '#3a2a18', action: 'cheer'},
-  {x: 2.0, zOffset: 0, torso: '#c77dff', hair: '#0d0d0d', action: 'cheer'},
+  {x: -2.0, zOffset: 0, torso: '#2e7d6b', hair: '#4a2c14', action: 'cheer', outfit: 'plaid', hairStyle: 0},
+  {x: -1.05, zOffset: -0.45, torso: '#1f9e9a', hair: '#141414', action: 'laugh', outfit: 'hoodie', hairStyle: 1},
+  {x: 1.05, zOffset: -0.45, torso: '#35b84a', hair: '#6b3f1d', action: 'cheer', outfit: 'stripes', hairStyle: 2},
+  {x: 2.0, zOffset: 0, torso: '#7a4fd0', hair: '#0d0d0d', action: 'cheer', outfit: 'hoodie', hairStyle: 1},
 ];
 
 const INDOOR: ReadonlySet<LocationName> = new Set(['bedroom', 'kitchen', 'classroom']);
@@ -3832,6 +4708,196 @@ const DustSparkles: React.FC<{frame: number}> = ({frame}) => (
           <octahedronGeometry args={[0.035 + tw * 0.03]} />
           <meshBasicMaterial color="#fff3b0" transparent opacity={0.25 + tw * 0.45} depthWrite={false} />
         </mesh>
+      );
+    })}
+  </group>
+);
+
+
+// ---------------------------------------------------------------------------
+// V6 effects + background life (capped particles, basic materials only)
+// ---------------------------------------------------------------------------
+
+interface EmotionFxProps {
+  x: number;
+  z: number;
+  groundY: number;
+  expression: Expression;
+  action: string;
+  frame: number;
+  secondsIntoBeat: number;
+  secondsSinceTeleport: number | null;
+}
+
+/** Hearts/sparkles on happy, sweat on scared, dust puff on landing. */
+const EmotionFx: React.FC<EmotionFxProps> = ({
+  x,
+  z,
+  groundY,
+  expression,
+  action,
+  frame,
+  secondsIntoBeat,
+  secondsSinceTeleport,
+}) => {
+  const heart = useMemo(() => cachedTexture('cute-heart', createHeartTexture), []);
+  const star = useMemo(() => cachedTexture('cute-star', createStarTexture), []);
+  const happy =
+    expression === 'happy' || action === 'cheer' || action === 'laugh';
+  const scared = expression === 'scared';
+  const dustAge =
+    secondsSinceTeleport !== null && secondsSinceTeleport < 0.5
+      ? secondsSinceTeleport
+      : (action === 'cheer' || action === 'dunk') && secondsIntoBeat < 0.5
+        ? secondsIntoBeat
+        : null;
+  if (!happy && !scared && dustAge === null) {
+    return null;
+  }
+  return (
+    <group position={[x, 0, z]}>
+      {happy
+        ? Array.from({length: 8}, (_, i) => {
+            const cycle = (frame * 0.014 + i / 8) % 1;
+            const a = (i / 8) * Math.PI * 2;
+            return (
+              <mesh
+                key={`fx-happy-${i}`}
+                position={[
+                  Math.cos(a) * (0.75 + cycle * 0.35),
+                  1.55 + cycle * 1.15,
+                  0.35 + Math.sin(a) * 0.25,
+                ]}
+                rotation={[0, 0, Math.sin(frame * 0.08 + i * 2) * 0.35]}
+                scale={0.55 + cycle * 0.5}
+                renderOrder={4}
+              >
+                <planeGeometry args={[0.3, 0.3]} />
+                <meshBasicMaterial
+                  map={i % 2 ? star : heart}
+                  transparent
+                  opacity={Math.sin(cycle * Math.PI) * 0.95}
+                  depthWrite={false}
+                />
+              </mesh>
+            );
+          })
+        : null}
+      {scared
+        ? Array.from({length: 6}, (_, i) => {
+            const cycle = (frame * 0.045 + i / 6) % 1;
+            const side = i % 2 ? 1 : -1;
+            return (
+              <mesh
+                key={`fx-sweat-${i}`}
+                position={[
+                  side * (0.55 + cycle * 0.75),
+                  2.05 - cycle * cycle * 0.9 + (i % 3) * 0.14,
+                  0.42,
+                ]}
+                scale={[0.55, 1.15, 0.55]}
+                renderOrder={4}
+              >
+                <sphereGeometry args={[0.09, 8, 6]} />
+                <meshBasicMaterial
+                  color="#54c8ff"
+                  transparent
+                  opacity={(1 - cycle) * 0.95}
+                  depthWrite={false}
+                />
+              </mesh>
+            );
+          })
+        : null}
+      {dustAge !== null
+        ? Array.from({length: 8}, (_, i) => {
+            const a = (i / 8) * Math.PI * 2 + 0.4;
+            const dist = 0.35 + dustAge * 2.4;
+            return (
+              <mesh
+                key={`fx-dust-${i}`}
+                position={[
+                  Math.cos(a) * dist,
+                  groundY + 0.07 + dustAge * 0.22,
+                  Math.sin(a) * dist * 0.55 + 0.15,
+                ]}
+                scale={[1.5, 0.55, 1]}
+                renderOrder={3}
+              >
+                <sphereGeometry args={[0.16 + dustAge * 0.3, 8, 6]} />
+                <meshBasicMaterial
+                  color="#e8ddc8"
+                  transparent
+                  opacity={Math.max(0, 0.55 - dustAge * 1.1)}
+                  depthWrite={false}
+                />
+              </mesh>
+            );
+          })
+        : null}
+    </group>
+  );
+};
+
+/** Distant extras crossing the background on a loop (street/park life). */
+const BackgroundExtras: React.FC<{frame: number; groundY: number}> = ({
+  frame,
+  groundY,
+}) => {
+  const extras = [
+    {speed: 0.028, offset: 0, z: -4.7, torso: '#ff8a3d', hair: '#2b1a10', outfit: 'stripes' as OutfitKind, hairStyle: 1},
+    {speed: -0.022, offset: 7, z: -5.4, torso: '#4db8ff', hair: '#0d0d0d', outfit: 'hoodie' as OutfitKind, hairStyle: 2},
+    {speed: 0.02, offset: 13, z: -6.1, torso: '#ff5d8f', hair: '#5a3423', outfit: 'plain' as OutfitKind, hairStyle: 0},
+  ];
+  return (
+    <>
+      {extras.map((e, i) => {
+        const span = 19;
+        const raw = frame * e.speed + e.offset;
+        const x = ((raw % span) + span) % span - span / 2;
+        return (
+          <Avatar
+            key={`extra-${i}`}
+            position={[x, 0, e.z]}
+            rotationY={e.speed > 0 ? 0.55 : -0.55}
+            action="walk"
+            expression="normal"
+            frame={frame}
+            variant="crowd"
+            simple
+            scaleOverride={0.78}
+            groundY={groundY}
+            torsoColorOverride={e.torso}
+            hairColorOverride={e.hair}
+            outfit={e.outfit}
+            hairStyle={e.hairStyle}
+            phaseOffset={i * 23 + 7}
+          />
+        );
+      })}
+    </>
+  );
+};
+
+/** Slow drifting puffy clouds (flattened spheres, outdoor sets). */
+const Clouds: React.FC<{frame: number}> = ({frame}) => (
+  <group>
+    {[0, 1, 2, 3].map((i) => {
+      const span = 26;
+      const raw = frame * (0.008 + i * 0.002) + i * 6.5;
+      const x = ((raw % span) + span) % span - span / 2;
+      const y = 5.6 + (i % 3) * 0.75;
+      const z = -9.5 - i * 0.7;
+      const s = 0.85 + (i % 3) * 0.28;
+      return (
+        <group key={`cloud-${i}`} position={[x, y, z]} scale={s}>
+          {[-0.75, 0, 0.75].map((dx, j) => (
+            <mesh key={`puff-${j}`} position={[dx, j === 1 ? 0.16 : 0, 0]} scale={[1.35, 0.55, 0.7]}>
+              <sphereGeometry args={[0.62, 10, 8]} />
+              <meshBasicMaterial color="#ffffff" transparent opacity={0.92} depthWrite={false} />
+            </mesh>
+          ))}
+        </group>
       );
     })}
   </group>
@@ -3889,17 +4955,21 @@ const Animal: React.FC<AnimalProps> = ({
   const sleeping = mode === 'sleep';
   const dancing = mode === 'dance' || mode === 'wave';
   const hopping = dancing || mode === 'chase';
+  // V7: happy-beat hops share one phase so cat+dog bounce in sync.
+  const hopPhase = dancing ? frame * 0.11 : t;
   const hopY = sleeping
     ? 0
     : hopping
-      ? Math.abs(Math.sin(t * 1.6)) * 0.16
+      ? Math.abs(Math.sin(hopPhase * 1.6)) * 0.22
       : Math.abs(Math.sin(t)) * 0.045;
   const bodySquash = sleeping ? 0.62 : 1 + Math.sin(t * 1.6) * (hopping ? 0.06 : 0.02);
   const headTilt = sleeping
     ? 0.35
     : Math.sin(frame * 0.05 + phase) * 0.14;
-  const earWiggle = Math.sin(frame * 0.16 + phase * 2) * 0.12;
-  const tailWag = Math.sin(frame * (dancing ? 0.42 : 0.26) + phase) * 0.55;
+  const earWiggle =
+    Math.sin(frame * 0.16 + phase * 2) * 0.16 +
+    (hopping ? Math.sin(hopPhase * 1.6 - 0.7) * 0.22 : 0);
+  const tailWag = Math.sin(frame * (dancing ? 0.55 : 0.34) + phase) * 0.7;
   const trot = mode === 'follow' || mode === 'chase' ? Math.sin(t * 2.2) * 0.55 : 0;
   // Teleport twirl-pop with Huss on teleport beats.
   const twirl =
@@ -3953,7 +5023,7 @@ const Animal: React.FC<AnimalProps> = ({
       <group
         position={[0, hopY, 0]}
         rotation={[0, twirl + chaseSpin, 0]}
-        scale={[popScale * 0.82, popScale * 0.82 * bodySquash, popScale * 0.82]}
+        scale={[popScale * 0.94, popScale * 0.94 * bodySquash, popScale * 0.94]}
       >
         {/* Tail: two wagging segments */}
         <group position={[isCat ? -0.34 : 0.34, 0.42, -0.18]} rotation={[0, 0, (isCat ? 1 : -1) * (0.7 + tailWag * 0.5)]}>
@@ -4000,7 +5070,7 @@ const Animal: React.FC<AnimalProps> = ({
           position={[0, sleeping ? 0.52 : 0.78, 0.14]}
           rotation={[sleeping ? 0.3 : Math.sin(frame * 0.06 + phase) * 0.06, 0, headTilt]}
         >
-          <Sph p={[0, 0, 0]} radius={0.34} c={fur} scale={[1.05, 0.95, 0.95]} />
+          <Sph p={[0, 0, 0]} radius={0.37} c={fur} scale={[1.08, 0.97, 0.95]} />
           {isCat ? (
             <>
               {/* Triangle ears with pink inners */}
@@ -4032,7 +5102,7 @@ const Animal: React.FC<AnimalProps> = ({
                 <group
                   key={`ear-${side}`}
                   position={[side * 0.32, 0.14, 0]}
-                  rotation={[0, 0, side * (0.35 + earWiggle)]}
+                  rotation={[earWiggle * 0.7, 0, side * (0.35 + earWiggle)]}
                 >
                   <Sph p={[0, -0.16, 0]} radius={0.16} c={furDark} scale={[0.62, 1.5, 0.8]} />
                 </group>
@@ -4070,17 +5140,17 @@ const Animal: React.FC<AnimalProps> = ({
             ))
           ) : (
             [-0.15, 0.15].map((ex) => (
-              <group key={`eye-${ex}`} position={[ex, 0.07, 0.3]}>
-                <mesh scale={[0.85, 1.25, 1]}>
-                  <circleGeometry args={[0.075, 12]} />
+              <group key={`eye-${ex}`} position={[ex * 1.08, 0.08, 0.33]}>
+                <mesh scale={[0.88, 1.3, 1]}>
+                  <circleGeometry args={[0.098, 14]} />
                   <meshBasicMaterial color="#26221f" />
                 </mesh>
-                <mesh position={[0.028, 0.04, 0.012]}>
-                  <circleGeometry args={[0.028, 8]} />
+                <mesh position={[0.036, 0.052, 0.012]}>
+                  <circleGeometry args={[0.038, 8]} />
                   <meshBasicMaterial color="#ffffff" />
                 </mesh>
-                <mesh position={[-0.025, -0.035, 0.012]}>
-                  <circleGeometry args={[0.015, 8]} />
+                <mesh position={[-0.032, -0.045, 0.012]}>
+                  <circleGeometry args={[0.02, 8]} />
                   <meshBasicMaterial color="#ffffff" />
                 </mesh>
               </group>
@@ -4088,8 +5158,8 @@ const Animal: React.FC<AnimalProps> = ({
           )}
           {/* Blush */}
           {[-0.26, 0.26].map((cx) => (
-            <mesh key={`blush-${cx}`} position={[cx, -0.1, 0.27]} scale={[1.35, 0.7, 1]}>
-              <circleGeometry args={[0.07, 10]} />
+            <mesh key={`blush-${cx}`} position={[cx * 1.08, -0.11, 0.3]} scale={[1.4, 0.75, 1]}>
+              <circleGeometry args={[0.085, 10]} />
               <meshBasicMaterial color="#ff9ec7" transparent opacity={0.85} depthWrite={false} />
             </mesh>
           ))}
@@ -4308,6 +5378,38 @@ const Scene: React.FC<SceneProps> = ({
   }
 
 
+  // --- V5 lip-sync + squash-stretch ---------------------------------------
+  // Huss narrates: mouth flaps synced to caption word onsets (words[]).
+  // Sleeping gag keeps its snoring mouth; blink-sync closes the mouth.
+  const timeNow = frame / fps;
+  const activeWord = currentWord(sceneData.words, timeNow);
+  const hussMouth: MouthState | null =
+    beat.hussExpression === 'sleeping'
+      ? null
+      : forceBlink || !activeWord
+        ? 0
+        : mouthStateForWord(timeNow, activeWord.start);
+  // Partner mouth moves only on dialogue/reaction beats: pointing (Ben's
+  // plan = dialogue) for the beat, laugh/shock reactions for ~1.1s.
+  const otherMouth: MouthState | null = !showOther
+    ? null
+    : otherAction === 'point'
+      ? mouthStateForWord(timeNow, beat.start + 0.15)
+      : (otherAction === 'laugh' || otherAction === 'shock') &&
+          secondsIntoBeat < 1.1
+        ? mouthStateForWord(timeNow, beat.start + 0.1)
+        : null;
+  // Teleport pop stretch -> landing squash (damped oscillation), plus a
+  // smaller pop on each beat cut so arrivals feel springy.
+  const framesIntoBeat = Math.max(0, frame - Math.round(beat.start * fps));
+  const popStretch = (f: number, amp: number) =>
+    f < 18 ? 1 + amp * Math.exp(-f / 5) * Math.cos(f * 0.85) : 1;
+  const hussStretch =
+    teleported && framesSinceTeleport !== null
+      ? popStretch(framesSinceTeleport, 0.2)
+      : popStretch(framesIntoBeat, 0.1);
+  const otherStretch = popStretch(framesIntoBeat, 0.08);
+
   // --- Animal companions (cat left, dog right of Huss) ---------------------
   const animalGroundY =
     beat.location === 'street' ? 0.115 : beat.location === 'park' ? 0.03 : 0.02;
@@ -4386,6 +5488,50 @@ const Scene: React.FC<SceneProps> = ({
       ? framesSinceTeleport / fps
       : null;
 
+  // --- V7 ending hero freeze: last ~1s, Huss peeks back into a held cheer
+  // pose (frame nearly frozen, tiny sway) with a confetti burst. No CTA.
+  const totalSeconds = sceneData.durationInFrames / fps;
+  const heroAge = timeNow - (totalSeconds - 1.05);
+  const heroActive = isEnding && heroAge >= 0;
+  let hussFrame = frame;
+  if (heroActive) {
+    hussVisible = true;
+    const settle = Math.min(1, heroAge / 0.35);
+    hussX = lerp(1.7, 1.12, easeInOutCubic(settle));
+    hussZ = 0.1;
+    hussAction = 'cheer';
+    const heroStartFrame = Math.round((totalSeconds - 1.05) * fps);
+    hussFrame =
+      heroStartFrame + 9 + Math.round(Math.sin(heroAge * 5.2) * 1.6);
+    catMode = 'dance';
+    dogMode = 'dance';
+  }
+
+  // --- V7 beat props for Huss (location/beat data only, no script change).
+  // Phone only when the beat text itself hints at one.
+  const phoneHint = /phone|mobile|call|फ़ोन|मोबाइल/i.test(beat.text);
+  let heldLeft: HeldProp | null = null;
+  let heldRight: HeldProp | null = null;
+  let backpack = false;
+  if (!heroActive) {
+    if (beat.location === 'street' || beat.location === 'classroom') {
+      backpack = true;
+    }
+    if (beat.location === 'basketball' || beat.location === 'park') {
+      heldRight = 'basketball';
+    } else if (beat.location === 'classroom') {
+      heldLeft = 'book';
+      heldRight = 'pencil';
+    } else if (beat.location === 'kitchen' && !isEnding) {
+      heldRight = 'mug';
+    } else if (beat.location === 'bedroom') {
+      heldLeft = 'pillow';
+    }
+    if (phoneHint) {
+      heldRight = 'phone';
+    }
+  }
+
   return (
     <>
       <color attach="background" args={[LOCATION_BG[beat.location]]} />
@@ -4428,11 +5574,21 @@ const Scene: React.FC<SceneProps> = ({
       {beat.counter === 9 || beat.counter === 16 || beat.id === 'ending_loop' ? (
         <ConfettiBurst secondsSince={secondsIntoBeat} />
       ) : null}
+      {heroActive ? <ConfettiBurst secondsSince={heroAge} /> : null}
       {INDOOR.has(beat.location) ? (
         <DustSparkles frame={frame} />
       ) : (
-        <Birds frame={frame} />
+        <>
+          <Birds frame={frame} />
+          <Clouds frame={frame} />
+        </>
       )}
+      {beat.location === 'street' || beat.location === 'park' ? (
+        <BackgroundExtras
+          frame={frame}
+          groundY={beat.location === 'park' ? 0.03 : 0.02}
+        />
+      ) : null}
 
       {beat.crowd
         ? CROWD_MEMBERS.map((member, i) => (
@@ -4457,6 +5613,8 @@ const Scene: React.FC<SceneProps> = ({
               groundY={beat.location === 'park' ? 0.03 : 0.02}
               torsoColorOverride={member.torso}
               hairColorOverride={member.hair}
+              outfit={member.outfit}
+              hairStyle={member.hairStyle}
               phaseOffset={i * 17}
             />
           ))
@@ -4472,6 +5630,8 @@ const Scene: React.FC<SceneProps> = ({
           variant={beat.otherVariant}
           groundY={beat.location === 'street' ? 0.115 : beat.location === 'park' ? 0.03 : 0.02}
           holdSide={beat.otherSide === 0 ? -1 : -beat.otherSide}
+          mouth={otherMouth}
+          stretchY={otherStretch}
           phaseOffset={31}
           lookYaw={beat.otherSide === 0 ? 0 : -beat.otherSide * 0.32}
         />
@@ -4483,9 +5643,14 @@ const Scene: React.FC<SceneProps> = ({
         rotationY={hussRotationY + spinY}
         action={hussAction}
         expression={beat.hussExpression}
-        frame={frame}
+        frame={hussFrame}
         variant="huss"
+        heldLeft={heldLeft}
+        heldRight={heldRight}
+        backpack={backpack}
         scaleOverride={hussScale}
+        mouth={hussMouth}
+        stretchY={hussStretch}
         forceBlink={forceBlink}
         groundY={beat.location === 'street' ? 0.115 : beat.location === 'park' ? 0.03 : 0.02}
         holdSide={beat.otherSide === 0 ? 1 : beat.otherSide}
@@ -4494,6 +5659,22 @@ const Scene: React.FC<SceneProps> = ({
       ) : null}
 
 
+      {hussVisible ? (
+        <EmotionFx
+          x={hussX}
+          z={hussZ}
+          groundY={beat.location === 'street' ? 0.115 : beat.location === 'park' ? 0.03 : 0.02}
+          expression={beat.hussExpression}
+          action={hussAction}
+          frame={frame}
+          secondsIntoBeat={secondsIntoBeat}
+          secondsSinceTeleport={
+            teleported && framesSinceTeleport !== null
+              ? framesSinceTeleport / fps
+              : null
+          }
+        />
+      ) : null}
       {beat.location === 'street' || beat.location === 'park' ? (
         <Petals frame={frame} />
       ) : null}
@@ -4622,6 +5803,38 @@ export const RobloxStory: React.FC = () => {
       : 0;
   const counterScale = 0.6 + 0.4 * counterSpring;
 
+  // V6 hook title card: rule title pops in for the first ~2s (roblox style
+  // only; Oggy untouched). Title text comes from existing scene data;
+  // emoji stripped so the runner font never shows boxes, Devanagari kept.
+  const hookTitle = (sceneData.title ?? sceneData.topic ?? '')
+    .replace(/[^\p{L}\p{N}\s.,!?।'\u2019-]/gu, '')
+    .trim();
+  const showHook =
+    sceneData.videoStyle !== 'oggy_cartoon' && hookTitle.length > 0 && time < 2;
+  const hookSpring = spring({
+    frame,
+    fps,
+    config: {damping: 12, stiffness: 170, mass: 0.8},
+  });
+  const hookOpacity = interpolate(time, [1.55, 2], [1, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  // V7 ending recap chip: title + final teleport counter in the last ~1s.
+  const totalSeconds = sceneData.durationInFrames / fps;
+  const recapAge = time - (totalSeconds - 1.05);
+  const showRecap =
+    sceneData.videoStyle !== 'oggy_cartoon' &&
+    beat.id === 'ending_loop' &&
+    recapAge >= 0 &&
+    hookTitle.length > 0;
+  const recapSpring = spring({
+    frame: Math.max(0, Math.round(recapAge * fps)),
+    fps,
+    config: {damping: 11, stiffness: 180, mass: 0.75},
+  });
+
   return (
     <AbsoluteFill style={{backgroundColor: LOCATION_BG[beat.location]}}>
       {sceneData.videoStyle === 'oggy_cartoon' ? (
@@ -4685,7 +5898,90 @@ export const RobloxStory: React.FC = () => {
               transform: `scale(${counterScale})`,
             }}
           >
-            {`★ टेलीपोर्ट: ${beat.counter} ★`}
+            {`★ ${sceneData.counterLabel}: ${beat.counter} ★`}
+          </div>
+        </div>
+      ) : null}
+
+      {/* V6 hook title card (first ~2s, above the face, below counter chip) */}
+      {showHook ? (
+        <div
+          style={{
+            position: 'absolute',
+            top: '11%',
+            left: '7%',
+            right: '7%',
+            display: 'flex',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+            opacity: hookOpacity,
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: 'rgba(10,16,38,0.62)',
+              border: '5px solid #FFD91A',
+              borderRadius: 36,
+              padding: '26px 38px',
+              textAlign: 'center',
+              fontFamily: "'Noto Sans Devanagari', 'Arial Black', sans-serif",
+              fontWeight: 900,
+              fontSize: hookTitle.length > 42 ? 58 : 72,
+              lineHeight: 1.14,
+              letterSpacing: 1,
+              textTransform: 'uppercase',
+              color: '#ffffff',
+              textShadow: '0 4px 0 rgba(0,0,0,.55)',
+              transform: `scale(${0.7 + 0.3 * hookSpring}) rotate(${-1.5 + 1.5 * hookSpring}deg)`,
+            }}
+          >
+            {hookTitle}
+          </div>
+        </div>
+      ) : null}
+
+      {/* V7 ending recap chip (title + counter recap, no CTA text) */}
+      {showRecap ? (
+        <div
+          style={{
+            position: 'absolute',
+            top: '11%',
+            left: '7%',
+            right: '7%',
+            display: 'flex',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: 'rgba(10,16,38,0.66)',
+              border: '5px solid #FFD91A',
+              borderRadius: 36,
+              padding: '24px 38px',
+              textAlign: 'center',
+              fontFamily: "'Noto Sans Devanagari', 'Arial Black', sans-serif",
+              fontWeight: 900,
+              lineHeight: 1.16,
+              color: '#ffffff',
+              textShadow: '0 4px 0 rgba(0,0,0,.55)',
+              transform: `scale(${0.7 + 0.3 * recapSpring}) rotate(${-1.5 + 1.5 * recapSpring}deg)`,
+            }}
+          >
+            <div
+              style={{
+                fontSize: hookTitle.length > 42 ? 52 : 64,
+                letterSpacing: 1,
+                textTransform: 'uppercase',
+              }}
+            >
+              {hookTitle}
+            </div>
+            {beat.counter !== null ? (
+              <div style={{fontSize: 58, color: '#FFD91A', marginTop: 8}}>
+                {`★ ${sceneData.counterLabel}: ${beat.counter} ★`}
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -4695,18 +5991,20 @@ export const RobloxStory: React.FC = () => {
         <div
           style={{
             position: 'absolute',
-            top: '71%',
-            left: 0,
-            right: 0,
+            top: '68%',
+            left: 24,
+            right: 24,
             textAlign: 'center',
             fontFamily: "'Noto Sans Devanagari', 'Arial Black', sans-serif",
             fontWeight: 900,
-            fontSize: 96,
-            lineHeight: 1.1,
+            fontSize: wordText.length > 9 ? 104 : 128,
+            lineHeight: 1.08,
+            letterSpacing: 1,
+            textTransform: 'uppercase',
             color: '#FFD91A',
-            WebkitTextStroke: '5px #000',
+            WebkitTextStroke: '8px #000',
             textShadow:
-              '0 4px 0 #000, 4px 0 0 #000, -4px 0 0 #000, 0 -4px 0 #000, 0 8px 18px rgba(0,0,0,.35)',
+              '0 6px 0 #000, 6px 0 0 #000, -6px 0 0 #000, 0 -6px 0 #000, 0 10px 22px rgba(0,0,0,.4)',
             transform: `translateY(-50%) scale(${wordScale})`,
             pointerEvents: 'none',
           }}

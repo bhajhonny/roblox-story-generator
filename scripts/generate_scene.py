@@ -24,6 +24,10 @@ falls back to that day's rotation pick.
 
 Narration style (NARRATION_STYLE environment variable):
     hindi_kids    (default) cheerful Hindi kids narration, unchanged.
+    english_kids  English kids narration (roblox mode): same five
+                  In This Town stories in English, en-US-AnaNeural
+                  voice, ALL-CAPS captions, English counter labels
+                  and metadata. Hindi scripts/rotation unchanged.
     oggy_cartoon  same Hindi script/voice/captions, but exaggerated
                   cartoon delivery (per-beat rate/pitch swings) plus
                   synthesized nonverbal vocalizations (laugh, cry, sigh,
@@ -100,6 +104,13 @@ SOUNDS_TOTAL_SECONDS = 70.0
 # 104s), so tempo 1.60 lands the dialogue near ~82s; 1.25 would run
 # ~105s. Pitch is preserved by atempo, so voices stay in character.
 TEMPO_DIALOGUE = 1.60
+# English kids narration: Ana is a kid-like en-US edge-tts voice.
+# +8% pace with a small pitch lift keeps it cheerful and reference-fast;
+# English TTS needs no tempo shift, so ~200 words land near 90s.
+ENGLISH_VOICE = "en-US-AnaNeural"
+ENGLISH_RATE = "+8%"
+ENGLISH_PITCH = "+12Hz"
+TEMPO_ENGLISH = 1.0
 # Pause between dialogue lines inside a beat (cartoon beat for the
 # laugh/giggle/meow reaction sounds layered in sfx.mp3).
 LINE_GAP_SECONDS = 0.18
@@ -122,7 +133,8 @@ def _resolve_video_style():
 VIDEO_STYLE = _resolve_video_style()
 
 NARRATION_STYLES = (
-    "hindi_kids", "oggy_cartoon", "oggy_sounds", "oggy_dialogue",
+    "hindi_kids", "english_kids", "oggy_cartoon", "oggy_sounds",
+    "oggy_dialogue",
 )
 
 
@@ -131,6 +143,15 @@ def _resolve_narration_style():
     # dialogue, no narrator) unless the style was explicitly set.
     default = "oggy_dialogue" if VIDEO_STYLE == "oggy_cartoon" else "hindi_kids"
     value = os.environ.get("NARRATION_STYLE", default).strip().lower()
+    if value == "english_kids" and VIDEO_STYLE == "oggy_cartoon":
+        # English scripts exist for roblox In This Town stories only;
+        # Oggy stories stay Hindi dialogue/narration.
+        print(
+            "WARNING: NARRATION_STYLE='english_kids' needs "
+            "VIDEO_STYLE='roblox'; falling back to 'oggy_dialogue'.",
+            file=sys.stderr,
+        )
+        return "oggy_dialogue"
     if value in NARRATION_STYLES:
         return value
     print(
@@ -149,6 +170,8 @@ def effective_tempo():
         return TEMPO_OGGY
     if NARRATION_STYLE == "oggy_dialogue":
         return TEMPO_DIALOGUE
+    if NARRATION_STYLE == "english_kids":
+        return TEMPO_ENGLISH
     return TEMPO
 
 
@@ -184,6 +207,8 @@ OGGY_DELIVERY_BY_EXPRESSION = {
 
 def delivery_for(beat_dict):
     """(rate, pitch) for a beat; default style is exactly RATE/PITCH."""
+    if NARRATION_STYLE == "english_kids":
+        return ENGLISH_RATE, ENGLISH_PITCH
     if NARRATION_STYLE != "oggy_cartoon":
         return RATE, PITCH
     if beat_dict["id"] in OGGY_DELIVERY:
@@ -191,6 +216,15 @@ def delivery_for(beat_dict):
     return OGGY_DELIVERY_BY_EXPRESSION.get(
         beat_dict.get("hussExpression", "normal"), ("+32%", "+24Hz")
     )
+
+
+def narration_voice():
+    """edge-tts voice for plain narration beats in the active style."""
+    if NARRATION_STYLE == "english_kids":
+        return ENGLISH_VOICE
+    return VOICE
+
+
 # Used only to time the silent fallback so captions/animation stay in sync
 # without real TTS (~200 wpm).
 FALLBACK_WORDS_PER_SECOND = 3.0
@@ -425,11 +459,11 @@ OGGY_STORY = _oggy_story()
 # --- "In This Town" story idea picker (roblox mode) -----------------------
 # Original Hindi kids town-rule catalogue: one absurd, instantly visual
 # rule per idea, escalating examples, a loophole/twist and a loop payoff.
-# Four ideas have full 15-beat scripts (blink-teleport above, plus
-# rain-laugh / flower-steps / nose-lie derived from its beat templates);
-# the other eight are catalogue-only for now and fall back to the
-# default story with a clear warning. Locations are from the existing
-# eight sets only.
+# Five ideas have full 15-beat scripts (blink-teleport above, plus
+# rain-laugh / flower-steps / nose-lie / sneeze-dance derived from its
+# beat templates); the other eight are catalogue-only for now and fall
+# back to the default story with a clear warning. Locations are from
+# the existing eight sets only.
 IDEA_CATALOGUE = [
     {
         "id": "blink-teleport",
@@ -482,6 +516,21 @@ IDEA_CATALOGUE = [
                        "सिनेमा में नाक से टिकट गिरा", "नाक दरवाज़े में अटकी"],
         "twist": "सच बोलते ही नाक सिकुड़ती है — सच सबसे आसान रास्ता है।",
         "payoff": "मम्मी से सच कहा, नाक सामान्य; अंत में छोटा मज़ाक, छोटी नाक!",
+        "lengthTier": "medium",
+        "locations": ["street", "bedroom", "kitchen", "classroom",
+                      "basketball", "park", "rooftop", "cinema"],
+        "fullScript": True,
+    },
+    {
+        "id": "sneeze-dance",
+        "title": "इस शहर में जब मैं छींकता हूँ, सब नाचने लगते हैं!",
+        "rule": "हस छींके तो आस-पास के सब लोग दस सेकंड नाचने लगते हैं।",
+        "hook": "आछी! अरे! सब नाच रहे हैं!",
+        "escalation": ["मम्मी रसोई में नाचीं", "टीचर क्लास में नाचीं",
+                       "खिलाड़ी और सिनेमा लाइन नाची",
+                       "मिर्च वाले बड़े लड़के का तेज़ नाच"],
+        "twist": "छींक रोकने की कोशिश के बाद बेन की तरकीब: एक बड़ी छींक से अटकी परेड चल पड़ी।",
+        "payoff": "पूरा मोहल्ला नाचा और परेड आगे बढ़ी; घर पर छोटी छींक, बिल्ली-कुत्ता का नाच!",
         "lengthTier": "medium",
         "locations": ["street", "bedroom", "kitchen", "classroom",
                       "basketball", "park", "rooftop", "cinema"],
@@ -598,10 +647,11 @@ IDEAS_BY_ID = {idea["id"]: idea for idea in IDEA_CATALOGUE}
 # Full-script ideas in rotation order (deterministic daily pick).
 FULL_SCRIPT_IDEAS = [i["id"] for i in IDEA_CATALOGUE if i["fullScript"]]
 
-# Full Hindi kids scripts for the three new ideas: same 15 beat
+# Full Hindi kids scripts for the derived ideas: same 15 beat
 # ids/params/locations as blink-teleport (teleportAt becomes the magic
 # pop moment; counter cleared so the teleport chip does not show a
-# wrong label). ~200 words each, interactive chant + counting retained.
+# wrong label, except sneeze-dance below which keeps the counter with
+# its own label). ~200 words each, interactive chant + counting kept.
 FULL_SCRIPT_TEXTS = {
     "rain-laugh": [
         "दोस्तों! इस शहर में जब मैं हँसता हूँ... हा हा! टिप-टिप बारिश! मैं हस, साथ बिल्ली-कुत्ता!",
@@ -654,6 +704,23 @@ FULL_SCRIPT_TEXTS = {
         "घर पहुँचकर सच कहा। कुकी मैंने खाई! नाक छोटी! कुत्ता भौं-भौं, बिल्ली म्याऊ!",
         "मम्मी बोलीं, सच अच्छा लगा। मैंने मज़ाक किया... छोटी नाक! फिर मिलेंगे दोस्तों!",
     ],
+    "sneeze-dance": [
+        "दोस्तों! इस शहर में जब मैं छींकता हूँ... आछी! सब नाचने लगते हैं! मैं हस, साथ बिल्ली-कुत्ता!",
+        "सब छींकते हैं, कुछ नहीं। मैं छींका... आछी! लड़की-बिल्ली-कुत्ता सब नाचे! गिनो, एक, दो!",
+        "सुबह धूल से छींक आई... आछी! अलमारी हिली, बिल्ली नाची! म्याऊ! क्या होगा आगे?",
+        "नाश्ते में काली मिर्च... आछी! मम्मी रसोई में नाचीं! कुत्ता भौं-भौं, बिल्ली म्याऊ!",
+        "स्कूल जाते छींक रोकी। नाक दबाई... एक... दो... तीन... कुत्ता चुप! आँखों में पानी!",
+        "क्लास में छींक आई... आछी! टीचर मेज़ पास नाचीं! सब बच्चे ताली बजाए!",
+        "फिर राज़ समझ आया! मेरी छींक, सबका नाच, दस सेकंड! बिल्ली-कुत्ता गिनो, एक, दो!",
+        "बास्केटबॉल में धूल उड़ी... आछी! खिलाड़ी नाचे, बॉल अंदर! नौवीं छींक! कुत्ता भौं-भौं!",
+        "सिनेमा लाइन में पॉपकॉर्न खुशबू... आछी! पूरी लाइन नाचती आगे बढ़ी! सोलहवीं छींक!",
+        "बड़े लड़के ने मिर्च सुंघाई। बताओ क्या होगा? आछी! वह खुद तेज़ नाचा!",
+        "पार्क में फूलों की धूल! आछी! आछी! आछी! बिल्ली-कुत्ता-मैं गोल-गोल नाचे!",
+        "छींकते मैं छत किनारे पहुँचा। बेन ने हाथ पकड़ा। दोस्त हमेशा मदद करते हैं!",
+        "बेन बोला, नीचे परेड अटकी है। एक बड़ी छींक... एक... दो... तीन... तैयार?",
+        "मिर्च सूंघी... आछी! पूरा मोहल्ला नाचा, परेड चल पड़ी! बिल्ली म्याऊ! वाह!",
+        "मम्मी बोलीं, दिन कैसा था? छोटी छींक... आछी! बिल्ली-कुत्ता नाचे! फिर मिलेंगे दोस्तों!",
+    ],
 }
 
 FULL_SCRIPT_META = {
@@ -672,6 +739,19 @@ FULL_SCRIPT_META = {
         "दोस्तों, हस झूठ बोले तो नाक लंबी, सच बोले तो छोटी! "
         "बिल्ली म्याऊ और कुत्ता भौं-भौं भी साथ हैं! आओ देखें!",
     ),
+    "sneeze-dance": (
+        "⭐ इस शहर में जब मैं छींकता हूँ, सब नाचने लगते हैं! 🤧💃🐱🐶",
+        "दोस्तों, हस छींके तो सब दस सेकंड नाचने लगते हैं! टीचर, "
+        "मम्मी, बिल्ली म्याऊ और कुत्ता भौं-भौं भी! आओ देखें, "
+        "आज क्या मज़ेदार हुआ!",
+    ),
+}
+
+# Stories whose counter chip keeps the template counter values under
+# their own label (renderer reads scene counterLabel, default
+# टेलीपोर्ट). Other derived stories clear the counter as before.
+FULL_SCRIPT_COUNTER_LABELS = {
+    "sneeze-dance": "छींक",
 }
 
 
@@ -680,36 +760,291 @@ def _derived_story(topic_id):
     texts = FULL_SCRIPT_TEXTS[topic_id]
     assert len(texts) == len(base_beats)
     title, description = FULL_SCRIPT_META[topic_id]
-    return {
+    counter_label = FULL_SCRIPT_COUNTER_LABELS.get(topic_id)
+    story = {
         "title": title,
         "description": description,
         "hashtags": list(STORIES[DEFAULT_TOPIC]["hashtags"]),
         "beats": [
-            {**base, "text": text, "counter": None}
+            {
+                **base,
+                "text": text,
+                "counter": base["counter"] if counter_label else None,
+            }
             for base, text in zip(base_beats, texts)
         ],
     }
+    if counter_label:
+        story["counterLabel"] = counter_label
+    return story
 
 
 for _topic_id in FULL_SCRIPT_TEXTS:
     STORIES[_topic_id] = _derived_story(_topic_id)
 
 
-def select_roblox_story(topic):
+# --- English kids scripts (english_kids narration) -----------------------
+# Original English adaptations of all five full Hindi scripts, mirroring
+# the same 15 beat ids/params/locations/expressions/poses/counters.
+# ~190-215 words each, first-person Huss, interactive counting/questions.
+# Hindi STORIES above are untouched; english_kids selects these instead.
+ENGLISH_SCRIPT_TEXTS = {
+    "blink-teleport": [
+        "Friends, guess what! In this town, every time I blink... pop! I teleport! I'm Huss, with my cat and dog!",
+        "Everyone blinks, nothing happens. Me? I blink... pop! Dog barked, woof woof! Count with me!",
+        "Morning blink... crash! Inside the wardrobe! Cat meowed! What happens next, friends?",
+        "Breakfast blink... pop! Cat on the fridge! Meow! Mom shouted, oh Huss!",
+        "Going to school, no blinking. One... two... three... Dog stayed quiet! My eyes watered!",
+        "Class blink... pop! On teacher's desk! Cat too? Meow! Everyone laughed loudly!",
+        "Then I got it! Where I look, I blink, I'm there! Count one, two!",
+        "I looked at the basket... blink... pop! Ball went in! Dog danced! Number nine!",
+        "Cinema line, count with me... pop, pop, pop! I'm first! Number sixteen!",
+        "Big boy grabbed my hand. Guess what happened? Blink... him, cat, dog, all together!",
+        "Park sneeze! Achoo! Pop! Achoo! Pop! Cat meowed, I bounced everywhere!",
+        "I landed on the roof. Ben grabbed my hand. Friends and animals always help!",
+        "Ben said, close your eyes. Think of home... one... two... three... blink!",
+        "I thought home, blinked... pop! We're in the kitchen! Woof, meow! Hooray!",
+        "Mom asked, how was school? I blinked... meow! See you soon, friends... pop!",
+    ],
+    "rain-laugh": [
+        "Friends! In this town, when I laugh... ha ha! Rain falls! I'm Huss, with cat and dog!",
+        "Others laugh, nothing happens. I laughed... ha! Tiny raindrops! Dog barked! Count one, two!",
+        "Morning, cat tickled me... ha ha! Rain on my bed! Where is my umbrella?",
+        "Breakfast, Mom's joke... ha ha! Kitchen rain, drip drop! Cat meowed, dog got wet!",
+        "Going to school, I held my laugh. One... two... three... cheeks puffed, eyes watering!",
+        "In class, my friend fell... ha ha! Rain from the ceiling! Teacher got wet!",
+        "Then I got it! A sad face stops the rain! Cat, dog, count one, two!",
+        "Basketball slipped away... ha ha! Rain on the court! Then ball went in! Number nine!",
+        "Cinema line, everyone laughed... ha ha! Whole line got wet! Count ten, eleven, sixteen!",
+        "Big boy tickled me. Guess what happened? Ha ha! He got the heaviest rain!",
+        "Park sneeze and laugh! Achoo! Ha ha! Cat meowed, rain poured even faster!",
+        "I reached the roof. Ben held my umbrella. Friends and animals always help!",
+        "Ben said, breathe slowly. Sad face... one... two... three... rain stopped! Hooray!",
+        "Home again, garden looked green! Flowers bloomed everywhere! Dog barked, cat meowed!",
+        "Mom asked, how was today? I heard a joke... ha ha! Drip drop! See you, friends!",
+    ],
+    "flower-steps": [
+        "Friends! In this town, flowers bloom from my footsteps! One step... pop! A rose! I'm Huss!",
+        "Others walk, nothing happens. I walked... pop, pop! A flower trail! Dog barked, woof!",
+        "Morning, I stepped down... carpet flowers! Cat meowed! My room became a garden!",
+        "Breakfast, I walked in the kitchen... flower trail! Mom shouted, oh Huss! Cat hid!",
+        "Going to school, slow steps. One... two... three... every step, one flower! Count!",
+        "In class, flowers reached teacher's desk! Teacher laughed, everyone clapped! Hooray, hooray!",
+        "Then I got it! Running makes a long flower line! Count one, two!",
+        "Basketball court, I ran... flower circle! Ball went in! Dog danced! Number nine!",
+        "Cinema line, flower path! Count with me... pop, pop, pop! Sixteen flowers! I'm first!",
+        "Big boy blocked my way. Guess what happened? My flower trail curved around him!",
+        "Park sneeze! Achoo! Flowers flew! Achoo! Petals fell! Cat meowed, I laughed!",
+        "I reached the roof. Ben grabbed my hand. Rooftop garden! Friends always help!",
+        "Ben said, follow the flower line. Home is... one... two... three... let's go!",
+        "Flower path led us home! Sunflower at the door! Dog barked, cat meowed! Hooray!",
+        "Mom asked, how was school? I stepped... pop! New flower! See you, friends!",
+    ],
+    "nose-lie": [
+        "Friends! In this town, lying makes my nose grow! I'm Huss, with cat and dog!",
+        "Others lie, nothing happens. I said, no cookie... uh oh! Long nose! Dog barked!",
+        "Morning, I said homework done... nose reached the wardrobe! Cat meowed! What next?",
+        "Breakfast, I said milk finished... nose reached the fridge! Mom said, tell truth!",
+        "Going to school, I said nothing. One... two... three... nose stopped! Dog stayed quiet!",
+        "In class, I said, wasn't me laughing... nose reached teacher's desk! Everyone laughed!",
+        "Then I got it! Truth makes nose small! Count one, two! Truth is easy!",
+        "Basketball, I said, I scored... nose crossed court! Truth... nose shrank! Number nine!",
+        "Cinema line, I said, ticket here... nose dropped ticket! Count ten, eleven, sixteen!",
+        "Big boy asked, are you scared? I said, a little! Nose stayed small!",
+        "Park sneeze! Achoo! Nose wobbled! Achoo! Cat meowed, everyone laughed, me too!",
+        "I reached the roof. Ben grabbed my hand. Friends and animals always help!",
+        "Ben said, try telling truth. Deep breath... one... two... three... normal nose! Hooray!",
+        "Home, I told the truth. I ate the cookie! Nose shrank! Woof, meow!",
+        "Mom said, truth feels good. I joked... tiny nose! See you soon, friends!",
+    ],
+    "sneeze-dance": [
+        "Friends! In this town, when I sneeze... achoo! Everyone dances! I'm Huss, with cat and dog!",
+        "Others sneeze, nothing happens. I sneeze... achoo! Girl, cat, dog dance! Count one, two!",
+        "Morning dust tickled me... achoo! The wardrobe shook, cat danced! Meow! What next?",
+        "Breakfast pepper tickled me... achoo! Mom danced in the kitchen! Dog barked, cat meowed!",
+        "Going to school, I held it. Pinched my nose... one, two, three... eyes watering!",
+        "In class, it escaped... achoo! Teacher danced by her desk! Everyone clapped and cheered!",
+        "Then I got it! My sneeze, everyone's dance, ten seconds! Count one, two!",
+        "Basketball dust flew... achoo! Players danced, ball went in! Sneeze number nine!",
+        "Cinema line, popcorn smell... achoo! Whole line danced forward! Sneeze number sixteen!",
+        "Big boy waved pepper at me. Guess what? Achoo! He danced the fastest!",
+        "Park flower dust! Achoo! Achoo! Achoo! Cat, dog, me, round and round!",
+        "Sneezing, I reached the roof edge. Ben grabbed me. Friends always help each other!",
+        "Ben said, parade below is stuck. One giant sneeze... one, two, three... ready?",
+        "I sniffed pepper... achoo! Whole street danced, parade moved! Meow! Hooray, hooray!",
+        "Mom asked, how was today? Tiny sneeze... achoo! Cat, dog danced! See you, friends!",
+    ],
+}
+
+ENGLISH_META = {
+    "blink-teleport": (
+        "⭐ In This Town, Every Time I Blink, I Teleport! 🐱🐶👀",
+        "Friends, when Huss blinks... pop! He teleports! Cat and dog "
+        "come too! Come see what funny thing happened today!",
+    ),
+    "rain-laugh": (
+        "⭐ In This Town, When I Laugh, It Rains! 🌧️🐱🐶",
+        "Friends, when Huss laughs, drip drop, rain falls! Cat and "
+        "dog got wet too! Come see what funny thing happened today!",
+    ),
+    "flower-steps": (
+        "⭐ In This Town, Flowers Bloom From My Footsteps! 🌸🐱🐶",
+        "Friends, wherever Huss steps, a flower blooms! Cat and dog "
+        "come too! Come see what funny thing happened today!",
+    ),
+    "nose-lie": (
+        "⭐ In This Town, Lying Makes My Nose Grow! 👃🐱🐶",
+        "Friends, when Huss lies his nose grows, and truth shrinks "
+        "it! Cat and dog come too! Come see what happened today!",
+    ),
+    "sneeze-dance": (
+        "⭐ In This Town, Every Time I Sneeze, Everyone Starts Dancing! 🤧💃🐱🐶",
+        "Friends, when Huss sneezes, everyone dances for ten seconds! "
+        "Teacher, Mom, cat and dog too! Come see what happened today!",
+    ),
+}
+
+ENGLISH_HASHTAGS = ["#english", "#roblox", "#kidsshorts", "#shorts"]
+
+# English counter chip labels, one per full-script story. English mode
+# keeps the template counter values for every story under its own label.
+ENGLISH_COUNTER_LABELS = {
+    "blink-teleport": "TELEPORT",
+    "rain-laugh": "LAUGH",
+    "flower-steps": "FLOWER",
+    "nose-lie": "LIE",
+    "sneeze-dance": "SNEEZE",
+}
+
+# English idea/script-structure metadata for the five full scripts, so
+# scene.json/metadata.json stay English in english_kids mode.
+ENGLISH_IDEAS = {
+    "blink-teleport": {
+        "title": "In this town, every time I blink, I teleport!",
+        "rule": "When Huss blinks, he lands wherever he is looking.",
+        "hook": "Blink... pop! Huss is somewhere else!",
+        "escalation": ["Inside the wardrobe and on the fridge",
+                       "Pop onto teacher's desk",
+                       "Basketball and cinema line wins",
+                       "Sneeze bouncing everywhere"],
+        "twist": "Look, blink, land there - think of home to go home.",
+        "payoff": "Friends and animals always help; one last pop!",
+    },
+    "rain-laugh": {
+        "title": "In this town, when I laugh, it rains!",
+        "rule": "The harder Huss laughs, the harder it rains.",
+        "hook": "Ha ha! Drip drop! A cloud over my head!",
+        "escalation": ["Small laugh, small raindrops",
+                       "Class laugh, ceiling rain",
+                       "Slippery basketball court",
+                       "Everyone laughing, whole town wet"],
+        "twist": "A sad face stops the rain, but a joke restarts it.",
+        "payoff": "Rain makes the garden green; Mom's joke, drip drop!",
+    },
+    "flower-steps": {
+        "title": "In this town, flowers bloom from my footsteps!",
+        "rule": "Wherever Huss steps, a colourful flower blooms.",
+        "hook": "One step... pop! A rose! Second step... sunflower!",
+        "escalation": ["Bedroom carpet full of flowers",
+                       "Flower trail in the kitchen",
+                       "Flower path in class and court",
+                       "A whole rooftop garden"],
+        "twist": "Running makes a flower line that shows the way home.",
+        "payoff": "The town turns colourful; one last flower at home!",
+    },
+    "nose-lie": {
+        "title": "In this town, lying makes my nose grow!",
+        "rule": "Huss lies, nose grows; Huss tells truth, nose shrinks.",
+        "hook": "I didn't eat the cookie... uh oh! My nose!",
+        "escalation": ["Small lie, small nose",
+                       "Nose reaches teacher's desk",
+                       "Nose drops the cinema ticket",
+                       "Nose stuck and wobbling"],
+        "twist": "Truth shrinks the nose - truth is the easy way.",
+        "payoff": "Truth at home, normal nose; one tiny joke nose!",
+    },
+    "sneeze-dance": {
+        "title": "In this town, every time I sneeze, everyone dances!",
+        "rule": "When Huss sneezes, everyone nearby dances ten seconds.",
+        "hook": "Achoo! Oh no! Everyone is dancing!",
+        "escalation": ["Mom dances in the kitchen",
+                       "Teacher dances in class",
+                       "Players and cinema line dance",
+                       "Pepper boy dances fastest"],
+        "twist": "Ben's plan: one giant sneeze moves the stuck parade.",
+        "payoff": "Whole street dances, parade moves; tiny home sneeze!",
+    },
+}
+
+
+def _english_story(topic_id):
+    base_beats = STORIES[DEFAULT_TOPIC]["beats"]
+    texts = ENGLISH_SCRIPT_TEXTS[topic_id]
+    assert len(texts) == len(base_beats)
+    title, description = ENGLISH_META[topic_id]
+    return {
+        "title": title,
+        "description": description,
+        "hashtags": list(ENGLISH_HASHTAGS),
+        "counterLabel": ENGLISH_COUNTER_LABELS[topic_id],
+        "beats": [
+            {**base, "text": text}
+            for base, text in zip(base_beats, texts)
+        ],
+    }
+
+
+ENGLISH_STORIES = {
+    topic_id: _english_story(topic_id)
+    for topic_id in ENGLISH_SCRIPT_TEXTS
+}
+
+
+def _english_idea(topic_id):
+    idea = dict(IDEAS_BY_ID[topic_id])
+    idea.update(ENGLISH_IDEAS[topic_id])
+    return idea
+
+
+def select_roblox_story(topic, language=None):
     """Pick the roblox story for a raw TOPIC value.
 
     Returns (story, idea, selection) where selection records how the
     pick was made: explicit full-script id, catalogue-only/unknown
     fallback to the default story, or empty-topic daily rotation
     (day-of-year % full-script count, deterministic).
+
+    Language defaults to English in english_kids narration and Hindi
+    otherwise; pass language="english"/"hindi" to force one. Topic ids
+    and the daily rotation are identical in both languages.
     """
-    topic = (topic or "").strip().lower()
-    if topic in STORIES:
-        return STORIES[topic], IDEAS_BY_ID[topic], {
-            "requestedTopic": topic,
-            "selectedTopic": topic,
-            "mode": "explicit",
+    if language is None:
+        language = (
+            "english" if NARRATION_STYLE == "english_kids" else "hindi"
+        )
+    english = language == "english"
+    stories = ENGLISH_STORIES if english else STORIES
+
+    def pick(topic_id):
+        idea = _english_idea(topic_id) if english else IDEAS_BY_ID[topic_id]
+        return stories[topic_id], idea
+
+    def selection(requested, selected, mode, day=None):
+        record = {
+            "requestedTopic": requested,
+            "selectedTopic": selected,
+            "mode": mode,
         }
+        if english:
+            record["language"] = "english"
+        if day is not None:
+            record["dayOfYear"] = day
+        return record
+
+    topic = (topic or "").strip().lower()
+    if topic in stories:
+        story, idea = pick(topic)
+        return story, idea, selection(topic, topic, "explicit")
     if topic:
         if topic in IDEAS_BY_ID:
             print(
@@ -728,23 +1063,17 @@ def select_roblox_story(topic):
                 file=sys.stderr,
             )
             mode = "unknown-fallback"
-        return STORIES[DEFAULT_TOPIC], IDEAS_BY_ID[DEFAULT_TOPIC], {
-            "requestedTopic": topic,
-            "selectedTopic": DEFAULT_TOPIC,
-            "mode": mode,
-        }
+        story, idea = pick(DEFAULT_TOPIC)
+        return story, idea, selection(topic, DEFAULT_TOPIC, mode)
     day = datetime.date.today().timetuple().tm_yday
     selected = FULL_SCRIPT_IDEAS[day % len(FULL_SCRIPT_IDEAS)]
     print(
         f"TOPIC empty: daily rotation day {day} % "
         f"{len(FULL_SCRIPT_IDEAS)} -> {selected!r}."
     )
-    return STORIES[selected], IDEAS_BY_ID[selected], {
-        "requestedTopic": "",
-        "selectedTopic": selected,
-        "mode": "rotation",
-        "dayOfYear": day,
-    }
+    story, idea = pick(selected)
+    return story, idea, selection("", selected, "rotation", day=day)
+
 
 
 # --- Oggy Hindi dialogue script (oggy_dialogue) ---------------------------
@@ -1341,7 +1670,9 @@ def generate_voiceover(beats):
         path = TMP / f"beat_{i:02d}_{beat['id']}.mp3"
         print(f"Beat {beat['id']}: {beat['text']}")
         rate, pitch = delivery_for(beat)
-        timings, _used_tts = synthesize_beat(beat["text"], path, rate, pitch)
+        timings, _used_tts = synthesize_beat(
+            beat["text"], path, rate, pitch, voice=narration_voice()
+        )
         beat_files.append(path)
         local_timings.append(timings)
 
@@ -2279,6 +2610,7 @@ def main():
         "storyId": selection["selectedTopic"] if selection else topic,
         "narrationStyle": NARRATION_STYLE,
         "videoStyle": VIDEO_STYLE,
+        "counterLabel": story.get("counterLabel", "टेलीपोर्ट"),
         "beats": beats,
         "words": words,
     }
