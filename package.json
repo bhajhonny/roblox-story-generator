@@ -18,6 +18,8 @@
   "scripts": {
     "generate": "python3 scripts/generate_scene.py",
     "render": "remotion render src/index.ts RobloxStory out/raw_video.mp4 --gl=swangle --concurrency=3 --timeout=90000 --image-format=jpeg --jpeg-quality=85 --x264-preset=veryfast",
-    "start": "remotion studio src/index.ts"
+    "start": "remotion studio src/index.ts",
+    "test": "python3 -m unittest discover -s tests -v && node tests/captionText.test.mjs",
+    "typecheck": "tsc --noEmit"
   }
 }

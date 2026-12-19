@@ -57,6 +57,32 @@ ffmpeg -i out/raw_video.mp4 -i public/sfx.mp3 \
   out/final_roblox_short.mp4
 ```
 
+## Hook-first short variant (~31-60s)
+
+The full script runs ~100s. For a shorter hook-first cut (roblox mode
+only; Oggy unchanged), add the `-short` suffix to the topic or set
+`SCRIPT_VARIANT=hook_short`:
+
+```bash
+TOPIC=blink-teleport-short python scripts/generate_scene.py
+# or: SCRIPT_VARIANT=hook_short TOPIC=rain-laugh python scripts/generate_scene.py
+```
+
+The first beat poses the dilemma inside the first ~2s hook card,
+repeat beats are dropped, and lines are trimmed at word boundaries
+(never inside a Devanagari grapheme cluster) to land near 31-60s.
+`scene.json`/`metadata.json` record `scriptVariant` with the dilemma,
+word count and estimated seconds. No flag = full script, unchanged.
+
+Hindi captions are grapheme-safe: words are split on whitespace only,
+orphan matra tokens from TTS boundaries are merged back, and the
+renderer uses Noto Sans Devanagari with `letterSpacing: 0` (non-zero
+spacing breaks matra/conjunct shaping in Chromium). Tests (no render):
+
+```bash
+npm test
+```
+
 ## Video styles
 
 Pick the story with the `VIDEO_STYLE` environment variable:

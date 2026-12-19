@@ -16,6 +16,13 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import sceneJson from '../public/scene.json';
 import {OggyCartoon} from './OggyCartoon';
+import {
+  DEVANAGARI_FONT_STACK,
+  captionFontSize,
+  cleanCaptionWord,
+  graphemeLength,
+  shapingSafeTextStyle,
+} from './captionText';
 
 extend({RoundedBoxGeometry});
 
@@ -795,7 +802,7 @@ function createSignTexture(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const setFont = () => {
-    ctx.font = `900 ${fontSize}px 'Noto Sans Devanagari', 'Arial Black', sans-serif`;
+    ctx.font = `900 ${fontSize}px 'Noto Sans Devanagari', 'Noto Sans', sans-serif`;
   };
   setFont();
   const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
@@ -910,7 +917,7 @@ function createBlackboardTexture(): THREE.CanvasTexture {
   ctx.textAlign = 'center';
   ctx.font = "700 104px 'Comic Sans MS', 'Segoe Print', cursive";
   ctx.fillText('2 + 2 = ?', 512, 150);
-  ctx.font = "900 92px 'Noto Sans Devanagari', 'Arial Black', sans-serif";
+  ctx.font = "900 92px 'Noto Sans Devanagari', 'Noto Sans', sans-serif";
   ctx.fillStyle = '#ffd91a';
   ctx.fillText('पलक झपकाओ!', 512, 300);
   ctx.strokeStyle = '#f4f7f2';
@@ -1800,20 +1807,38 @@ const Avatar: React.FC<AvatarProps> = ({
   };
 
   const renderArm = (side: 'L' | 'R') => {
-    const shoulderX = side === 'L' ? -0.7 : 0.7;
+    // Shoulder pivot sits at the torso surface (torso is 1.0 wide, so
+    // its side is at |x|=0.5), NOT out at the arm slab centre. The old
+    // pivot at |x|=0.7 floated outside the body: rotating the arm swung
+    // the slab around a point in empty air and a visible gap opened
+    // between arm and torso (detached/floating arms). The slab is
+    // offset outward from the pivot by the same 0.18, so the rest-pose
+    // silhouette is unchanged (slab centre still at |x|=0.7), and a
+    // shoulder cap bridges torso and slab through every pose.
+    const sideSign = side === 'L' ? -1 : 1;
+    const shoulderX = sideSign * 0.52;
+    const slabOffsetX = sideSign * 0.18;
     const armX = side === 'L' ? pose.armLX : pose.armRX;
     const armZ = side === 'L' ? pose.armLZ : pose.armRZ;
     const elbow = side === 'L' ? pose.elbowL : pose.elbowR;
     return (
       <group position={[shoulderX, 1.3, 0]} rotation={[armX, 0, armZ]}>
-        <mesh position={[0, -upperArmLen / 2, 0]}>
+        {/* Shoulder cap: fills the joint so the arm can never detach */}
+        <mesh position={[slabOffsetX * 0.45, -0.04, 0]}>
+          <sphereGeometry args={[0.27, 12, 10]} />
+          <meshLambertMaterial
+            color={outfitKind === 'plaid' ? '#ffffff' : sleeveColor}
+            map={outfitKind === 'plaid' ? outfitTexture ?? undefined : undefined}
+          />
+        </mesh>
+        <mesh position={[slabOffsetX, -upperArmLen / 2, 0]}>
           <roundedBoxGeometry args={[armW, upperArmLen, 0.46, 2, 0.06]} />
           <meshLambertMaterial
             color={outfitKind === 'plaid' ? '#ffffff' : sleeveColor}
             map={outfitKind === 'plaid' ? outfitTexture ?? undefined : undefined}
           />
         </mesh>
-        <group position={[0, -upperArmLen, 0]} rotation={[-elbow, 0, 0]}>
+        <group position={[slabOffsetX, -upperArmLen, 0]} rotation={[-elbow, 0, 0]}>
           {!simple ? (
             <mesh position={[0, -0.03, 0]}>
               <boxGeometry args={[armW + 0.04, 0.11, 0.49]} />
@@ -5767,8 +5792,8 @@ export const RobloxStory: React.FC = () => {
     const fallbackTimer = setTimeout(clear, 5000);
     if (typeof document !== 'undefined' && document.fonts?.load) {
       Promise.all([
-        document.fonts.load("900 128px 'Noto Sans Devanagari'"),
-        document.fonts.load("900 128px 'Arial Black'"),
+        document.fonts.load("900 128px 'Noto Sans Devanagari'", 'शहर टेलीपोर्ट'),
+        document.fonts.load("700 128px 'Noto Sans Devanagari'", 'शहर टेलीपोर्ट'),
       ])
         .then(clear)
         .catch(clear);
@@ -5813,7 +5838,7 @@ export const RobloxStory: React.FC = () => {
   const word = currentWord(sceneData.words, time);
   // Hindi captions: strip trailing punctuation only (incl. danda ।);
   // never transform the word itself so Devanagari marks stay intact.
-  const rawWord = word ? word.text.replace(/[.,!?…।]+$/, '') : '';
+  const rawWord = word ? cleanCaptionWord(word.text) : '';
   // ★ (not emoji) so it renders in Noto Sans on the runner.
   const wordText = ['पॉप', 'धड़ाम', 'वाह'].includes(rawWord)
     ? `${rawWord} ★`
@@ -5922,10 +5947,10 @@ export const RobloxStory: React.FC = () => {
               backgroundColor: 'rgba(0,0,0,0.55)',
               borderRadius: 999,
               padding: '13px 34px',
-              fontFamily: "'Noto Sans Devanagari', 'Arial Black', sans-serif",
+              fontFamily: DEVANAGARI_FONT_STACK,
               fontWeight: 900,
               fontSize: 45,
-              letterSpacing: 2,
+              letterSpacing: 0,
               color: '#FFD91A',
               transform: `scale(${counterScale})`,
             }}
@@ -5956,12 +5981,10 @@ export const RobloxStory: React.FC = () => {
               borderRadius: 36,
               padding: '26px 38px',
               textAlign: 'center',
-              fontFamily: "'Noto Sans Devanagari', 'Arial Black', sans-serif",
+              ...shapingSafeTextStyle(hookTitle),
               fontWeight: 900,
-              fontSize: hookTitle.length > 42 ? 58 : 72,
+              fontSize: graphemeLength(hookTitle) > 42 ? 58 : 72,
               lineHeight: 1.14,
-              letterSpacing: 1,
-              textTransform: 'uppercase',
               color: '#ffffff',
               textShadow: '0 4px 0 rgba(0,0,0,.55)',
               transform: `scale(${0.7 + 0.3 * hookSpring}) rotate(${-1.5 + 1.5 * hookSpring}deg)`,
@@ -5992,7 +6015,7 @@ export const RobloxStory: React.FC = () => {
               borderRadius: 36,
               padding: '24px 38px',
               textAlign: 'center',
-              fontFamily: "'Noto Sans Devanagari', 'Arial Black', sans-serif",
+              fontFamily: DEVANAGARI_FONT_STACK,
               fontWeight: 900,
               lineHeight: 1.16,
               color: '#ffffff',
@@ -6002,9 +6025,8 @@ export const RobloxStory: React.FC = () => {
           >
             <div
               style={{
-                fontSize: hookTitle.length > 42 ? 52 : 64,
-                letterSpacing: 1,
-                textTransform: 'uppercase',
+                ...shapingSafeTextStyle(hookTitle),
+                fontSize: graphemeLength(hookTitle) > 42 ? 52 : 64,
               }}
             >
               {hookTitle}
@@ -6027,14 +6049,17 @@ export const RobloxStory: React.FC = () => {
             left: 24,
             right: 24,
             textAlign: 'center',
-            fontFamily: "'Noto Sans Devanagari', 'Arial Black', sans-serif",
+            // Grapheme-safe: letterSpacing 0 + no uppercase transform
+            // for Devanagari, or Chromium breaks matra/conjunct shaping
+            // and vowel signs disappear. paintOrder keeps the thick
+            // stroke behind the fill so it cannot eat thin matras.
+            ...shapingSafeTextStyle(wordText),
             fontWeight: 900,
-            fontSize: wordText.length > 9 ? 104 : 128,
+            fontSize: captionFontSize(wordText),
             lineHeight: 1.08,
-            letterSpacing: 1,
-            textTransform: 'uppercase',
             color: '#FFD91A',
             WebkitTextStroke: '8px #000',
+            paintOrder: 'stroke fill',
             textShadow:
               '0 6px 0 #000, 6px 0 0 #000, -6px 0 0 #000, 0 -6px 0 #000, 0 10px 22px rgba(0,0,0,.4)',
             transform: `translateY(-50%) scale(${wordScale})`,
