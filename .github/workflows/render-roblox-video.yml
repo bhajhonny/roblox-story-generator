@@ -4,7 +4,7 @@ name: Render Roblox Video
   workflow_dispatch:
     inputs:
       topic:
-        description: "Roblox In This Town topic, or mythology topic: shiva-kailash / hanuman-sanjeevani"
+        description: "Roblox In This Town topic, or mythology topic: shiva-kailash / shiva-ganga / shiva-neelkanth / hanuman-sanjeevani"
         required: false
         default: ""
       video_style:
@@ -56,11 +56,14 @@ jobs:
           mkdir -p out public
           case "$VIDEO_STYLE" in
             hanuman_hindi)
-              export TOPIC=hanuman-sanjeevani
+              # The mythology generator defaults to Hanuman; keep the mode
+              # isolated from any optional Roblox topic input.
+              unset TOPIC
               python scripts/generate_mythology.py
               ;;
             shiva_hindi)
-              export TOPIC=shiva-kailash
+              # Empty TOPIC rotates among the three Shiva stories. A supplied
+              # topic can explicitly select shiva-kailash/ganga/neelkanth.
               python scripts/generate_mythology.py
               ;;
             *)
