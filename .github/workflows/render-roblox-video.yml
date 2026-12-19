@@ -71,6 +71,29 @@ jobs:
               ;;
           esac
 
+          # Fail early if TTS did not produce an audible spoken track.
+          python - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          voice = Path("public/voiceover.mp3")
+          if not voice.exists() or voice.stat().st_size < 2048:
+              raise SystemExit("Narration missing or unexpectedly small: public/voiceover.mp3")
+          probe = subprocess.run(
+              ["ffmpeg", "-hide_banner", "-i", str(voice), "-af", "volumedetect", "-f", "null", "-"],
+              capture_output=True, text=True
+          )
+          log = probe.stderr
+          match = re.search(r"mean_volume:\\s*(-?inf|-?[0-9.]+) dB", log)
+          if probe.returncode != 0 or not match:
+              raise SystemExit("Could not verify narration audio level.")
+          level = match.group(1)
+          if level == "-inf" or float(level) < -45:
+              raise SystemExit(f"Narration is silent or too quiet (mean volume {level} dB).")
+          print(f"Narration audio verified: mean volume {level} dB")
+          PY
+
       - name: Upload generated assets
         uses: actions/upload-artifact@v4
         with:
