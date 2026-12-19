@@ -56,7 +56,6 @@ jobs:
           case "$VIDEO_STYLE" in
             hanuman)
               export VIDEO_STYLE=hanuman_hindi
-              unset TOPIC
               python scripts/generate_mythology.py
               ;;
             shiva)
