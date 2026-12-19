@@ -93,6 +93,26 @@ const Deity: React.FC<{kind: string; frame: number; mood: string; action: string
     <mesh position={[0.53,1.05,0]} rotation={[0,0,-gesture]}><capsuleGeometry args={[0.12,0.62,4,8]}/><meshStandardMaterial color={skin}/></mesh>
     <mesh position={[0,0.46,0]}><torusGeometry args={[0.45,0.055,7,24]}/><meshStandardMaterial color="#e8b64f" metalness={0.5}/></mesh>
     <mesh position={[0,2.9,-0.04]}><torusGeometry args={[0.82,0.045,8,28]}/><meshBasicMaterial color="#ffd76a" transparent opacity={0.75}/></mesh>
+    {kind === 'shiva' ? <>
+      <mesh position={[0,2.55,-0.02]}><sphereGeometry args={[0.28,10,8]}/><meshStandardMaterial color="#24252b"/></mesh>
+      <mesh position={[0,2.15,0.43]}><boxGeometry args={[0.3,0.045,0.035]}/><meshBasicMaterial color="#f4eee0"/></mesh>
+      <mesh position={[0,2.23,0.43]}><boxGeometry args={[0.3,0.045,0.035]}/><meshBasicMaterial color="#f4eee0"/></mesh>
+      <mesh position={[0,2.31,0.43]}><boxGeometry args={[0.3,0.045,0.035]}/><meshBasicMaterial color="#f4eee0"/></mesh>
+      <mesh position={[0.22,2.66,0.06]} rotation={[0,0,-0.35]}><torusGeometry args={[0.22,0.035,6,18,Math.PI]}/><meshStandardMaterial color="#b8dce8"/></mesh>
+      <mesh position={[0,0.95,0.43]}><torusGeometry args={[0.38,0.09,7,20]}/><meshStandardMaterial color="#9b6541"/></mesh>
+    </> : null}
+    {kind === 'hanuman' ? <>
+      <mesh position={[-0.48,2.0,0]}><sphereGeometry args={[0.19,10,8]}/><meshStandardMaterial color="#d88a4c"/></mesh>
+      <mesh position={[0.48,2.0,0]}><sphereGeometry args={[0.19,10,8]}/><meshStandardMaterial color="#d88a4c"/></mesh>
+      <mesh position={[0,1.83,0.4]}><sphereGeometry args={[0.23,10,8]}/><meshStandardMaterial color="#e7a66b"/></mesh>
+      <mesh position={[0.5,0.38,-0.1]} rotation={[0,0,-0.65]}><torusGeometry args={[0.58,0.055,7,18,Math.PI]}/><meshStandardMaterial color="#d88a4c"/></mesh>
+    </> : null}
+    {kind === 'krishna' ? <>
+      <mesh position={[0.28,3.27,0]} rotation={[0,0,-0.45]}><cylinderGeometry args={[0.035,0.08,0.72,6]}/><meshStandardMaterial color="#2f8d56"/></mesh>
+      <mesh position={[0.48,3.55,0]}><sphereGeometry args={[0.16,8,6]}/><meshStandardMaterial color="#24985b"/></mesh>
+      <mesh position={[0.48,3.68,0]}><sphereGeometry args={[0.1,8,6]}/><meshStandardMaterial color="#2c74c9"/></mesh>
+      <mesh position={[0,0.56,0]}><coneGeometry args={[0.48,0.5,8]}/><meshStandardMaterial color="#e8b84f"/></mesh>
+    </> : null}
     <Prop kind={prop} frame={frame}/>
   </group>;
 };
