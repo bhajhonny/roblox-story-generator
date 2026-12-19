@@ -42,16 +42,19 @@ The workflow also runs automatically every day at 12:00 UTC.
 The **Indian Mythology** video style is a separate, original hybrid composition: stylized 3D deity characters, cinematic Himalayan/temple environments, animated camera moves, devotional props, atmospheric lighting, word-synced captions, original narration and synthesized sound design. It does not reuse film/TV footage or third-party character assets.
 
 Run it from **Actions → Render Roblox Video → Run workflow**:
-- `video_style`: `indian_mythology`
-- `narration_style`: `hindi_kids` or `english_kids`
-- `topic`: `shiva-kailash`, `hanuman-sanjeevani`, or `krishna-govardhan` (leave blank for daily rotation)
+Choose one separate generation mode:
+- `roblox`: English-only In This Town stories (~100 seconds).
+- `hanuman_hindi`: Hindi-only Hanuman / Sanjeevani story.
+- `shiva_hindi`: Hindi-only Shiva / Mount Kailash story.
 
-The generator creates roughly 60–90 seconds of original narration, depending on the selected TTS voice and pacing, and renders the `IndianMythology` Remotion composition at 1080×1920 / 24fps. The three initial stories focus on compassion and balance on Kailash, Hanuman's Sanjeevani mission, and Krishna lifting Govardhan to shelter the village. Retellings are respectful, family-friendly interpretations; they are not presented as verbatim scripture.
+Each mythology mode selects its own story automatically. The Roblox topic field applies only to Roblox stories.
+
+The two mythology modes create Hindi narration and render the `IndianMythology` Remotion composition at 1080×1920 / 24fps. Hanuman's story follows the Sanjeevani mission; Shiva's story focuses on compassion and balance on Kailash. Retellings are respectful, family-friendly interpretations; they are not presented as verbatim scripture.
 
 Local generation:
 ```bash
-VIDEO_STYLE=indian_mythology NARRATION_STYLE=hindi_kids TOPIC=hanuman-sanjeevani \
-  python scripts/generate_mythology.py
+VIDEO_STYLE=hanuman_hindi python scripts/generate_mythology.py
+VIDEO_STYLE=shiva_hindi python scripts/generate_mythology.py
 npx remotion render src/index.ts IndianMythology out/mythology.mp4 \
   --gl=swangle --concurrency=3
 ```
