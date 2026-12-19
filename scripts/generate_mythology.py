@@ -9,9 +9,14 @@ from pathlib import Path
 
 # The mythology renderer is a separate Remotion composition. Reuse the mature
 # TTS/audio helpers without allowing the legacy style resolver to rewrite it.
-requested_style = os.environ.get("VIDEO_STYLE", "indian_mythology").strip().lower()
-if requested_style != "indian_mythology":
-    raise SystemExit("Use VIDEO_STYLE=indian_mythology for this generator.")
+requested_style = os.environ.get("VIDEO_STYLE", "hanuman_hindi").strip().lower()
+MODE_TO_STORY = {
+    "hanuman_hindi": "hanuman-sanjeevani",
+    "shiva_hindi": "shiva-kailash",
+    "indian_mythology": "",
+}
+if requested_style not in MODE_TO_STORY:
+    raise SystemExit("Use VIDEO_STYLE=hanuman_hindi or shiva_hindi.")
 
 # Indian gods stories (Hanuman and Shiva) are Hindi-only by design.
 narration = "hindi_kids"
@@ -33,8 +38,8 @@ def main():
     try:
         story = build_story(
             audio_engine.beat,
-            topic=os.environ.get("TOPIC", ""),
-            english=narration == "english_kids",
+            topic=MODE_TO_STORY[requested_style] or os.environ.get("TOPIC", ""),
+            english=False,
         )
         timed_beats, words, total = audio_engine.generate_voiceover(story["beats"])
         audio_engine.generate_sfx(timed_beats, total)
@@ -50,7 +55,7 @@ def main():
         "description": story["description"],
         "hashtags": story["hashtags"],
         "topic": story["storyId"],
-        "requestedTopic": os.environ.get("TOPIC", ""),
+        "requestedTopic": MODE_TO_STORY[requested_style] or os.environ.get("TOPIC", ""),
         "topicSelection": story["selection"],
         "storyId": story["storyId"],
         "narrationStyle": narration,
