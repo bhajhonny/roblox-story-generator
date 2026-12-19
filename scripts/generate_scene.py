@@ -105,12 +105,14 @@ SOUNDS_TOTAL_SECONDS = 70.0
 # ~105s. Pitch is preserved by atempo, so voices stay in character.
 TEMPO_DIALOGUE = 1.60
 # English kids narration: Ana is a kid-like en-US edge-tts voice.
-# +8% pace with a small pitch lift keeps it cheerful and reference-fast;
-# English TTS needs no tempo shift, so ~200 words land near 90s.
+# +8% pace with a small pitch lift keeps it cheerful. Measured on
+# Actions (run #30, sneeze-dance): Ana at tempo 1.0 ran 131s, so the
+# same 1.32 tempo shift as Hindi lands it near 99s. Pitch is
+# preserved by atempo, so the voice stays kid-like.
 ENGLISH_VOICE = "en-US-AnaNeural"
 ENGLISH_RATE = "+8%"
 ENGLISH_PITCH = "+12Hz"
-TEMPO_ENGLISH = 1.0
+TEMPO_ENGLISH = 1.32
 # Pause between dialogue lines inside a beat (cartoon beat for the
 # laugh/giggle/meow reaction sounds layered in sfx.mp3).
 LINE_GAP_SECONDS = 0.18
