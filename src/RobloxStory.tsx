@@ -1213,7 +1213,7 @@ const CHARACTER_CONFIG: Record<Variant, CharacterConfig> = {
   huss: {
     skin: '#f6cfa5',
     torso: '#1b5bd7',
-    legs: '#1b5bd7',
+    legs: '#173a7a',
     hair: '#5a3a1a',
     sleeve: '#1b5bd7',
     cuff: '#f2c531',
@@ -1224,8 +1224,8 @@ const CHARACTER_CONFIG: Record<Variant, CharacterConfig> = {
   },
   ben: {
     skin: '#f2c79b',
-    torso: '#d7261e',
-    legs: '#2743c7',
+    torso: '#c81e1e',
+    legs: '#22355e',
     hair: '#141414',
     sleeve: '#d7261e',
     cuff: '#ffffff',
@@ -1285,7 +1285,7 @@ const CHARACTER_CONFIG: Record<Variant, CharacterConfig> = {
   crowd: {
     skin: '#f6cfa5',
     torso: '#3ec6e0',
-    legs: '#2743c7',
+    legs: '#22355e',
     hair: '#3a2a18',
     sleeve: '#3ec6e0',
     cuff: '#ffffff',
@@ -1398,6 +1398,12 @@ const Avatar: React.FC<AvatarProps> = ({
           <roundedBoxGeometry args={[0.42, 0.3, 0.44, 2, 0.050]} />
           <meshLambertMaterial color={legColor} />
         </mesh>
+        {!simple && variant !== 'mom' && variant !== 'girl' ? (
+          <mesh position={[0, -0.1, 0.225]}>
+            <boxGeometry args={[0.26, 0.16, 0.02]} />
+            <meshLambertMaterial color="#101d38" transparent opacity={0.35} />
+          </mesh>
+        ) : null}
         {/* Huss tracksuit white side stripe */}
         {variant === 'huss' && !simple ? (
           <mesh position={[outerX, -0.15, 0]}>
@@ -1926,6 +1932,27 @@ const Avatar: React.FC<AvatarProps> = ({
           <roundedBoxGeometry args={[0.94, 0.72, 0.52, 2, 0.060]} />
           <meshLambertMaterial color={torsoColor} />
         </mesh>
+        {/* Clothing layers: ribbed hem + waistband/belt (town-look) */}
+        {!simple ? (
+          <>
+            <mesh position={[0, 0.62, 0]}>
+              <boxGeometry args={[0.96, 0.09, 0.54]} />
+              <meshLambertMaterial color={config.cuff} />
+            </mesh>
+            {variant !== 'mom' && variant !== 'girl' ? (
+              <mesh position={[0, 0.55, 0]}>
+                <boxGeometry args={[0.9, 0.07, 0.5]} />
+                <meshLambertMaterial color="#14181f" />
+              </mesh>
+            ) : null}
+            {variant !== 'mom' && variant !== 'girl' ? (
+              <mesh position={[0, 0.55, 0.26]}>
+                <boxGeometry args={[0.16, 0.09, 0.03]} />
+                <meshLambertMaterial color="#f2c531" />
+              </mesh>
+            ) : null}
+          </>
+        ) : null}
         {torsoDetails()}
 
         {renderArm('L')}
@@ -1992,6 +2019,9 @@ const Avatar: React.FC<AvatarProps> = ({
 };
 
 // ---------------------------------------------------------------------------
+// Town-look upgrade (2026-12-19): look concepts (saturated sky, brick
+// school, pavement/road staging, lantern lamps, clothing layers) inspired
+// by studying Town Story Engine frames; all code/assets here are original.
 // Location sets — saturated low-poly 3D with depth: unlit vertex-shaded
 // materials + blob shadows (SwiftShader perf), gradient skies, >=3 layers.
 // ---------------------------------------------------------------------------
@@ -2149,12 +2179,32 @@ const Glow: React.FC<{p: Vec3; radius: number; c?: string; opacity?: number}> = 
 );
 
 function createGradientTexture(top: string, bottom: string): THREE.CanvasTexture {
-  const [canvas, ctx] = makeCanvas(16, 256);
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  const [canvas, ctx] = makeCanvas(512, 512);
+  const grad = ctx.createLinearGradient(0, 0, 0, 512);
   grad.addColorStop(0, top);
+  grad.addColorStop(0.72, bottom);
   grad.addColorStop(1, bottom);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 16, 256);
+  ctx.fillRect(0, 0, 512, 512);
+  // Wispy streak clouds baked into the sky (town-look, zero extra meshes).
+  let seed = 41;
+  const rand = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  for (let i = 0; i < 46; i++) {
+    const cx = rand() * 512;
+    const cy = 30 + rand() * 300;
+    const w = 40 + rand() * 130;
+    const h = 4 + rand() * 9;
+    ctx.fillStyle = `rgba(255,255,255,${0.1 + rand() * 0.22})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, w, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx + w * 0.35, cy + h * 0.8, w * 0.6, h * 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   return toTexture(canvas);
 }
 
@@ -2230,10 +2280,19 @@ function createGroundTexture(
       ctx.fillRect(0, i * 86, 512, 40);
     }
   } else {
-    ctx.fillStyle = '#9aa0a8';
+    ctx.fillStyle = '#cfd3d8';
     ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = 'rgba(70,76,86,0.65)';
-    ctx.lineWidth = 6;
+    let seed = 13;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    for (let i = 0; i < 500; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(90,98,110,0.13)';
+      ctx.fillRect(rand() * 512, rand() * 512, 7, 5);
+    }
+    ctx.strokeStyle = 'rgba(105,112,124,0.34)';
+    ctx.lineWidth = 5;
     ctx.strokeRect(4, 4, 504, 504);
     ctx.beginPath();
     ctx.moveTo(256, 0);
@@ -2293,11 +2352,9 @@ const Cloud: React.FC<{x: number; y: number; z: number; s?: number; frame?: numb
   const drift = ((frame * 0.006 + x + 14) % 28) - 14;
   return (
     <group position={[drift, y, z]} scale={s}>
-      <Sph p={[0, 0, 0]} radius={0.62} c="#fff5fa" scale={[1.6, 0.6, 0.7]} flat />
-      <Sph p={[0.72, 0.14, 0]} radius={0.46} c="#ffd6ec" scale={[1.35, 0.65, 0.7]} flat />
-      <Sph p={[-0.72, 0.1, 0]} radius={0.44} c="#fff5fa" scale={[1.35, 0.6, 0.7]} flat />
-      <Sph p={[-0.42, -0.08, 0.42]} radius={0.13} c="#ff9ec7" scale={[1.4, 0.6, 0.4]} flat />
-      <Sph p={[0.42, -0.08, 0.42]} radius={0.13} c="#ff9ec7" scale={[1.4, 0.6, 0.4]} flat />
+      <Sph p={[0, 0, 0]} radius={0.62} c="#ffffff" scale={[1.9, 0.42, 0.7]} flat />
+      <Sph p={[0.85, 0.1, 0]} radius={0.46} c="#f4faff" scale={[1.6, 0.45, 0.7]} flat />
+      <Sph p={[-0.85, 0.06, 0]} radius={0.44} c="#ffffff" scale={[1.6, 0.42, 0.7]} flat />
     </group>
   );
 };
@@ -2391,28 +2448,98 @@ const LampPost: React.FC<{x: number; z: number; lit?: boolean; frame?: number}> 
   z,
   lit = false,
   frame = 0,
-}) => (
+}) => {
+  const dir = x > 0 ? -1 : 1;
+  const flicker = lit ? 0.32 + Math.sin(frame * 0.35 + x) * 0.05 : 0.22;
+  return (
+    <group position={[x, 0, z]}>
+      <Cyl p={[0, 0.16, 0]} args={[0.17, 0.22, 0.32, 8]} c="#1d2126" />
+      <Cyl p={[0, 1.75, 0]} args={[0.055, 0.085, 3.5, 8]} c="#1d2126" />
+      <B p={[dir * 0.34, 3.52, 0]} s={[0.76, 0.07, 0.07]} c="#1d2126" />
+      {/* Lantern head: warm glass box + cap + finial */}
+      <group position={[dir * 0.68, 3.28, 0]}>
+        <B p={[0, 0, 0]} s={[0.3, 0.42, 0.3]} c="#ffd98a" e="#ffbe4a" ei={lit ? 1.5 : 0.8} />
+        <mesh position={[0, 0.3, 0]} rotation={[0, Math.PI / 4, 0]}>
+          <coneGeometry args={[0.3, 0.24, 4]} />
+          <meshBasicMaterial color="#1d2126" />
+        </mesh>
+        <B p={[0, -0.26, 0]} s={[0.34, 0.06, 0.34]} c="#1d2126" />
+        <Glow p={[0, 0, 0.18]} radius={0.62} opacity={flicker} />
+      </group>
+    </group>
+  );
+};
+
+/** Original brick texture for the school building (canvas, cached). */
+function createBrickTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(512, 512);
+  ctx.fillStyle = '#c9b8a6';
+  ctx.fillRect(0, 0, 512, 512);
+  const bh = 32;
+  const bw = 104;
+  for (let row = 0; row < 512 / bh; row++) {
+    const off = row % 2 ? -bw / 2 : 0;
+    for (let col = -1; col < 6; col++) {
+      const tone = ['#a34a38', '#9c4232', '#ad5240', '#96402f'][(row * 7 + col + 12) % 4];
+      ctx.fillStyle = tone;
+      ctx.fillRect(off + col * bw + 3, row * bh + 3, bw - 6, bh - 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(off + col * bw + 3, row * bh + 3, bw - 6, 5);
+    }
+  }
+  const texture = toTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(5, 3);
+  return texture;
+}
+
+/** Brick school: white cornice/trim, window grid, hedge line (town-look). */
+const BrickSchool: React.FC<{x: number; z: number; ry?: number}> = ({x, z, ry = 0}) => {
+  const brick = useMemo(() => cachedTexture('brick-school', createBrickTexture), []);
+  const sign = useMemo(
+    () => cachedTexture('sign-school', () => createSignTexture('SCHOOL', '#ffffff', '#8c3a2c', 512, 128)),
+    [],
+  );
+  return (
+    <group position={[x, 0, z]} rotation={[0, ry, 0]}>
+      <B p={[0, 2.1, 0]} s={[7.6, 4.2, 2.2]} c="#ffffff" map={brick} />
+      <B p={[0, 4.32, 0]} s={[7.9, 0.26, 2.45]} c="#f4f6f8" />
+      <B p={[0, 2.28, 1.12]} s={[7.65, 0.14, 0.06]} c="#f4f6f8" />
+      <B p={[0, 0.18, 1.12]} s={[7.65, 0.36, 0.06]} c="#e8ecef" />
+      {[-2.7, -1.35, 0, 1.35, 2.7].map((wx) =>
+        [3.25, 1.45].map((wy) => (
+          <group key={`school-win-${wx}-${wy}`} position={[wx, wy, 1.12]}>
+            <B p={[0, 0, 0]} s={[0.86, 1.06, 0.07]} c="#ffffff" />
+            <P p={[0, 0, 0.045]} s={[0.7, 0.9]} c="#8fcdf2" />
+            <B p={[0, 0, 0.06]} s={[0.06, 0.9, 0.03]} c="#ffffff" />
+          </group>
+        )),
+      )}
+      <P p={[0, 3.95, 1.14]} s={[2.2, 0.5]} c="#ffffff" map={sign} />
+      <B p={[0, 0.75, 1.13]} s={[1.0, 1.5, 0.08]} c="#5a3423" />
+    </group>
+  );
+};
+
+/** Dark slatted litter bin, pavement dressing. */
+const TrashBin: React.FC<{x: number; z: number}> = ({x, z}) => (
   <group position={[x, 0, z]}>
-    <Cyl p={[0, 1.55, 0]} args={[0.06, 0.09, 3.1, 8]} c="#2f3a45" />
-    <B p={[x > 0 ? -0.32 : 0.32, 3.12, 0]} s={[0.7, 0.08, 0.08]} c="#2f3a45" />
-    <Sph
-      p={[x > 0 ? -0.62 : 0.62, 2.96, 0]}
-      radius={0.16}
-      c="#fff3b0"
-      e="#ffca3a"
-      ei={lit ? 1.4 + Math.sin(frame * 0.35 + x) * 0.25 : 0.35}
-    />
-    {lit ? <Glow p={[x > 0 ? -0.62 : 0.62, 2.96, 0.12]} radius={0.55} opacity={0.3} /> : null}
+    <Cyl p={[0, 0.42, 0]} args={[0.3, 0.26, 0.84, 10]} c="#23272d" />
+    <Cyl p={[0, 0.87, 0]} args={[0.33, 0.33, 0.08, 10]} c="#14171b" />
+    {[-0.18, 0, 0.18].map((sx) => (
+      <B key={`bin-slat-${sx}`} p={[sx, 0.42, 0.27]} s={[0.05, 0.7, 0.03]} c="#3a4048" />
+    ))}
   </group>
 );
 
 const LOCATION_BG: Record<LocationName, string> = {
-  street: '#a8e6ff',
+  street: '#6fc2ff',
   bedroom: '#ffe3ec',
   kitchen: '#fff3d6',
   classroom: '#e8f6ff',
   basketball: '#4a6aa8',
-  park: '#a8e6ff',
+  park: '#6fc2ff',
   rooftop: '#ffb37a',
   cinema: '#2b1b4a',
 };
@@ -2615,9 +2742,10 @@ const FloatingCute: React.FC<{frame: number}> = ({frame}) => {
 
 const Street: React.FC<{frame: number}> = ({frame}) => {
   const grass = useGroundTexture('grass', 10, 6);
+  const pavement = useGroundTexture('concrete', 5, 2);
   return (
     <group>
-      <Sky top="#4fc3ff" bottom="#ffd6f2" />
+      <Sky top="#0a6ed1" bottom="#5fb6f5" />
       {/* Distant hills + pyramid mountain + tiny houses (layer 3) */}
       <Sph p={[-8.5, -0.6, -13]} radius={4.6} c="#7ed957" scale={[1.5, 0.55, 0.7]} />
       <Sph p={[8.8, -0.8, -13.5]} radius={5.2} c="#63c74d" scale={[1.5, 0.5, 0.7]} />
@@ -2632,29 +2760,33 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
       <House x={-6.4} z={-10.5} s={0.62} body="#fff6e8" roof="#e63b4e" />
       <House x={-2.2} z={-11.2} s={0.55} body="#ffffff" roof="#1b5bd7" />
       <House x={8.6} z={-10.8} s={0.6} body="#fff0f6" roof="#e63b4e" />
-      <Rainbow x={1.6} y={0.2} z={-12.2} r={6.5} />
-      <SmilingSun x={-5.6} y={5.7} z={-12} frame={frame} />
       <Cloud x={3.4} y={5.6} z={-11} frame={frame} />
       <Cloud x={-1.4} y={6.4} z={-12} s={0.85} frame={frame + 300} />
       <Cloud x={7.6} y={6.1} z={-11.5} s={0.7} frame={frame + 600} />
-      {/* Ground: grass, sidewalk, indigo road with one-point perspective */}
-      <P p={[0, -0.02, -4]} s={[36, 20]} c="#ffffff" map={grass} r={[-Math.PI / 2, 0, 0]} />
-      <B p={[0, 0.05, -0.7]} s={[22, 0.1, 3.4]} c="#d8dde2" />
-      <P p={[0, 0.015, 3.35]} s={[30, 2.5]} c="#3d47a8" r={[-Math.PI / 2, 0, 0]} />
-      {[-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((x) => (
-        <B key={`dash-${x}`} p={[x, 0.035, 3.35]} s={[1.5, 0.02, 0.2]} c="#ffd91a" noShadow />
+      {/* Ground (town staging): pale pavement foreground, asphalt road
+          behind the characters, grass + buildings beyond. */}
+      <P p={[0, -0.02, -6]} s={[36, 14]} c="#ffffff" map={grass} r={[-Math.PI / 2, 0, 0]} />
+      <B p={[0, 0.05, 1.15]} s={[24, 0.1, 5.9]} c="#ffffff" map={pavement} />
+      <B p={[0, 0.07, -1.85]} s={[24, 0.14, 0.22]} c="#aab1ba" />
+      <P p={[0, 0.015, -2.95]} s={[30, 2.0]} c="#33383f" r={[-Math.PI / 2, 0, 0]} />
+      {[-8, -5, -2, 1, 4, 7].map((x) => (
+        <B key={`dash-${x}`} p={[x, 0.035, -2.95]} s={[1.6, 0.02, 0.14]} c="#f2c531" noShadow />
       ))}
-      <B p={[0, 0.03, 2.18]} s={[30, 0.025, 0.14]} c="#ffffff" noShadow />
-      <B p={[0, 0.03, 4.52]} s={[30, 0.025, 0.14]} c="#ffffff" noShadow />
+      <B p={[0, 0.03, -2.02]} s={[30, 0.025, 0.1]} c="#e8ecef" noShadow />
+      <B p={[0, 0.03, -3.88]} s={[30, 0.025, 0.1]} c="#e8ecef" noShadow />
       {/* Houses (layer 2) + side houses for depth (layer 1) */}
-      <House x={-4.7} z={-6.2} body="#ffffff" roof="#e63b4e" num="7" />
-      <House x={-0.4} z={-6.9} body="#fff6e8" roof="#c81e1e" s={1.08} num="8" />
-      <House x={4.1} z={-6.2} body="#ffffff" roof="#e63b4e" num="9" />
+      <BrickSchool x={-4.6} z={-7.4} ry={0.16} />
+      <House x={2.6} z={-7.0} body="#fff6e8" roof="#c81e1e" s={1.08} num="8" />
+      <House x={6.2} z={-6.6} body="#ffffff" roof="#e63b4e" num="9" />
+      {/* Hedge row in front of the school */}
+      {[-7.6, -5.9, -4.2, -2.5].map((hx) => (
+        <B key={`hedge-${hx}`} p={[hx, 0.42, -5.15]} s={[1.75, 0.85, 0.55]} c="#2e6b34" />
+      ))}
       <House x={-7.4} z={-2.6} body="#fff0f6" roof="#d7261e" ry={0.55} s={1.05} />
       <House x={7.5} z={-2.8} body="#eef6ff" roof="#c81e1e" ry={-0.55} s={1.05} />
       {/* Picket fences */}
       {[-3.4, 3.4].map((fx) => (
-        <group key={`fence-${fx}`} position={[fx, 0, -3.55]}>
+        <group key={`fence-${fx}`} position={[fx, 0, -4.35]}>
           {Array.from({length: 5}, (_, i) => (
             <B key={`picket-${i}`} p={[-1.0 + i * 0.5, 0.42, 0]} s={[0.24, 0.84, 0.06]} c="#ffffff" />
           ))}
@@ -2665,14 +2797,12 @@ const Street: React.FC<{frame: number}> = ({frame}) => {
       <Tree x={3.25} z={-3.2} leaf="#2f9e57" frame={frame + 90} />
       <Tree x={-5.9} z={-4.6} s={1.2} leaf="#46c25e" frame={frame + 40} />
       <Tree x={6.1} z={-4.8} s={1.25} frame={frame + 140} />
-      <LampPost x={2.55} z={-1.7} frame={frame} />
-      <LampPost x={-2.65} z={-2.1} frame={frame} />
-      <Bunting y={4.35} z={-3.15} frame={frame} />
-      <Balloon x={-3.35} y={1.15} z={-3.3} c="#ff5d8f" frame={frame} />
-      <Balloon x={3.45} y={1.3} z={-3.35} c="#4db8ff" frame={frame} phase={2.2} />
-      <Balloon x={2.95} y={2.15} z={-1.85} c="#ffd91a" frame={frame} phase={4.1} />
-      {[-2.15, 2.05].map((x) => (
-        <Sph key={`bush-${x}`} p={[x, 0.34, -3.7]} radius={0.52} c="#35b84a" scale={[1.45, 0.65, 0.85]} />
+      <LampPost x={3.1} z={-1.55} frame={frame} />
+      <LampPost x={-3.2} z={-1.55} frame={frame} />
+      <TrashBin x={2.35} z={-1.35} />
+      <TrashBin x={-2.5} z={-1.3} />
+      {[-1.6, 1.5].map((x) => (
+        <Sph key={`bush-${x}`} p={[x, 0.34, -4.45]} radius={0.52} c="#2e7d3a" scale={[1.45, 0.65, 0.85]} />
       ))}
       {/* Foreground corner bushes (depth layer 0, out of center) */}
       <Sph p={[-3.5, 0.3, 1.9]} radius={0.62} c="#2f9e57" scale={[1.4, 0.7, 0.9]} />
@@ -3032,14 +3162,13 @@ const Park: React.FC<{frame: number}> = ({frame}) => {
   const grass = useGroundTexture('grass', 10, 6);
   return (
     <group>
-      <Sky top="#4fc3ff" bottom="#ffd6f2" />
+      <Sky top="#0a6ed1" bottom="#5fb6f5" />
       <Sph p={[-8.8, -0.7, -13]} radius={4.8} c="#7ed957" scale={[1.5, 0.55, 0.7]} />
       <Sph p={[9.0, -0.9, -13.5]} radius={5.4} c="#63c74d" scale={[1.5, 0.5, 0.7]} />
       <mesh position={[-5.2, 2.0, -13.6]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[2.7, 4.1, 4]} />
         <meshBasicMaterial color="#a8b8d8" />
       </mesh>
-      <Rainbow x={-1.4} y={0.2} z={-12.4} r={6.9} />
       <SmilingSun x={5.8} y={5.9} z={-12} frame={frame} />
       <Cloud x={-3.6} y={5.9} z={-11} frame={frame} />
       <Cloud x={1.2} y={6.6} z={-12} s={0.85} frame={frame + 400} />
@@ -3426,7 +3555,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
   useLayoutEffect(() => {
     // Reference post look: ACES tone mapping, slightly hot exposure.
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.22;
+    gl.toneMappingExposure = 1.14;
     gl.shadowMap.enabled = false; // blob shadows only (SwiftShader perf)
 
     // Shot subdivision: hard cut every ~2.6s, slow push-in within the shot.
@@ -3444,14 +3573,14 @@ const CameraRig: React.FC<CameraRigProps> = ({
     // Character is ~2.12 units tall; FOV 42.
     // medium dist ~5.0 -> ~55% frame height; close ~3.55 -> ~78%;
     // wide ~7.6 -> ~37% (establishing, occasional).
-    let distance = 5.2;
+    let distance = 5.7;
     const twoShot = beat.otherVariant !== null;
-    let camY = 1.62;
-    let lookY = 1.32;
+    let camY = 1.55;
+    let lookY = 1.26;
     if (shot === 'close') {
-      distance = twoShot ? 5.7 : 3.7;
-      camY = 1.72;
-      lookY = 1.48;
+      distance = twoShot ? 6.0 : 4.05;
+      camY = 1.62;
+      lookY = 1.4;
     } else if (shot === 'wide') {
       distance = twoShot ? 8.6 : 7.85;
       camY = 2.15;
@@ -3472,7 +3601,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
     }
 
     if (shot === 'medium' && twoShot) {
-      distance = 7.1;
+      distance = 7.4;
     }
     // Punch-zoom on teleport arrival: quick in, settle back.
     if (secondsSinceTeleport !== null && secondsSinceTeleport >= 0 && secondsSinceTeleport < 0.45) {
@@ -4261,13 +4390,13 @@ const Scene: React.FC<SceneProps> = ({
     <>
       <color attach="background" args={[LOCATION_BG[beat.location]]} />
       <hemisphereLight
-        args={['#cfe4ff', '#8a7a5a', 0.55 + 0.5 * lightLevel]}
+        args={['#d8ecff', '#9a8a68', 0.55 + 0.5 * lightLevel]}
       />
       <ambientLight intensity={0.22 + 0.28 * lightLevel} />
       <directionalLight
         position={[4.5, 7.5, 5.5]}
         intensity={0.7 + 1.15 * lightLevel}
-        color="#fff2dd"
+        color="#fff0d6"
        
       />
       {/* Single soft point light for evening/night sets */}
