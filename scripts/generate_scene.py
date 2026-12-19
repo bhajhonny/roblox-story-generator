@@ -84,6 +84,7 @@ import json
 import os
 import re
 import shutil
+import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -1097,14 +1098,12 @@ def select_roblox_story(topic, language=None):
             mode = "unknown-fallback"
         story, idea = pick(DEFAULT_TOPIC)
         return story, idea, selection(topic, DEFAULT_TOPIC, mode)
-    day = datetime.date.today().timetuple().tm_yday
-    selected = FULL_SCRIPT_IDEAS[day % len(FULL_SCRIPT_IDEAS)]
+    selected = secrets.choice(FULL_SCRIPT_IDEAS)
     print(
-        f"TOPIC empty: daily rotation day {day} % "
-        f"{len(FULL_SCRIPT_IDEAS)} -> {selected!r}."
+        f"TOPIC empty: random per-run selection -> {selected!r}."
     )
     story, idea = pick(selected)
-    return story, idea, selection("", selected, "rotation", day=day)
+    return story, idea, selection("", selected, "random-per-run")
 
 
 
