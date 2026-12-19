@@ -50,15 +50,23 @@ jobs:
       - name: Generate voiceover, SFX, and scene timing
         env:
           TOPIC: \${{ inputs.topic }}
-          NARRATION_STYLE: \${{ inputs.narration_style || 'oggy_dialogue' }}
+          NARRATION_STYLE: english_kids
           VIDEO_STYLE: \${{ inputs.video_style || 'oggy_cartoon' }}
         run: |
           mkdir -p out public
-          if [ "$VIDEO_STYLE" = "indian_mythology" ]; then
-            python scripts/generate_mythology.py
-          else
-            python scripts/generate_scene.py
-          fi
+          case "$VIDEO_STYLE" in
+            hanuman_hindi)
+              export TOPIC=hanuman-sanjeevani
+              python scripts/generate_mythology.py
+              ;;
+            shiva_hindi)
+              export TOPIC=shiva-kailash
+              python scripts/generate_mythology.py
+              ;;
+            *)
+              python scripts/generate_scene.py
+              ;;
+          esac
 
       - name: Upload generated assets
         uses: actions/upload-artifact@v4
