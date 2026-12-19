@@ -22,7 +22,7 @@ if requested_style not in MODE_TO_STORY:
 # Indian gods stories (Hanuman and Shiva) are Hindi-only by design.
 narration = "hindi_kids"
 os.environ["NARRATION_STYLE"] = narration
-os.environ["VIDEO_STYLE"] = "roblox"
+os.environ["VIDEO_STYLE"] = "indian_mythology"
 
 import generate_scene as audio_engine  # noqa: E402
 from mythology_stories import build_story  # noqa: E402
