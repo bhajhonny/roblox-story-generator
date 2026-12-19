@@ -17,7 +17,7 @@
   "private": true,
   "scripts": {
     "generate": "python3 scripts/generate_scene.py",
-    "render": "remotion render src/index.ts RobloxStory out/raw_video.mp4 --gl=swangle --concurrency=4 --image-format=jpeg --jpeg-quality=85 --x264-preset=veryfast",
+    "render": "remotion render src/index.ts RobloxStory out/raw_video.mp4 --gl=swangle --concurrency=3 --timeout=90000 --image-format=jpeg --jpeg-quality=85 --x264-preset=veryfast",
     "start": "remotion studio src/index.ts"
   }
 }

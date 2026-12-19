@@ -1,7 +1,9 @@
-import React, {useLayoutEffect, useMemo} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useState} from 'react';
 import {
   AbsoluteFill,
   Audio,
+  continueRender,
+  delayRender,
   interpolate,
   spring,
   staticFile,
@@ -5746,6 +5748,36 @@ function currentWord(words: Word[], time: number): Word | null {
 // ---------------------------------------------------------------------------
 
 export const RobloxStory: React.FC = () => {
+  // Font gate with a hard fallback: wait briefly for the caption fonts so
+  // the first captured frame never uses a fallback face, but ALWAYS clear
+  // the delayRender within 5s. Run #31 shard 11 died on a 28s
+  // "Waiting for fonts to load" delayRender timeout; a missing/slow font
+  // must degrade to the fallback font, never stall the shard.
+  const [fontHandle] = useState(() =>
+    delayRender('Waiting for fonts to load'),
+  );
+  useEffect(() => {
+    let cleared = false;
+    const clear = () => {
+      if (!cleared) {
+        cleared = true;
+        continueRender(fontHandle);
+      }
+    };
+    const fallbackTimer = setTimeout(clear, 5000);
+    if (typeof document !== 'undefined' && document.fonts?.load) {
+      Promise.all([
+        document.fonts.load("900 128px 'Noto Sans Devanagari'"),
+        document.fonts.load("900 128px 'Arial Black'"),
+      ])
+        .then(clear)
+        .catch(clear);
+    } else {
+      clear();
+    }
+    return () => clearTimeout(fallbackTimer);
+  }, [fontHandle]);
+
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const time = frame / fps;
