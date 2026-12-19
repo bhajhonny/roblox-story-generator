@@ -231,7 +231,13 @@ def build_story(make_beat, topic="", english=False, deity_filter=None):
             "prop": props[i],
             "cameraMove": ["establish", "push", "orbit", "track"][i % 4],
             "mood": ["wonder", "concern", "hope", "triumph"][i % 4],
-            "action": ["idle", "gesture", "walk", "raise_prop"][i % 4],
+            "action": (
+                (["idle", "gesture", "walk", "fly", "fly", "fly",
+                  "walk", "raise_prop", "fly", "walk", "cheer", "idle"][i]
+                 if data["deity"] == "hanuman" else
+                 ["idle", "gesture", "walk", "gesture", "raise_prop", "gesture",
+                  "walk", "gesture", "raise_prop", "walk", "gesture", "idle"][i])
+            ),
         })
         beats.append(base)
     english_suffix = " | AI-generated mythological animation." if english else " | AI से निर्मित पौराणिक एनिमेशन।"
