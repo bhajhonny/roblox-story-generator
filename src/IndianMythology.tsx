@@ -53,7 +53,7 @@ const River: React.FC<{frame: number}> = ({frame}) => (
 const Prop: React.FC<{kind: string; frame: number}> = ({kind,frame}) => {
   const gold = '#e9b84e';
   if (kind === 'trident') return <group position={[1.15,1.2,0.1]} rotation={[0,0,-0.12]}>
-    <mesh><cylinderGeometry args={[0.045,0.06,2.6,8]}/><meshStandardMaterial color={gold} metalness={0.55}/></mesh>
+    <mesh rotation={[0,0,Math.sin(frame*0.035)*0.035]}><cylinderGeometry args={[0.045,0.06,2.6,8]}/><meshStandardMaterial color={gold} metalness={0.55}/></mesh>
     {[-0.22,0,0.22].map((x)=><mesh key={x} position={[x,1.25,0]} rotation={[0,0,x===0?0:x*1.9]}><coneGeometry args={[0.11,0.62,6]}/><meshStandardMaterial color={gold} metalness={0.6}/></mesh>)}
   </group>;
   if (kind === 'gada') return <group position={[1.1,0.9,0]} rotation={[0,0,-0.35]}>
@@ -88,11 +88,14 @@ const Prop: React.FC<{kind: string; frame: number}> = ({kind,frame}) => {
 
 const Deity: React.FC<{kind: string; frame: number; mood: string; action: string; prop: string}> = ({kind,frame,mood,action,prop}) => {
   const bob = Math.sin(frame*0.045)*0.06;
-  const gesture = action === 'raise_prop' ? -0.5 + Math.sin(frame*0.06)*0.06 : action === 'gesture' ? Math.sin(frame*0.07)*0.22 : 0.04;
+  const gesture = action === 'raise_prop' ? -0.72 + Math.sin(frame*0.06)*0.10 : action === 'gesture' ? Math.sin(frame*0.07)*0.30 : action === 'walk' ? Math.sin(frame*0.12)*0.22 : action === 'cheer' ? -0.95+Math.sin(frame*0.15)*0.16 : 0.04;
+  const flight = kind === 'hanuman' && (action === 'fly' || action === 'leap' || action === 'raise_prop') ? 0.28 + Math.abs(Math.sin(frame*0.09))*0.18 : 0;
+  const headTilt = mood === 'concern' ? 0.12 : mood === 'triumph' ? -0.08 : 0;
+  const stride = action === 'walk' ? Math.sin(frame*0.12)*0.28 : action === 'fly' ? Math.sin(frame*0.18)*0.18 : 0;
   const skin = colors[kind] || '#7da8d8';
-  return <group position={[0,bob,0]}>
+  return <group position={[0,bob+flight,0]} rotation={[0,0,kind==='hanuman' && flight>0 ? Math.sin(frame*0.05)*0.07 : 0]}>
     <mesh position={[0,0.95,0]}><capsuleGeometry args={[0.42,0.85,5,10]}/><meshStandardMaterial color={kind==='hanuman'?'#e6a05c':'#f0c36e'}/></mesh>
-    <mesh position={[0,1.92,0]}><sphereGeometry args={[0.48,16,12]}/><meshStandardMaterial color={skin}/></mesh>
+    <group position={[0,1.92,0]} rotation={[0,0,headTilt]}><mesh><sphereGeometry args={[0.48,20,16]}/><meshStandardMaterial color={skin} roughness={0.72}/></mesh></group>
     <mesh position={[0,2.42,0]}><coneGeometry args={[0.28,0.68,7]}/><meshStandardMaterial color="#e6b84f" metalness={0.35}/></mesh>
     <mesh position={[0,2.12,0.39]}><boxGeometry args={[0.38,0.07,0.035]}/><meshBasicMaterial color="#b43e36"/></mesh>
     <mesh position={[0,1.84,0.43]}><sphereGeometry args={[0.055,10,8]}/><meshStandardMaterial color="#b77d61"/></mesh>
@@ -100,8 +103,10 @@ const Deity: React.FC<{kind: string; frame: number; mood: string; action: string
     {[-0.16,0.16].map((x,i)=><mesh key={"brow"+i} position={[x,2.08,0.42]} rotation={[0,0,i===0?0.12:-0.12]}><boxGeometry args={[0.15,0.035,0.035]}/><meshStandardMaterial color={kind==="shiva"?"#25252b":"#57372b"}/></mesh>)}
     {Array.from({length:5},(_,i)=><mesh key={"bead"+i} position={[-0.28+i*0.14,1.55-Math.sin(i/4*Math.PI)*0.16,0.39]}><sphereGeometry args={[0.045,8,6]}/><meshStandardMaterial color={i%2?"#f2cf70":"#a84e38"} metalness={0.35}/></mesh>)}
     {[-0.16,0.16].map((x)=><mesh key={x} position={[x,1.99,0.42]}><sphereGeometry args={[0.045,8,8]}/><meshBasicMaterial color="#211c1a"/></mesh>)}
-    <mesh position={[-0.53,1.05,0]} rotation={[0,0,gesture]}><capsuleGeometry args={[0.12,0.62,4,8]}/><meshStandardMaterial color={skin}/></mesh>
-    <mesh position={[0.53,1.05,0]} rotation={[0,0,-gesture]}><capsuleGeometry args={[0.12,0.62,4,8]}/><meshStandardMaterial color={skin}/></mesh>
+    <group position={[-0.48,1.48,0]} rotation={[0,0,gesture]}><mesh position={[0,-0.38,0]}><capsuleGeometry args={[0.13,0.66,5,10]}/><meshStandardMaterial color={skin}/></mesh><mesh position={[0,-0.82,0.03]}><sphereGeometry args={[0.16,12,10]}/><meshStandardMaterial color={skin}/></mesh></group>
+    <group position={[0.48,1.48,0]} rotation={[0,0,-gesture]}><mesh position={[0,-0.38,0]}><capsuleGeometry args={[0.13,0.66,5,10]}/><meshStandardMaterial color={skin}/></mesh><mesh position={[0,-0.82,0.03]}><sphereGeometry args={[0.16,12,10]}/><meshStandardMaterial color={skin}/></mesh></group>
+    <group position={[-0.22,0.52,0]} rotation={[0,0,stride]}><mesh position={[0,-0.28,0]}><capsuleGeometry args={[0.16,0.62,5,10]}/><meshStandardMaterial color={skin}/></mesh></group>
+    <group position={[0.22,0.52,0]} rotation={[0,0,-stride]}><mesh position={[0,-0.28,0]}><capsuleGeometry args={[0.16,0.62,5,10]}/><meshStandardMaterial color={skin}/></mesh></group>
     <mesh position={[0,0.46,0]}><torusGeometry args={[0.45,0.055,7,24]}/><meshStandardMaterial color="#e8b64f" metalness={0.5}/></mesh>
     <mesh position={[0,1.48,0.39]}><torusGeometry args={[0.31,0.045,8,24]}/><meshStandardMaterial color="#f2ce70" metalness={0.55}/></mesh>
     <mesh position={[0,1.28,0.38]}><torusGeometry args={[0.36,0.035,8,24]}/><meshStandardMaterial color="#d89a36" metalness={0.5}/></mesh>
@@ -123,7 +128,7 @@ const Deity: React.FC<{kind: string; frame: number; mood: string; action: string
       <mesh position={[-0.48,2.0,0]}><sphereGeometry args={[0.19,10,8]}/><meshStandardMaterial color="#d88a4c"/></mesh>
       <mesh position={[0.48,2.0,0]}><sphereGeometry args={[0.19,10,8]}/><meshStandardMaterial color="#d88a4c"/></mesh>
       <mesh position={[0,1.83,0.4]}><sphereGeometry args={[0.23,10,8]}/><meshStandardMaterial color="#e7a66b"/></mesh>
-      <mesh position={[0.5,0.38,-0.1]} rotation={[0,0,-0.65]}><torusGeometry args={[0.58,0.055,7,18,Math.PI]}/><meshStandardMaterial color="#d88a4c"/></mesh>
+      <mesh position={[0.5,0.38,-0.1]} rotation={[0,0,-0.65+Math.sin(frame*0.08)*0.22]}><torusGeometry args={[0.58,0.055,7,24,Math.PI]}/><meshStandardMaterial color="#d88a4c"/></mesh>
     </> : null}
     {kind === 'krishna' ? <>
       <mesh position={[0.28,3.27,0]} rotation={[0,0,-0.45]}><cylinderGeometry args={[0.035,0.08,0.72,6]}/><meshStandardMaterial color="#2f8d56"/></mesh>
@@ -220,6 +225,7 @@ export const IndianMythologyStory: React.FC = () => {
       <Environment place={active.place || 'kailash'} frame={frame}/>
       <group position={[0,0.1,0]} scale={1.08+0.08*entrance}>
         <Deity kind={active.deity || 'shiva'} frame={frame} mood={active.mood || 'wonder'} action={active.action || 'idle'} prop={active.prop || 'aura'}/>
+        <SupportingCast storyId={data.storyId || ''} beatIndex={Math.max(0,beats.indexOf(active))} frame={frame}/>
       </group>
     </ThreeCanvas>
     <div style={{position:'absolute',top:'5%',left:'6%',right:'6%',textAlign:'center',padding:'22px 26px',borderRadius:26,background:'rgba(16,24,44,.52)',border:'2px solid rgba(255,220,150,.8)',color:'#fff',fontFamily:'Arial,sans-serif',fontSize:44,fontWeight:900,textShadow:'0 3px 12px rgba(0,0,0,.65)'}}>
