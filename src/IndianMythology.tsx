@@ -72,6 +72,13 @@ const Prop: React.FC<{kind: string; frame: number}> = ({kind,frame}) => {
     <mesh><coneGeometry args={[0.7,1.5,5]}/><meshStandardMaterial color="#a8c7a0"/></mesh>
     <mesh position={[0,0.45,0.01]}><coneGeometry args={[0.28,0.58,5]}/><meshStandardMaterial color="#eef7ff"/></mesh>
   </group>;
+  if (kind === 'herbs') return <group position={[1.1,0.55,0]}>
+    {[-0.24,0,0.24].map((x,i)=><group key={i} position={[x,0,0]} rotation={[0,0,(i-1)*0.3]}><mesh position={[0,0.28,0]}><cylinderGeometry args={[0.025,0.04,0.55,6]}/><meshStandardMaterial color="#5b8c4c"/></mesh><mesh position={[0.1,0.45,0]} rotation={[0,0,-0.5]}><sphereGeometry args={[0.17,10,8]}/><meshStandardMaterial color={i===1?"#a6d66b":"#4f9b59"}/></mesh></group>)}
+    <mesh position={[0,0.03,0]}><cylinderGeometry args={[0.34,0.3,0.12,12]}/><meshStandardMaterial color="#9b7046"/></mesh>
+  </group>;
+  if (kind === 'clouds') return <group position={[1.05,1.1,0]}>{[-0.35,0,0.35].map((x,i)=><mesh key={i} position={[x,Math.sin(frame*0.03+i)*0.08,0]}><sphereGeometry args={[0.34,12,10]}/><meshStandardMaterial color="#eef7ff" transparent opacity={0.88}/></mesh>)}</group>;
+  if (kind === 'sun') return <group position={[1.1,1.1,0]}><mesh><sphereGeometry args={[0.32,16,12]}/><meshBasicMaterial color="#ffd56a"/></mesh><mesh><sphereGeometry args={[0.48,16,12]}/><meshBasicMaterial color="#ffd56a" transparent opacity={0.16}/></mesh></group>;
+  if (kind === 'cow') return <SupportFigure kind="nandi" x={1.15} z={0} frame={frame}/>;
   if (kind === 'lotus' || kind === 'diya') return <group position={[1.15,0.45,0]}>
     <mesh><sphereGeometry args={[0.22,10,8]}/><meshStandardMaterial color={kind==='lotus'?'#ef91b6':'#d7a34d'}/></mesh>
     <mesh position={[0,0.28,0]}><coneGeometry args={[0.09,0.35,6]}/><meshBasicMaterial color="#ffd66b"/></mesh>
@@ -92,6 +99,10 @@ const Deity: React.FC<{kind: string; frame: number; mood: string; action: string
     <mesh position={[-0.53,1.05,0]} rotation={[0,0,gesture]}><capsuleGeometry args={[0.12,0.62,4,8]}/><meshStandardMaterial color={skin}/></mesh>
     <mesh position={[0.53,1.05,0]} rotation={[0,0,-gesture]}><capsuleGeometry args={[0.12,0.62,4,8]}/><meshStandardMaterial color={skin}/></mesh>
     <mesh position={[0,0.46,0]}><torusGeometry args={[0.45,0.055,7,24]}/><meshStandardMaterial color="#e8b64f" metalness={0.5}/></mesh>
+    <mesh position={[0,1.48,0.39]}><torusGeometry args={[0.31,0.045,8,24]}/><meshStandardMaterial color="#f2ce70" metalness={0.55}/></mesh>
+    <mesh position={[0,1.28,0.38]}><torusGeometry args={[0.36,0.035,8,24]}/><meshStandardMaterial color="#d89a36" metalness={0.5}/></mesh>
+    {[-0.56,0.56].map((x,i)=><mesh key={'cuff'+i} position={[x,0.83,0.02]}><torusGeometry args={[0.15,0.045,8,16]}/><meshStandardMaterial color="#f1c75b" metalness={0.6}/></mesh>)}
+    <mesh position={[0,0.12,0]} scale={[0.55,0.18,0.38]}><sphereGeometry args={[1,16,10]}/><meshStandardMaterial color={kind==='hanuman'?'#b94335':'#bd3f4a'}/></mesh>
     <mesh position={[0,2.9,-0.04]}><torusGeometry args={[0.82,0.045,8,28]}/><meshBasicMaterial color="#ffd76a" transparent opacity={0.75}/></mesh>
     {kind === 'shiva' ? <>
       <mesh position={[0,2.55,-0.02]}><sphereGeometry args={[0.28,10,8]}/><meshStandardMaterial color="#24252b"/></mesh>
@@ -172,6 +183,8 @@ const Environment: React.FC<{place: string; frame: number}> = ({place,frame}) =>
     <Mountain x={6} z={-4} h={5} c="#a7bdcb"/>
     {place==='temple'||place==='vrindavan'||place==='village'||place==='camp' ? <Temple x={-3.4} z={-2.2}/> : null}
     {place==='river'||place==='lake'||place==='vrindavan' ? <River frame={frame}/> : null}
+    {Array.from({length:6},(_,i)=><group key={'tree'+i} position={[-6+i*2.35,0,-3.5-(i%2)*1.4]}><mesh position={[0,0.75,0]}><cylinderGeometry args={[0.12,0.2,1.5,7]}/><meshStandardMaterial color="#725039"/></mesh><mesh position={[0,1.75,0]}><coneGeometry args={[0.85,1.8,7]}/><meshStandardMaterial color={i%2?'#4f8760':'#6b9a62'}/></mesh><mesh position={[0,2.2,0]}><coneGeometry args={[0.55,1.25,7]}/><meshStandardMaterial color="#82aa6a"/></mesh></group>)}
+    {Array.from({length:10},(_,i)=><mesh key={'rock'+i} position={[-6+i*1.3,0.03,-2.5-(i%3)*0.8]} scale={[0.5,0.22,0.38]}><dodecahedronGeometry args={[0.45,0]}/><meshStandardMaterial color={i%2?'#7d8990':'#a0a6a4'}/></mesh>)}
     {Array.from({length:7},(_,i)=><mesh key={i} position={[-6+i*2,3.8+Math.sin(frame*0.012+i)*0.12,-7]}><sphereGeometry args={[0.55,7,6]}/><meshBasicMaterial color="#ffffff" transparent opacity={0.38}/></mesh>)}
     <mesh position={[0,4,-8]}><sphereGeometry args={[0.8,12,10]}/><meshBasicMaterial color="#ffe3a1"/></mesh>
   </group>;
