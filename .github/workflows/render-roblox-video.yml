@@ -8,15 +8,14 @@ name: Render Roblox Video
         required: false
         default: ""
       video_style:
-        description: "Video style"
-        required: false
-        default: "roblox"
+        description: "Choose the story channel"
+        required: true
+        default: "in_this_town"
         type: choice
         options:
-        - roblox
-        - hanuman_hindi
-        - shiva_hindi
-        - oggy_cartoon
+        - in_this_town
+        - hanuman
+        - shiva
   schedule:
     - cron: '0 12 * * *'
 
@@ -51,23 +50,27 @@ jobs:
         env:
           TOPIC: ${{ inputs.topic }}
           NARRATION_STYLE: english_kids
-          VIDEO_STYLE: ${{ inputs.video_style || 'roblox' }}
+          VIDEO_STYLE: ${{ inputs.video_style || 'in_this_town' }}
         run: |
           mkdir -p out public
           case "$VIDEO_STYLE" in
-            hanuman_hindi)
-              # The mythology generator defaults to Hanuman; keep the mode
-              # isolated from any optional Roblox topic input.
+            hanuman)
+              export VIDEO_STYLE=hanuman_hindi
               unset TOPIC
               python scripts/generate_mythology.py
               ;;
-            shiva_hindi)
-              # Empty TOPIC rotates among the three Shiva stories. A supplied
-              # topic can explicitly select shiva-kailash/ganga/neelkanth.
+            shiva)
+              export VIDEO_STYLE=shiva_hindi
               python scripts/generate_mythology.py
               ;;
-            *)
+            in_this_town)
+              export VIDEO_STYLE=roblox
+              export NARRATION_STYLE=english_kids
               python scripts/generate_scene.py
+              ;;
+            *)
+              echo "::error::Choose in_this_town, hanuman, or shiva."
+              exit 1
               ;;
           esac
 
