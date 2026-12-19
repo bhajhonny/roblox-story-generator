@@ -133,7 +133,7 @@ TEMPO_ENGLISH = 1.32
 # laugh/giggle/meow reaction sounds layered in sfx.mp3).
 LINE_GAP_SECONDS = 0.18
 
-VIDEO_STYLES = ("roblox", "oggy_cartoon")
+VIDEO_STYLES = ("roblox", "oggy_cartoon", "indian_mythology")
 
 
 def _resolve_video_style():
@@ -167,6 +167,11 @@ def _resolve_narration_style():
         if requested != "english_kids":
             print("Roblox In This Town is English-only; forcing english_kids.")
         return "english_kids"
+    if VIDEO_STYLE == "indian_mythology":
+        requested = os.environ.get("NARRATION_STYLE", "hindi_kids").strip().lower()
+        if requested != "hindi_kids":
+            print("Indian mythology stories are Hindi-only; forcing hindi_kids.")
+        return "hindi_kids"
     default = "oggy_dialogue"
     value = os.environ.get("NARRATION_STYLE", default).strip().lower()
     if value in ("english_kids", "hindi_short", "english_short") \
