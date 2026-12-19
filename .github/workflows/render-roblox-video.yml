@@ -15,6 +15,7 @@ name: Render Roblox Video
         options:
         - oggy_cartoon
         - hindi_kids
+        - english_kids
         - oggy_dialogue
         - oggy_sounds
       video_style:
