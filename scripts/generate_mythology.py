@@ -13,9 +13,8 @@ requested_style = os.environ.get("VIDEO_STYLE", "indian_mythology").strip().lowe
 if requested_style != "indian_mythology":
     raise SystemExit("Use VIDEO_STYLE=indian_mythology for this generator.")
 
-narration = os.environ.get("NARRATION_STYLE", "hindi_kids").strip().lower()
-if narration not in ("hindi_kids", "english_kids"):
-    narration = "hindi_kids"
+# Indian gods stories (Hanuman and Shiva) are Hindi-only by design.
+narration = "hindi_kids"
 os.environ["NARRATION_STYLE"] = narration
 os.environ["VIDEO_STYLE"] = "roblox"
 
