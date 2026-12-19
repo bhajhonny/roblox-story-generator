@@ -7,26 +7,16 @@ name: Render Roblox Video
         description: "Roblox In This Town topic, or mythology topic: shiva-kailash / hanuman-sanjeevani"
         required: false
         default: ""
-      narration_style:
-        description: "Narration style"
-        required: false
-        default: "english_kids"
-        type: choice
-        options:
-        - oggy_cartoon
-        - hindi_kids
-        - english_kids
-        - oggy_dialogue
-        - oggy_sounds
       video_style:
         description: "Video style"
         required: false
         default: "roblox"
         type: choice
         options:
-        - oggy_cartoon
         - roblox
-        - indian_mythology
+        - hanuman_hindi
+        - shiva_hindi
+        - oggy_cartoon
   schedule:
     - cron: '0 12 * * *'
 
