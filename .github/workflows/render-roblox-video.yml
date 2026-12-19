@@ -51,7 +51,7 @@ jobs:
         env:
           TOPIC: \${{ inputs.topic }}
           NARRATION_STYLE: english_kids
-          VIDEO_STYLE: \${{ inputs.video_style || 'oggy_cartoon' }}
+          VIDEO_STYLE: \${{ inputs.video_style || 'roblox' }}
         run: |
           mkdir -p out public
           case "$VIDEO_STYLE" in
