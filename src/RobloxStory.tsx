@@ -5793,30 +5793,7 @@ function currentCaption(words: Word[], time: number): {text: string; start: numb
   return {text: first.text, start: first.start, end: first.end};
 }
 
-function currentWord(words: Word[], time: number): Word | null {
-  // Binary search for the last word that started at or before `time`.
-  let lo = 0;
-  let hi = words.length - 1;
-  let found = -1;
-  while (lo <= hi) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (words[mid].start <= time) {
-      found = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  if (found === -1) {
-    return null;
-  }
-  const word = words[found];
-  if (time < word.end) {
-    return word;
-  }
-  // Short gaps keep the last word; longer gaps show nothing.
-  return time - word.end <= 0.15 ? word : null;
-}
+
 
 // ---------------------------------------------------------------------------
 // Root composition component
