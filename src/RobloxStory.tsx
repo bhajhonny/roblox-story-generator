@@ -5740,8 +5740,58 @@ const Scene: React.FC<SceneProps> = ({
 };
 
 // ---------------------------------------------------------------------------
-// Captions: one big word at a time, synced to words[]
+// Captions: punchy one/two-word pop-ups, synced to narration words[]
 // ---------------------------------------------------------------------------
+
+function currentWord(words: Word[], time: number): Word | null {
+  // Binary search for the last word that started at or before time.
+  let lo = 0;
+  let hi = words.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (words[mid].start <= time) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  if (found === -1) return null;
+  const word = words[found];
+  return time < word.end || time - word.end <= 0.15 ? word : null;
+}
+
+function currentCaption(words: Word[], time: number): {text: string; start: number; end: number} | null {
+  let lo = 0;
+  let hi = words.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (words[mid].start <= time) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  if (found < 0) return null;
+  const first = words[found];
+  if (time >= first.end && time - first.end > 0.15) return null;
+  const next = words[found + 1];
+  // Pair short adjacent words into a compact phrase. Keep punctuation
+  // boundaries intact and never combine across a noticeable audio pause.
+  const hasPunctuation = /[.!?,;:।॥]$/u.test(first.text);
+  if (
+    next &&
+    !hasPunctuation &&
+    next.start - first.end <= 0.12 &&
+    next.end - first.start <= 0.9
+  ) {
+    return {text: `${first.text} ${next.text}`, start: first.start, end: next.end};
+  }
+  return {text: first.text, start: first.start, end: first.end};
+}
 
 function currentWord(words: Word[], time: number): Word | null {
   // Binary search for the last word that started at or before `time`.
@@ -5836,15 +5886,11 @@ export const RobloxStory: React.FC = () => {
       });
 
   const word = currentWord(sceneData.words, time);
-  // Hindi captions: strip trailing punctuation only (incl. danda ।);
-  // never transform the word itself so Devanagari marks stay intact.
-  const rawWord = word ? cleanCaptionWord(word.text) : '';
-  // ★ (not emoji) so it renders in Noto Sans on the runner.
-  const wordText = ['पॉप', 'धड़ाम', 'वाह'].includes(rawWord)
-    ? `${rawWord} ★`
-    : rawWord;
-  const wordScale = word
-    ? interpolate(time - word.start, [0, 0.12], [1.28, 1], {
+  const caption = currentCaption(sceneData.words, time);
+  // Keep Hindi graphemes intact; show one or two narration words per pop.
+  const wordText = caption ? caption.text.split(/\\s+/u).map(cleanCaptionWord).join(' ') : '';
+  const wordScale = caption
+    ? interpolate(time - caption.start, [0, 0.12], [1.22, 1], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       })
@@ -6057,11 +6103,11 @@ export const RobloxStory: React.FC = () => {
             fontWeight: 900,
             fontSize: captionFontSize(wordText),
             lineHeight: 1.08,
-            color: '#FFD91A',
-            WebkitTextStroke: '8px #000',
+            color: '#FFFFFF',
+            WebkitTextStroke: '7px #000000',
             paintOrder: 'stroke fill',
             textShadow:
-              '0 6px 0 #000, 6px 0 0 #000, -6px 0 0 #000, 0 -6px 0 #000, 0 10px 22px rgba(0,0,0,.4)',
+              '0 5px 0 #000, 4px 0 0 #000, -4px 0 0 #000, 0 -4px 0 #000, 0 9px 20px rgba(0,0,0,.48)',
             transform: `translateY(-50%) scale(${wordScale})`,
             pointerEvents: 'none',
           }}
