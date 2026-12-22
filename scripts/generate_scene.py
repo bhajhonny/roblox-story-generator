@@ -557,6 +557,20 @@ IDEA_CATALOGUE = [
         "fullScript": True,
     },
     {
+        "id": "forget-twelve",
+        "title": "इस शहर में, बारह साल के होते ही सब भूल जाते हैं!",
+        "rule": "बारहवें जन्मदिन की आधी रात को सारी यादें मिट जाती हैं, पर दोस्तों को सुनाई याद नहीं मिटती।",
+        "hook": "रुको! आज रात बारह बजे मैं बारह का होऊँगा... और सब भूल जाऊँगा!",
+        "escalation": ["हर याद कागज़ पर लिखना", "क्लास और पार्क में यादें सुनाना",
+                       "नोट छिनना और हवा में उड़ना", "छत पर 11:59 की घड़ी"],
+        "twist": "सुनाई हुई याद सबके दिल में रह जाती है, इसलिए कुछ नहीं मिटा।",
+        "payoff": "सब याद रहा, सिर्फ केक की जगह भूल गया; अंत में सवाल!",
+        "lengthTier": "long",
+        "locations": ["street", "bedroom", "kitchen", "classroom",
+                      "basketball", "park", "rooftop", "cinema"],
+        "fullScript": True,
+    },
+    {
         "id": "shadow-dance",
         "title": "इस शहर में, मेरी परछाई मुझसे पहले नाचती है!",
         "rule": "हस की परछाई हर काम उससे एक पल पहले कर देती है।",
@@ -741,6 +755,23 @@ FULL_SCRIPT_TEXTS = {
         "मिर्च सूंघी... आछी! पूरा मोहल्ला नाचा, परेड चल पड़ी! बिल्ली म्याऊ! वाह!",
         "मम्मी बोलीं, दिन कैसा था? छोटी छींक... आछी! बिल्ली-कुत्ता नाचे! फिर मिलेंगे दोस्तों!",
     ],
+    "forget-twelve": [
+        "रुको! आज रात बारह बजे मैं बारह का होऊँगा... और इस शहर में सब भूल जाते हैं!",
+        "बेन बोला, घबराओ मत! जो याद दोस्तों को सुनाओ, वह कभी नहीं मिटती!",
+        "मैंने हर याद कागज़ पर लिखी। बिल्ली का नाम, कुत्ते की आवाज़, मम्मी का गाना!",
+        "रसोई में केक छिपा था। मैंने लिखा, केक फ्रिज के पीछे है! मम्मी हँसीं!",
+        "स्कूल जाते मैंने नोट गिने। एक... दो... तीन... दस नोट जेब में!",
+        "क्लास में टीचर ने पूछा, सबसे प्यारी याद? मैंने सुनाई, सबने दोहराई!",
+        "पार्क में राज़ समझ आया! सुनाई हुई याद सबके दिल में रह जाती है!",
+        "बास्केटबॉल में दोस्तों ने यादें सुनाईं। हर बॉल के साथ एक कहानी! नंबर नौ!",
+        "सिनेमा लाइन में सबने मेरी यादें गाईं। गिनो, दस, ग्यारह, सोलह यादें!",
+        "बड़े लड़के ने नोट छीना। बताओ क्या होगा? दोस्त बोले, याद हमें याद है!",
+        "पार्क में हवा चली, नोट उड़े! बिल्ली-कुत्ता दौड़े, दोस्त हँसे, यादें फिर सुनाईं!",
+        "छत पर घड़ी देखी। ग्यारह बजकर उनसठ मिनट! बेन ने हाथ पकड़ा!",
+        "बेन बोला, आँखें बंद करो। मम्मी का गाना गाओ... एक... दो... तीन...",
+        "बारह बजे! मैं जागा... सब याद है! दोस्त, बिल्ली, कुत्ता, गाना! वाह!",
+        "मम्मी बोलीं, केक कहाँ है? अरे! सिर्फ केक भूल गया! तुम कौनसी याद बचाओगे?",
+    ],
 }
 
 FULL_SCRIPT_META = {
@@ -765,6 +796,11 @@ FULL_SCRIPT_META = {
         "मम्मी, बिल्ली म्याऊ और कुत्ता भौं-भौं भी! आओ देखें, "
         "आज क्या मज़ेदार हुआ!",
     ),
+    "forget-twelve": (
+        "⭐ इस शहर में, बारह साल के होते ही सब भूल जाते हैं! 🎂🐱🐶",
+        "दोस्तों, आज रात बारह बजे हस बारह का होगा और सब भूल "
+        "जाएगा! क्या दोस्तों को सुनाई यादें बचेंगी? आओ देखें!",
+    ),
 }
 
 # Stories whose counter chip keeps the template counter values under
@@ -772,6 +808,7 @@ FULL_SCRIPT_META = {
 # टेलीपोर्ट). Other derived stories clear the counter as before.
 FULL_SCRIPT_COUNTER_LABELS = {
     "sneeze-dance": "छींक",
+    "forget-twelve": "याद",
 }
 
 
@@ -894,6 +931,23 @@ ENGLISH_SCRIPT_TEXTS = {
         "I sniffed pepper... achoo! Whole street danced, parade moved! Meow! Hooray, hooray!",
         "Mom asked, how was today? Tiny sneeze... achoo! Cat, dog danced! See you, friends!",
     ],
+    "forget-twelve": [
+        "Stop! Tonight at midnight I turn twelve... and in this town, everyone forgets everything!",
+        "Ben said, don't panic! Memories you tell friends never disappear from your heart!",
+        "I wrote every memory down. My cat's name, dog's bark, Mom's favourite song!",
+        "Cake hid in the kitchen. I wrote, cake behind the fridge! Mom laughed!",
+        "Walking to school, I counted notes. One... two... three... ten notes in my pocket!",
+        "Teacher asked, your favourite memory? I told mine, everyone repeated it together!",
+        "Park secret unlocked! A shared memory lives inside everyone's heart forever!",
+        "Basketball friends told my memories back. Every shot, one story! Number nine!",
+        "Cinema line sang my memories. Count ten, eleven, sixteen memories saved together!",
+        "Big boy grabbed my note. Guess what happened? Friends shouted, we remember!",
+        "Park wind blew notes away! Cat, dog ran, friends laughed, memories repeated!",
+        "Rooftop clock showed eleven fifty-nine! Ben grabbed my hand and held tight!",
+        "Ben said, close your eyes. Sing Mom's song... one... two... three...",
+        "Midnight! I woke up... I remember everything! Friends, cat, dog, song! Hooray!",
+        "Mom asked, where is cake? Oh no, only cake forgotten! Which memory would you save?",
+    ],
 }
 
 ENGLISH_META = {
@@ -922,6 +976,11 @@ ENGLISH_META = {
         "Friends, when Huss sneezes, everyone dances for ten seconds! "
         "Teacher, Mom, cat and dog too! Come see what happened today!",
     ),
+    "forget-twelve": (
+        "⭐ In This Town, You Forget Everything When You Turn Twelve! 🎂🐱🐶",
+        "Friends, tonight at midnight Huss turns twelve and forgets "
+        "everything! Will shared memories save him? Come see!",
+    ),
 }
 
 ENGLISH_HASHTAGS = ["#english", "#roblox", "#kidsshorts", "#shorts"]
@@ -934,6 +993,7 @@ ENGLISH_COUNTER_LABELS = {
     "flower-steps": "FLOWER",
     "nose-lie": "LIE",
     "sneeze-dance": "SNEEZE",
+    "forget-twelve": "MEMORY",
 }
 
 # English idea/script-structure metadata for the five full scripts, so
@@ -993,6 +1053,17 @@ ENGLISH_IDEAS = {
                        "Pepper boy dances fastest"],
         "twist": "Ben's plan: one giant sneeze moves the stuck parade.",
         "payoff": "Whole street dances, parade moves; tiny home sneeze!",
+    },
+    "forget-twelve": {
+        "title": "In this town, you forget everything when you turn twelve!",
+        "rule": "At midnight on the twelfth birthday all memories vanish, unless shared with friends.",
+        "hook": "Stop! Tonight at midnight I turn twelve... and forget everything!",
+        "escalation": ["Writing every memory on notes",
+                       "Telling memories in class and park",
+                       "Note grabbed and notes blown away",
+                       "Rooftop clock at eleven fifty-nine"],
+        "twist": "A shared memory lives in everyone's heart, so nothing is lost.",
+        "payoff": "Everything remembered, only the cake forgotten; ending question!",
     },
 }
 
