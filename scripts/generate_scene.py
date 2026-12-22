@@ -2533,7 +2533,7 @@ def music_duck_filter(beats):
     """
     if NARRATION_STYLE == "oggy_sounds" or not beats:
         return ""
-    ramp = 0.15
+    ramp = 0.1
     terms = []
     for beat in beats:
         start = beat["start"]
@@ -2545,7 +2545,7 @@ def music_duck_filter(beats):
     combined = terms[0]
     for term in terms[1:]:
         combined = f"max({combined}\\,{term})"
-    expression = f"1-0.45*{combined}"
+    expression = f"1-0.52*{combined}"
     return f",volume='{expression}':eval=frame"
 
 
@@ -2616,6 +2616,16 @@ def generate_sfx(beats, total):
             whoosh_at = teleport_moment if teleport_moment is not None \
                 else beat["start"]
             events.append((whoosh, max(beat["start"], whoosh_at - 0.05), 0.8))
+
+    # Beat-synced polish: a soft tick on every music beat (120bpm grid,
+    # same grid the camera bounce uses) and a gentle whoosh into each
+    # new beat, so cuts land on the music instead of floating.
+    tick_at = 0.25
+    while tick_at < total - 0.1:
+        events.append((ding, tick_at, 0.07))
+        tick_at += 0.5
+    for beat in beats[1:]:
+        events.append((whoosh, max(0.0, beat["start"] - 0.04), 0.22))
 
     # Final ending sting: one last ding in the tail after the final pop.
     events.append((ding, max(0.0, total - 0.4), 0.7))

@@ -1031,6 +1031,17 @@ interface Pose {
   bodyYaw: number;
 }
 
+// Smoothstep-ish soft clip: keeps limb swings flowing instead of the
+// hard kink Math.max(0, sin) gives at every zero crossing.
+function softPositive(x: number): number {
+  return Math.log1p(Math.exp(4 * x)) / 4;
+}
+function easedSwing(phase: number): number {
+  // Fundamental + a little 3rd harmonic = foot lingers at the extremes,
+  // passes quickly through centre, like a real stride.
+  return Math.sin(phase) + 0.12 * Math.sin(3 * phase);
+}
+
 function getPose(action: string, frame: number, holdSide = 1): Pose {
   const t = frame / 24;
   const base: Pose = {
@@ -1057,46 +1068,55 @@ function getPose(action: string, frame: number, holdSide = 1): Pose {
   };
   switch (action) {
     case 'walk': {
-      const phase = frame * 0.34;
-      const swing = Math.sin(phase) * 0.82; // v5 pose energy
+      const phase = t * 8.2; // ~1.3 strides/sec, time-based (fps-proof)
+      const swing = easedSwing(phase) * 0.72;
+      const armSwing = easedSwing(phase - 0.35) * 0.62; // arms lag legs
       return {
         ...base,
-        armLX: swing * 0.95,
-        armRX: -swing * 0.95,
-        elbowL: 0.55 + Math.max(0, -Math.sin(phase)) * 0.45,
-        elbowR: 0.55 + Math.max(0, Math.sin(phase)) * 0.45,
+        armLX: armSwing,
+        armRX: -armSwing,
+        armLZ: 0.14 + Math.sin(phase) * 0.05,
+        armRZ: -0.14 + Math.sin(phase) * 0.05,
+        elbowL: 0.42 + softPositive(-Math.sin(phase - 0.35)) * 0.5,
+        elbowR: 0.42 + softPositive(Math.sin(phase - 0.35)) * 0.5,
         legLX: -swing,
         legRX: swing,
-        kneeL: 0.12 + Math.max(0, Math.sin(phase - 0.6)) * 0.95,
-        kneeR: 0.12 + Math.max(0, Math.sin(phase + Math.PI - 0.6)) * 0.95,
-        bobY: Math.abs(Math.sin(phase)) * 0.09,
-        leanX: 0.09,
-        rollZ: Math.sin(phase) * 0.075,
-        squashY: 1 - Math.abs(Math.cos(phase)) * 0.055,
-        headPitch: Math.sin(phase * 2) * 0.045,
-        headYaw: Math.sin(t * 0.9) * 0.12,
+        kneeL: 0.1 + softPositive(Math.sin(phase - 0.7)) * 0.85,
+        kneeR: 0.1 + softPositive(Math.sin(phase + Math.PI - 0.7)) * 0.85,
+        // Two soft head/body bobs per stride, never a sharp V at contact.
+        bobY: 0.045 + Math.sin(phase * 2 - 0.6) * 0.04,
+        leanX: 0.08 + Math.sin(phase * 2) * 0.015,
+        rollZ: Math.sin(phase) * 0.055,
+        bodyYaw: Math.sin(phase) * 0.09,
+        squashY: 1 - Math.abs(Math.cos(phase)) * 0.035,
+        headPitch: Math.sin(phase * 2 - 0.9) * 0.055,
+        headTiltZ: Math.sin(phase) * 0.035,
+        headYaw: Math.sin(t * 0.9) * 0.1 - Math.sin(phase) * 0.04,
       };
     }
     case 'run': {
-      const phase = frame * 0.65;
-      const swing = Math.sin(phase) * 1.05;
+      const phase = t * 13.5;
+      const swing = easedSwing(phase) * 0.95;
+      const armSwing = easedSwing(phase - 0.3) * 0.9;
       return {
         ...base,
-        armLX: swing,
-        armRX: -swing,
-        armLZ: -0.28,
-        armRZ: 0.28,
-        elbowL: 1.25 + Math.sin(phase) * 0.22,
-        elbowR: 1.25 - Math.sin(phase) * 0.22,
+        armLX: armSwing,
+        armRX: -armSwing,
+        armLZ: -0.22,
+        armRZ: 0.22,
+        elbowL: 1.2 + Math.sin(phase - 0.3) * 0.25,
+        elbowR: 1.2 - Math.sin(phase - 0.3) * 0.25,
         legLX: -swing,
         legRX: swing,
-        kneeL: 0.25 + Math.max(0, Math.sin(phase - 0.5)) * 1.45,
-        kneeR: 0.25 + Math.max(0, Math.sin(phase + Math.PI - 0.5)) * 1.45,
-        bobY: Math.abs(Math.sin(phase)) * 0.14,
-        leanX: 0.3,
-        rollZ: Math.sin(phase) * 0.07,
-        squashY: 1 + Math.sin(phase * 2) * 0.055,
-        headPitch: 0.14 + Math.sin(phase * 2) * 0.05,
+        kneeL: 0.22 + softPositive(Math.sin(phase - 0.6)) * 1.3,
+        kneeR: 0.22 + softPositive(Math.sin(phase + Math.PI - 0.6)) * 1.3,
+        bobY: 0.08 + Math.sin(phase * 2 - 0.6) * 0.065,
+        leanX: 0.28 + Math.sin(phase * 2) * 0.02,
+        rollZ: Math.sin(phase) * 0.06,
+        bodyYaw: Math.sin(phase) * 0.11,
+        squashY: 1 + Math.sin(phase * 2 - 0.6) * 0.04,
+        headPitch: 0.13 + Math.sin(phase * 2 - 0.9) * 0.06,
+        headTiltZ: Math.sin(phase) * 0.03,
       };
     }
     case 'scared': {
@@ -1754,9 +1774,10 @@ const Avatar: React.FC<AvatarProps> = ({
   const t = localFrame / 24;
   const zzzProgress = (localFrame % 72) / 72;
   const blinkPhase = variant === 'ben' ? 40 : phaseOffset;
-  const canBlink = expression === 'normal' || expression === 'determined';
+  const canBlink = expression !== 'sleeping' && expression !== 'dizzy';
+  const blinkCycle = 84 + ((blinkPhase * 7) % 37); // varied per character
   const blinking =
-    canBlink && (forceBlink || (localFrame + blinkPhase) % 96 < 4);
+    canBlink && (forceBlink || (localFrame + blinkPhase) % blinkCycle < 3);
   const faceTexture = blinking ? faceTextures.blink : faceTextures.open;
   const sweatProgress = (localFrame % 30) / 30;
   const bubbleScale = 0.075 + (Math.sin(t * 1.55) * 0.5 + 0.5) * 0.075;
@@ -4471,16 +4492,16 @@ const CameraRig: React.FC<CameraRigProps> = ({
     // Two-shots: medium 6.6 -> ~42%, close 5.85 -> ~47%, wide 7.6 -> ~36%.
     // lookY raised vs v2 so empty foreground below the feet shrinks
     // (medium single: ~21% of frame -> ~13%).
-    let distance = 5.25; // taller proper proportions
+    let distance = 4.85; // closer hero, full body still in frame
     const twoShot = beat.otherVariant !== null;
     let camY = 1.70;
     let lookY = 1.52;
     if (shot === 'close') {
-      distance = twoShot ? 6.7 : 4.1;
+      distance = twoShot ? 6.3 : 3.85;
       camY = 1.76;
       lookY = 1.50;
     } else if (shot === 'wide') {
-      distance = twoShot ? 8.7 : 7.8;
+      distance = twoShot ? 8.3 : 7.4;
       camY = 2.15;
       lookY = 1.50;
     }
@@ -4499,7 +4520,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
     }
 
     if (shot === 'medium' && twoShot) {
-      distance = 7.5;
+      distance = 7.0;
     }
     // Punch-zoom on teleport arrival: quick in, settle back.
     if (secondsSinceTeleport !== null && secondsSinceTeleport >= 0 && secondsSinceTeleport < 0.45) {
@@ -5250,6 +5271,51 @@ const Petals: React.FC<{frame: number}> = ({frame}) => (
   </group>
 );
 
+
+// Foreground/background dressing that sits behind/beside the cast:
+// floor sparkle dots, side pillars of colour and hanging bunting.
+// Pure geometry, deterministic, never occludes full-body characters.
+const SetDetail: React.FC<{frame: number; indoor: boolean}> = ({frame, indoor}) => {
+  const sway = Math.sin(frame * 0.03) * 0.04;
+  const colors = ['#ffd91a', '#ff6b9d', '#4ecdc4', '#ff9f1a', '#7c5cff'];
+  return (
+    <group>
+      {[-3.4, 3.4].map((x) => (
+        <group key={x} position={[x, 0, -2.2]}>
+          <mesh position={[0, 1.5, 0]}>
+            <boxGeometry args={[0.34, 3.0, 0.34]} />
+            <meshLambertMaterial color={indoor ? '#8a6fd6' : '#2e9e6b'} />
+          </mesh>
+          <mesh position={[0, 3.12, 0]}>
+            <sphereGeometry args={[0.3, 12, 10]} />
+            <meshLambertMaterial color="#ffd91a" />
+          </mesh>
+        </group>
+      ))}
+      {Array.from({length: 9}, (_, i) => {
+        const x = -3.2 + i * 0.8;
+        const y = 3.55 - Math.abs(i - 4) * 0.07 + sway * (i % 2 ? 1 : -1);
+        return (
+          <mesh key={i} position={[x, y, -2.6]} rotation={[0, 0, Math.PI]}>
+            <coneGeometry args={[0.22, 0.42, 3]} />
+            <meshLambertMaterial color={colors[i % colors.length]} />
+          </mesh>
+        );
+      })}
+      {Array.from({length: 14}, (_, i) => (
+        <mesh
+          key={`dot-${i}`}
+          position={[-3.3 + (i % 7) * 1.1, 0.025, -1.9 + Math.floor(i / 7) * 0.75]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <circleGeometry args={[0.09, 16]} />
+          <meshBasicMaterial color={colors[i % colors.length]} transparent opacity={0.5} />
+        </mesh>
+      ))}
+    </group>
+  );
+};
+
 const Scene: React.FC<SceneProps> = ({
   frame,
   fps,
@@ -5600,6 +5666,7 @@ const Scene: React.FC<SceneProps> = ({
         }
       />
       <LocationSet location={beat.location} frame={frame} />
+      <SetDetail frame={frame} indoor={INDOOR.has(beat.location)} />
       <FloatingCute frame={frame} />
       {beat.counter === 9 || beat.counter === 16 || beat.id === 'ending_loop' ? (
         <ConfettiBurst secondsSince={secondsIntoBeat} />
@@ -5846,12 +5913,17 @@ export const RobloxStory: React.FC = () => {
   const wordText = ['पॉप', 'धड़ाम', 'वाह'].includes(rawWord)
     ? `${rawWord} ★`
     : rawWord;
-  const wordScale = word
-    ? interpolate(time - word.start, [0, 0.12], [1.28, 1], {
-        extrapolateLeft: 'clamp',
-        extrapolateRight: 'clamp',
+  const wordAge = word ? Math.max(0, time - word.start) : 0;
+  const wordPop = word
+    ? spring({
+        frame: Math.round(wordAge * fps),
+        fps,
+        config: {damping: 13, stiffness: 260, mass: 0.55},
       })
     : 1;
+  const wordScale = word ? 0.72 + 0.28 * wordPop : 1;
+  const wordLift = word ? (1 - wordPop) * 26 : 0;
+  const wordTilt = word ? (1 - wordPop) * -2.2 : 0;
 
   const counterSpring =
     beat.counter !== null
@@ -6065,7 +6137,7 @@ export const RobloxStory: React.FC = () => {
             paintOrder: 'stroke fill',
             textShadow:
               '0 6px 0 #000, 6px 0 0 #000, -6px 0 0 #000, 0 -6px 0 #000, 0 10px 22px rgba(0,0,0,.4)',
-            transform: `translateY(-50%) scale(${wordScale})`,
+            transform: `translateY(calc(-50% + ${wordLift}px)) scale(${wordScale}) rotate(${wordTilt}deg)`,
             pointerEvents: 'none',
           }}
         >
