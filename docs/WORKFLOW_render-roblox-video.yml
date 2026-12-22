@@ -3,6 +3,9 @@
 # It is identical to the live workflow except the shard frame range now
 # comes from scripts/shard_range.py (balanced + validated, no negative
 # END), empty shards are skipped, and stitch concatenates existing shards.
+# Python deps come from requirements.txt at the repo root (edge-tts);
+# the entry points are scripts/generate_scene.py / generate_mythology.py.
+# There is no main.py in this repo -- do not copy a workflow that runs one.
 name: Render Roblox Video
 
 "on":
@@ -60,7 +63,7 @@ jobs:
           sudo apt-get install -y ffmpeg
 
       - name: Install Python dependencies
-        run: pip install edge-tts
+        run: pip install -r requirements.txt
 
       - name: Generate voiceover, SFX, and scene timing
         env:
