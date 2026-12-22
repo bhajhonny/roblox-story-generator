@@ -21,20 +21,20 @@ name: Render Roblox Video
         default: "oggy_dialogue"
         type: choice
         options:
-          - oggy_cartoon
-          - hindi_kids
-          - english_kids
-          - oggy_dialogue
-          - oggy_sounds
+        - oggy_cartoon
+        - hindi_kids
+        - english_kids
+        - oggy_dialogue
+        - oggy_sounds
       video_style:
         description: "Video style"
         required: false
         default: "oggy_cartoon"
         type: choice
         options:
-          - oggy_cartoon
-          - roblox
-          - indian_mythology
+        - oggy_cartoon
+        - roblox
+        - indian_mythology
   schedule:
     - cron: '0 12 * * *'
 
@@ -115,8 +115,8 @@ jobs:
       - name: Install headless Chromium dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2 libatspi2.0-0 || \
-          sudo apt-get install -y libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libatspi2.0-0t64
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 fonts-noto-core || \
+          sudo apt-get install -y libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 fonts-noto-core
 
       - name: Cache Node modules and Remotion Chrome
         uses: actions/cache@v4
@@ -147,7 +147,7 @@ jobs:
             exit 0
           fi
           echo "Shard ${{ matrix.shard }}: $COMPOSITION frames $START-$END of $TOTAL"
-          npx remotion render src/index.ts "$COMPOSITION" out/shard-${{ matrix.shard }}.mp4 --frames=$START-$END --concurrency=1 --gl=swangle --log=verbose
+          npx remotion render src/index.ts "$COMPOSITION" out/shard-${{ matrix.shard }}.mp4 --frames=$START-$END --muted --gl=swangle --concurrency=4 --image-format=jpeg --jpeg-quality=85 --x264-preset=veryfast --log=info
 
       - name: Upload shard
         uses: actions/upload-artifact@v4
@@ -216,7 +216,7 @@ jobs:
             echo "::warning::TG_TOKEN/TG_CHAT_ID secrets not set, skipping Telegram send"
             exit 0
           fi
-          ffmpeg -y -i out/final_roblox_short.mp4 -vf scale=720:1280 -c:v libx264 -preset veryfast -crf 28 -maxrate 1200k -bufsize 2400k -c:a aac -b:a 96k -movflags +faststart out/telegram.mp4
+          ffmpeg -y -i out/final_roblox_short.mp4 -vf scale=720:1280 -c:v libx264 -preset veryfast -crf 28 -maxrate 2500k -bufsize 5000k -c:a aac -b:a 96k -movflags +faststart out/telegram.mp4
           ls -lh out/telegram.mp4
           CAPTION=$(python3 <<'PY'
           import json
@@ -239,7 +239,7 @@ jobs:
           print((caption + suffix) if caption else repo_line)
           PY
           )
-          RESPONSE=$(curl -sS -F chat_id="$TG_CHAT_ID" -F video=@out/telegram.mp4 -F caption="$CAPTION" -F supports_streaming=true "https://api.telegram.org/bot${TG_TOKEN}/sendVideo")
+          RESPONSE=$(curl -sS -F chat_id="$TG_CHAT_ID" -F video=@out/telegram.mp4 -F caption="$CAPTION" -F supports_streaming=true "https://api.telegram.org/bot$TG_TOKEN/sendVideo")
           echo "$RESPONSE" | head -c 500; echo
           echo "$RESPONSE" | grep -q '"ok":true' || { echo "::error::Telegram send failed"; exit 1; }
           echo "Telegram send OK"
