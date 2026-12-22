@@ -1,0 +1,242 @@
+# Copy this file to .github/workflows/render-roblox-video.yml through the
+# GitHub web editor (the Muse GitHub App cannot write workflow files).
+# It is identical to the live workflow except the shard frame range now
+# comes from scripts/shard_range.py (balanced + validated, no negative
+# END), empty shards are skipped, and stitch concatenates existing shards.
+name: Render Roblox Video
+
+"on":
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Optional story topic (e.g. shiva-kailash, hanuman-sanjeevani, krishna-govardhan)"
+        required: false
+        default: ""
+      narration_style:
+        description: "Narration style"
+        required: false
+        default: "oggy_dialogue"
+        type: choice
+        options:
+        - oggy_cartoon
+        - hindi_kids
+        - english_kids
+        - oggy_dialogue
+        - oggy_sounds
+      video_style:
+        description: "Video style"
+        required: false
+        default: "oggy_cartoon"
+        type: choice
+        options:
+        - oggy_cartoon
+        - roblox
+        - indian_mythology
+  schedule:
+    - cron: '0 12 * * *'
+
+permissions:
+  contents: read
+
+env:
+  SHARDS: 20
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        run: pip install edge-tts
+
+      - name: Generate voiceover, SFX, and scene timing
+        env:
+          TOPIC: ${{ inputs.topic }}
+          NARRATION_STYLE: ${{ inputs.narration_style || 'oggy_dialogue' }}
+          VIDEO_STYLE: ${{ inputs.video_style || 'oggy_cartoon' }}
+        run: |
+          mkdir -p out public
+          if [ "$VIDEO_STYLE" = "indian_mythology" ]; then
+            python scripts/generate_mythology.py
+          else
+            python scripts/generate_scene.py
+          fi
+
+      - name: Upload generated assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-assets
+          path: |
+            public/voiceover.mp3
+            public/sfx.mp3
+            public/scene.json
+            public/metadata.json
+          if-no-files-found: error
+
+  render:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download generated assets
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-assets
+          path: public
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install headless Chromium dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2 fonts-noto-core || \
+          sudo apt-get install -y libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2t64 fonts-noto-core
+
+      - name: Cache Node modules and Remotion Chrome
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            ~/.cache/remotion
+          key: ${{ runner.os }}-remotion-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-remotion-
+
+      - name: Install Node dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      - name: Render frame shard
+        run: |
+          mkdir -p out
+          TOTAL=$(python3 -c "import json; print(json.load(open('public/scene.json'))['durationInFrames'])")
+          STYLE=$(python3 -c "import json; print(json.load(open('public/scene.json')).get('videoStyle','roblox'))")
+          COMPOSITION=RobloxStory
+          if [ "$STYLE" = "indian_mythology" ]; then COMPOSITION=IndianMythology; fi
+          # Balanced, validated range (scripts/shard_range.py): a broken
+          # durationInFrames fails loudly here instead of producing a
+          # negative END such as -126; empty shards print "-1 -1".
+          read START END < <(python3 scripts/shard_range.py "$TOTAL" "$SHARDS" "${{ matrix.shard }}")
+          if [ "$START" -lt 0 ]; then
+            echo "Shard ${{ matrix.shard }}: empty (total $TOTAL frames), skipping render"
+            exit 0
+          fi
+          echo "Shard ${{ matrix.shard }}: $COMPOSITION frames $START-$END of $TOTAL"
+          npx remotion render src/index.ts "$COMPOSITION" out/shard-${{ matrix.shard }}.mp4 --frames=$START-$END --muted --gl=swangle --concurrency=4 --image-format=jpeg --jpeg-quality=85 --x264-preset=veryfast --log=info
+
+      - name: Upload shard
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: out/shard-${{ matrix.shard }}.mp4
+          # Empty shards (total frames < SHARDS) produce no file on purpose.
+          if-no-files-found: warn
+
+  stitch:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download generated assets
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-assets
+          path: assets
+
+      - name: Download shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Stitch shards and mix audio
+        run: |
+          mkdir -p out
+          ls -la shards assets
+          # Concatenate only the shards that exist (empty shards are
+          # skipped), in numeric shard order.
+          ls shards/shard-*.mp4 | sort -V > shard_files.txt
+          if [ ! -s shard_files.txt ]; then echo "::error::No shard videos found"; exit 1; fi
+          while read -r f; do echo "file '$PWD/$f'"; done < shard_files.txt > concat.txt
+          cat concat.txt
+          ffmpeg -y -f concat -safe 0 -i concat.txt -c copy out/raw_video.mp4
+          ffmpeg -y -i out/raw_video.mp4 -i assets/voiceover.mp3 -i assets/sfx.mp3 \
+            -filter_complex "[1:a][2:a]amix=inputs=2:duration=first:normalize=0[a]" \
+            -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 160k -shortest \
+            out/final_roblox_short.mp4
+          cp assets/metadata.json out/metadata.json
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 out/final_roblox_short.mp4
+
+      - name: Upload rendered video
+        uses: actions/upload-artifact@v4
+        with:
+          name: roblox-short
+          path: |
+            out/final_roblox_short.mp4
+            out/metadata.json
+          if-no-files-found: error
+
+      - name: Send video to Telegram
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT_ID" ]; then
+            echo "::warning::TG_TOKEN/TG_CHAT_ID secrets not set, skipping Telegram send"
+            exit 0
+          fi
+          ffmpeg -y -i out/final_roblox_short.mp4 -vf scale=720:1280 -c:v libx264 -preset veryfast -crf 28 -maxrate 2500k -bufsize 5000k -c:a aac -b:a 96k -movflags +faststart out/telegram.mp4
+          ls -lh out/telegram.mp4
+          CAPTION=$(python3 <<'PY'
+          import json
+          m = json.load(open('out/metadata.json'))
+          title = (m.get('title') or '').strip()
+          hashtags = m.get('hashtags', '')
+          if isinstance(hashtags, list):
+              hashtags = ' '.join(str(h) for h in hashtags)
+          hashtags = (hashtags or '').strip()
+          repo_line = 'Repo: bhajhonny/roblox-story-generator'
+          caption = '\n'.join(p for p in (title, hashtags) if p)
+          caption = caption.replace(repo_line, '')
+          caption = '\n'.join(line.rstrip() for line in caption.splitlines() if line.strip()).strip()
+          suffix = ('\n' + repo_line) if caption else repo_line
+          def utf16_len(s):
+              return len(s.encode('utf-16-le')) // 2
+          caption = caption[:1024].rstrip()
+          while caption and utf16_len(caption + suffix) > 1024:
+              caption = caption[:-1].rstrip()
+          print((caption + suffix) if caption else repo_line)
+          PY
+          )
+          RESPONSE=$(curl -sS -F chat_id="$TG_CHAT_ID" -F video=@out/telegram.mp4 -F caption="$CAPTION" -F supports_streaming=true "https://api.telegram.org/bot$TG_TOKEN/sendVideo")
+          echo "$RESPONSE" | head -c 500; echo
+          echo "$RESPONSE" | grep -q '"ok":true' || { echo "::error::Telegram send failed"; exit 1; }
+          echo "Telegram send OK"
