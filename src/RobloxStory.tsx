@@ -1760,43 +1760,43 @@ const Avatar: React.FC<AvatarProps> = ({
   const faceTexture = blinking ? faceTextures.blink : faceTextures.open;
   const sweatProgress = (localFrame % 30) / 30;
   const bubbleScale = 0.075 + (Math.sin(t * 1.55) * 0.5 + 0.5) * 0.075;
-  const upperArmLen = 0.52;
-  const forearmLen = 0.46;
-  const armW = 0.43 * config.armWidth; // v4 thicker slab arms
+  const upperArmLen = 0.60; // proper proportions: longer arms
+  const forearmLen = 0.54;
+  const armW = 0.38 * config.armWidth;
 
   const renderLeg = (side: 'L' | 'R') => {
     const hipX = side === 'L' ? -0.24 : 0.24;
     const legX = side === 'L' ? pose.legLX : pose.legRX;
     const knee = side === 'L' ? pose.kneeL : pose.kneeR;
     return (
-      <group position={[hipX, 0.56, 0]} rotation={[legX, 0, 0]}> // v4 shorter legs
-        <mesh position={[0, -0.15, 0]}>
-          <roundedBoxGeometry args={[0.46, 0.3, 0.46, 2, 0.050]} />
+      <group position={[hipX, 0.86, 0]} rotation={[legX, 0, 0]}> // proper long legs (was dwarf 0.56)
+        <mesh position={[0, -0.22, 0]}>
+          <roundedBoxGeometry args={[0.44, 0.44, 0.44, 2, 0.050]} />
           <meshLambertMaterial color={legColor} />
         </mesh>
         {!simple && variant !== 'mom' && variant !== 'girl' ? (
-          <mesh position={[0, -0.1, 0.225]}>
+          <mesh position={[0, -0.16, 0.225]}>
             <boxGeometry args={[0.26, 0.16, 0.02]} />
             <meshLambertMaterial color="#101d38" transparent opacity={0.35} />
           </mesh>
         ) : null}
-        <group position={[0, -0.27, 0]} rotation={[knee, 0, 0]}>
-          <mesh position={[0, -0.13, 0]}>
-            <roundedBoxGeometry args={[0.44, 0.26, 0.44, 2, 0.050]} />
+        <group position={[0, -0.44, 0]} rotation={[knee, 0, 0]}>
+          <mesh position={[0, -0.20, 0]}>
+            <roundedBoxGeometry args={[0.42, 0.40, 0.42, 2, 0.050]} />
             <meshLambertMaterial color={legColor} />
           </mesh>
           {!simple ? (
-            <mesh position={[0, -0.21, 0]}>
+            <mesh position={[0, -0.35, 0]}>
               <boxGeometry args={[0.48, 0.08, 0.48]} />
               <meshLambertMaterial color={config.legCuff} />
             </mesh>
           ) : null}
-          <mesh position={[0, -0.29, 0.13]}>
+          <mesh position={[0, -0.47, 0.13]}>
             <roundedBoxGeometry args={[0.56, 0.2, 0.8, 2, 0.050]} />
             <meshLambertMaterial color={config.shoe} />
           </mesh>
           {!simple ? (
-            <mesh position={[0, -0.39, 0.13]}>
+            <mesh position={[0, -0.57, 0.13]}>
               <boxGeometry args={[0.58, 0.05, 0.82]} />
               <meshLambertMaterial color="#c9ced6" />
             </mesh>
@@ -2309,9 +2309,9 @@ const Avatar: React.FC<AvatarProps> = ({
       ]}
       rotation={[0, rotationY, 0]}
       scale={[
-        (scale * 1.07) / Math.sqrt(stretchY),
-        scale * 0.94 * stretchY,
-        (scale * 1.02) / Math.sqrt(stretchY),
+        scale / Math.sqrt(stretchY),
+        scale * stretchY,
+        scale / Math.sqrt(stretchY),
       ]}
     >
       <group
@@ -2320,6 +2320,8 @@ const Avatar: React.FC<AvatarProps> = ({
       >
         {renderLeg('L')}
         {renderLeg('R')}
+        {/* Proper proportions: upper body raised on long legs */}
+        <group position={[0, 0.30, 0]}>
 
         <mesh position={[0, 0.95, 0]}>
           <roundedBoxGeometry args={[1.0, 0.72, 0.54, 2, 0.060]} />
@@ -2399,7 +2401,7 @@ const Avatar: React.FC<AvatarProps> = ({
         <group
           position={[0, 1.34, 0]}
           rotation={[pose.headPitch, pose.headYaw + lookYaw, pose.headTiltZ]}
-          scale={[1.22, 1.12, 1.08]} // v4 wide rounded head
+          scale={[1.06, 1.0, 1.0]} // proper head ratio (was oversized)
         >
           <mesh position={[0, 0.34, 0]}>
             <roundedBoxGeometry args={[0.72, 0.68, 0.64, 2, 0.085]} />
@@ -2472,6 +2474,7 @@ const Avatar: React.FC<AvatarProps> = ({
           ) : null}
         </group>
 
+        </group>
         {action === 'sleeping' ? (
           <sprite
             position={[0.55 + zzzProgress * 0.35, 2.35 + zzzProgress * 0.85, 0.25]}
@@ -4468,18 +4471,18 @@ const CameraRig: React.FC<CameraRigProps> = ({
     // Two-shots: medium 6.6 -> ~42%, close 5.85 -> ~47%, wide 7.6 -> ~36%.
     // lookY raised vs v2 so empty foreground below the feet shrinks
     // (medium single: ~21% of frame -> ~13%).
-    let distance = 4.45;
+    let distance = 5.25; // taller proper proportions
     const twoShot = beat.otherVariant !== null;
-    let camY = 1.52;
-    let lookY = 1.34;
+    let camY = 1.70;
+    let lookY = 1.52;
     if (shot === 'close') {
-      distance = twoShot ? 5.7 : 3.45;
-      camY = 1.58;
-      lookY = 1.32;
+      distance = twoShot ? 6.7 : 4.1;
+      camY = 1.76;
+      lookY = 1.50;
     } else if (shot === 'wide') {
-      distance = twoShot ? 7.4 : 6.6;
-      camY = 1.95;
-      lookY = 1.32;
+      distance = twoShot ? 8.7 : 7.8;
+      camY = 2.15;
+      lookY = 1.50;
     }
     // Drama angles: low for dunk/rooftop edge, high for sneeze chain.
     if (beat.id === 'basketball' && shot !== 'wide') {
@@ -4496,7 +4499,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
     }
 
     if (shot === 'medium' && twoShot) {
-      distance = 6.4;
+      distance = 7.5;
     }
     // Punch-zoom on teleport arrival: quick in, settle back.
     if (secondsSinceTeleport !== null && secondsSinceTeleport >= 0 && secondsSinceTeleport < 0.45) {
